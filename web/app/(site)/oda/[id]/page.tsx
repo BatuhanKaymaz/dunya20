@@ -5,6 +5,7 @@ import { Form } from "@/app/_b/Form";
 import { Yenile } from "@/app/_b/Yenile";
 import { NasilOynanir } from "@/app/_b/nasil";
 import { Durum } from "./Durum";
+import { cagBul, CAGLAR } from "@/lib/cag";
 import { Isler, Kesifler } from "./Isler";
 import { Sahne } from "@/app/_b/Sahne";
 import { sunucuIstemci } from "@/lib/supabase/server";
@@ -15,7 +16,7 @@ import { Ses } from "./Ses";
 import { Sohbet } from "./Sohbet";
 import type { Oda } from "./tipler";
 
-export default async function OdaSayfasi({ params }: { params: Promise<{ id: string }> }) {
+export default async function OdaSayfasi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cag?: string }> }) {
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
   const sb = await sunucuIstemci();
@@ -36,23 +37,31 @@ export default async function OdaSayfasi({ params }: { params: Promise<{ id: str
     );
   }
   const ben = ((await sb.rpc("ben")).data as { kullanici: string }[] | null)?.[0]?.kullanici ?? "";
+  const onizle = process.env.CAG_ONIZLE === "1";
+  const cag = cagBul(oda.oyun?.kesifler, onizle ? (await searchParams).cag : undefined);
   return (
-    <div className="oda" style={{ display: "grid", gap: 18 }}>
+    <div className="oda" data-cag={cag} style={{ display: "grid", gap: 18 }}>
       <Yenile />
       <section className="vitrin alcak">
-        <Sahne uyeler={oda.uyeler.map((u) => u.ad)} yanik={oda.basladi} barinak={oda.oyun?.barinak}
-          tarla={oda.oyun?.kesifler.includes("tarim")} ev={oda.oyun?.kesifler.includes("tarim") && oda.oyun.kesifler.includes("evcil")} />
+        <Sahne cag={cag} uyeler={oda.uyeler.map((u) => u.ad)} yanik={oda.basladi} barinak={oda.oyun?.barinak} tarla={oda.oyun?.kesifler.includes("tarim")} />
         <Link href="/" className="geri">← Odalar</Link>
         <div className="yazi">
           <h1>{oda.ad}</h1>
           <div className="rozetler">
             <span className="rozet">⭐ @{oda.sef}</span>
+            <span className="rozet">{CAGLAR[cag]}</span>
             <span className="rozet canli">{oda.uye_sayisi} kişi</span>
             <span className="rozet">{oda.basladi ? "🔥 Oyun başladı" : "Kabile toplanıyor"}</span>
           </div>
         </div>
       </section>
-      {oda.oyun && <Durum oda={oda} />}
+      {onizle && (
+        <nav className="onizle" aria-label="Çağ görünümünü önizle">
+          <span className="not">Görünüm önizleme:</span>
+          {Object.entries(CAGLAR).map(([k, ad]) => <Link key={k} href={`?cag=${k}`} aria-current={k === cag ? "true" : undefined}>{ad}</Link>)}
+        </nav>
+      )}
+      {oda.oyun && <Durum oda={oda} cag={cag} />}
       <div className="sutunlar">
         <div className="sutun">
           {oda.oyun && <Isler oda={oda} />}

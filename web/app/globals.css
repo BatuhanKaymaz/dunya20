@@ -131,3 +131,30 @@ details[open]>summary{margin-bottom:8px;color:var(--och)}
 .sutunlar{align-items:stretch}
 .sutun{align-content:start}
 @media(max-width:420px){.liste.agac{grid-template-columns:1fr}}
+.onizle{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.onizle a{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-size:13px}
+.onizle a[aria-current]{background:var(--och);color:#1c1206}
+.suAkis{animation:akis 2s linear infinite}
+@keyframes akis{to{stroke-dashoffset:-54}}
+.bayrak{animation:dalga 1.4s ease-in-out infinite alternate;transform-origin:32px -54px;transform-box:view-box}
+@keyframes dalga{to{transform:skewY(7deg)}}
+
+/* ---------- çağ temaları: yalnızca oda sayfasında ---------- */
+body:has(.oda[data-cag=cilali]){--bg:#14200f;--ink:#fbf6e6;--mute:#bfcfa6;--och:#f2c84b;--och2:#d9743b;--cam:rgba(190,220,140,.08);--cam2:rgba(190,220,140,.14);--line:rgba(214,232,160,.2);background:radial-gradient(900px 500px at 10% -5%,#5d8a3a66,transparent),radial-gradient(800px 500px at 100% 20%,#b9783a44,transparent),var(--bg)}
+body:has(.oda[data-cag=cilali]) :is(h1,h2,h3,.marka,.gosterge b){font-family:var(--f-koy),sans-serif}
+body:has(.oda[data-cag=cilali]) :is(.panel,.kart,.vitrin,.uyari){border-radius:36px 14px}
+body:has(.oda[data-cag=cilali]) :is(button,.dugme,input,textarea,.gosterge,.liste li){border-radius:18px 8px}
+
+body:has(.oda[data-cag=tunc]){--bg:#1c0f0a;--ink:#fdeccb;--mute:#cfa97c;--och:#e8ad4a;--och2:#b8622c;--cam:rgba(232,173,74,.08);--cam2:rgba(232,173,74,.15);--line:rgba(232,173,74,.34);background:repeating-linear-gradient(135deg,#ffffff05 0 2px,transparent 2px 14px),radial-gradient(900px 500px at 50% -10%,#a8452f66,transparent),var(--bg)}
+body:has(.oda[data-cag=tunc]) :is(h1,h2,h3,.marka,.gosterge b){font-family:var(--f-tunc),serif;letter-spacing:.03em}
+body:has(.oda[data-cag=tunc]) :is(.panel,.vitrin,.uyari){border-radius:4px;border:2px solid var(--line);outline:1px solid var(--line);outline-offset:4px}
+body:has(.oda[data-cag=tunc]) :is(button,.dugme,input,textarea,.gosterge,.liste li,.kart,.mesajlar,.rozet){border-radius:3px}
+body:has(.oda[data-cag=tunc]) .kart{background:linear-gradient(160deg,#f6e0b0,#e0b46a);border:3px double #7a4a20}
+
+body:has(.oda[data-cag=demir]){--bg:#0d1116;--ink:#e9edf2;--mute:#9aa7b6;--och:#e0574a;--och2:#9d2f28;--cam:rgba(170,190,215,.08);--cam2:rgba(170,190,215,.15);--line:rgba(170,190,215,.28);background:radial-gradient(900px 500px at 80% -10%,#4a5c7666,transparent),var(--bg)}
+body:has(.oda[data-cag=demir]) :is(h1,h2,h3,.marka,.gosterge b){font-family:var(--f-demir),serif;letter-spacing:.02em}
+body:has(.oda[data-cag=demir]) :is(.panel,.vitrin,.uyari){border-radius:2px;border:3px solid #56606d;box-shadow:inset 0 0 0 1px #0008,0 20px 40px -24px #000;clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px)}
+body:has(.oda[data-cag=demir]) :is(button,.dugme,input,textarea,.gosterge,.liste li,.kart,.mesajlar,.rozet){border-radius:2px}
+body:has(.oda[data-cag=demir]) :is(button,.dugme):not(.ikincil){color:#fff}
+body:has(.oda[data-cag=demir]) .kart{background:linear-gradient(160deg,#d9dee6,#aeb8c6)}
+body:has(.oda) header{background:color-mix(in srgb,var(--bg) 78%,transparent)}

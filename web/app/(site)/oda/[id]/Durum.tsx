@@ -1,8 +1,8 @@
+import { CAGLAR, type Cag } from "@/lib/cag";
 import type { Oda } from "./tipler";
 
-export function Durum({ oda }: { oda: Oda }) {
+export function Durum({ oda, cag }: { oda: Oda; cag: Cag }) {
   const o = oda.oyun!;
-  const cag = o.kesifler.includes("tarim") && o.kesifler.includes("evcil") ? "Cilalı Taş Çağı" : "Yontma Taş Çağı";
   const kutu = [
     ["🍖", "Yiyecek", o.yiyecek, `yıl sonu ${o.ihtiyac} gerek`, o.yiyecek / Math.max(o.ihtiyac, 1)],
     ["🔥", "Odun", o.ates, `yıl sonu ${o.ates_ihtiyac} gerek`, o.ates / Math.max(o.ates_ihtiyac, 1)],
@@ -14,7 +14,7 @@ export function Durum({ oda }: { oda: Oda }) {
   return (
     <section className="panel">
       <div className="yilbasi">
-        <h2>{o.yil}. yıl · {cag}</h2>
+        <h2>{o.yil}. yıl · {CAGLAR[cag]}</h2>
         <span className="not">Çubuk dolunca yıl kendiliğinden biter: {o.ilerleme}/{o.hedef} iş</span>
       </div>
       <div className="cubuk" role="progressbar" aria-valuemin={0} aria-valuemax={o.hedef} aria-valuenow={o.ilerleme} aria-label="Gelişim">
