@@ -1,5 +1,6 @@
 import { odaAyril, sikayetEt, sustur, uyeCikar, uyeKabul } from "@/app/actions/oda";
 import { Form } from "@/app/_b/Form";
+import { Avatar } from "@/app/_b/Avatar";
 import type { Oda } from "./tipler";
 
 export function Kabile({ oda }: { oda: Oda }) {
@@ -19,7 +20,7 @@ export function Kabile({ oda }: { oda: Oda }) {
           <ul className="liste">
             {oda.bekleyenler.map((u) => (
               <li key={u.id}>
-                <span>@{u.ad}</span>
+                <span className="kim"><Avatar ad={u.ad} />@{u.ad}</span>
                 {["1", "0"].map((k) => (
                   <Form key={k} eylem={uyeKabul}><input type="hidden" name="oda" value={oda.id} /><input type="hidden" name="uye" value={u.id} />
                     <input type="hidden" name="kabul" value={k} /><button className={k === "1" ? "" : "ikincil"}>{k === "1" ? "Kabul et" : "Reddet"}</button></Form>
@@ -37,7 +38,7 @@ export function Kabile({ oda }: { oda: Oda }) {
             const dokunulur = !u.sef && (oda.sef_mi || !u.gruplar.length);
             return (
               <li key={u.id}>
-                <span>@{u.ad} <small>{u.sef ? "⭐ şef" : u.gruplar.length ? "yetkili" : ""}{u.susturuldu && " · susturuldu"}</small></span>
+                <span className="kim"><Avatar ad={u.ad} />@{u.ad} <small>{u.sef ? "⭐ şef" : u.gruplar.length ? "yetkili" : ""}{u.susturuldu && " · susturuldu"}</small></span>
                 {dokunulur && yetki("sustur") && (
                   <Form eylem={sustur}><input type="hidden" name="oda" value={oda.id} /><input type="hidden" name="uye" value={u.id} />
                     <input type="hidden" name="sustur" value={u.susturuldu ? "0" : "1"} /><button className="ikincil">{u.susturuldu ? "Sesini aç" : "Sustur"}</button></Form>

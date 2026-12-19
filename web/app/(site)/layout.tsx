@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cikisYap } from "@/app/actions/hesap";
+import { Avatar } from "@/app/_b/Avatar";
 import { sunucuIstemci } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export default async function Site({ children }: { children: React.ReactNode }) 
         <Link href="/" className="marka">DÜNYA <b>2.0</b></Link>
         {ben ? (
           <>
-            <span>@{ben.kullanici}</span>
+            <span className="kim" title={ben.kullanici}><Avatar ad={ben.kullanici} boy={32} /><span className="adim">@{ben.kullanici}</span></span>
             {ben.admin && <Link href="/admin">Admin sayfası</Link>}
             <Link href="/sifre">Şifre</Link>
             <form action={cikisYap}><button className="ikincil">Çıkış</button></form>

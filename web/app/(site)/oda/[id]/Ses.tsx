@@ -2,6 +2,7 @@
 import { Room, RoomEvent, Track } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
 import { sesKatil } from "@/app/actions/ses";
+import { Avatar } from "@/app/_b/Avatar";
 
 type Kisi = { id: string; ad: string; konusuyor: boolean; mikrofon: boolean; ben: boolean };
 
@@ -56,7 +57,7 @@ export function Ses({ oda }: { oda: number }) {
           <ul className="liste">
             {kisiler.map((k) => (
               <li key={k.id} className={k.konusuyor ? "konusuyor" : ""}>
-                <span>@{k.ad}{k.ben && " (sen)"}</span><small>{k.konusuyor ? "konuşuyor" : k.mikrofon ? "mikrofon açık" : "dinliyor"}</small>
+                <span className="kim"><Avatar ad={k.ad} />@{k.ad}{k.ben && " (sen)"}</span><small>{k.konusuyor ? "konuşuyor" : k.mikrofon ? "mikrofon açık" : "dinliyor"}</small>
               </li>
             ))}
           </ul>

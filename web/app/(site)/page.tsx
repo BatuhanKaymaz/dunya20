@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { davetleKatil, odaKatil, odaKur } from "@/app/actions/oda";
 import { Form } from "@/app/_b/Form";
+import { Avatar } from "@/app/_b/Avatar";
+import { Sahne } from "@/app/_b/Sahne";
 import { sunucuIstemci } from "@/lib/supabase/server";
 
 type Satir = { id: number; ad: string; sef: string; uye_sayisi: number; davetli: boolean; durum: string | null };
@@ -15,9 +17,13 @@ export default async function AnaSayfa({ searchParams }: { searchParams: Promise
   const liste = (odalar.data ?? []) as Satir[];
   return (
     <>
-      <section className="kahraman">
-        <h1>Kendi <b>kabileni</b> kur</h1>
-        <p className="not">{metin.karsilama}</p>
+      <section className="vitrin kahraman">
+        <Sahne uyeler={["ayla", "boran", "cem", "defne", "ege", "funda", "gurkan", "hazal", "ilke"]} />
+        <div className="yazi">
+          <h1>Kendi <b>kabileni</b> kur</h1>
+          <p>{metin.karsilama}</p>
+          {!uye && <div className="rozetler"><Link href="/kayit" className="dugme">Ateşin başına otur</Link></div>}
+        </div>
       </section>
       {metin.duyuru && <section className="uyari"><b>Duyuru:</b> {metin.duyuru}</section>}
       {uye?.engelli && <section className="uyari">Hesabın site yöneticisi tarafından engellendi.</section>}
@@ -44,18 +50,19 @@ export default async function AnaSayfa({ searchParams }: { searchParams: Promise
       )}
       {!uye && <section className="panel dar"><p>Oda kurmak ya da katılmak için <Link href="/kayit">kayıt ol</Link>.</p></section>}
 
-      <section className="panel">
+      <section>
         <h2>Odalar</h2>
-        <ul className="liste">
+        <div className="odalar">
           {liste.map((o) => (
-            <li key={o.id}>
-              <span><b>{o.ad}</b> <small>şef @{o.sef} · {o.uye_sayisi} kişi{o.davetli && " · davetli"}</small></span>
+            <article key={o.id} className="odakart">
+              <div className="ust"><Avatar ad={o.sef} boy={52} /><div><h3>{o.ad}</h3><small>şef @{o.sef}</small></div></div>
+              <div className="rozetler"><span className="rozet canli">{o.uye_sayisi} kişi</span>{o.davetli && <span className="rozet">davetli</span>}</div>
               {o.durum ? <Link href={`/oda/${o.id}`} className="dugme">{o.durum === "bekliyor" ? "Onay bekliyor" : "Odaya gir"}</Link>
                 : uye && !uye.engelli ? <Form eylem={odaKatil}><input type="hidden" name="oda" value={o.id} /><button>Katıl</button></Form> : null}
-            </li>
+            </article>
           ))}
-          {!liste.length && <li className="not">Henüz oda yok. İlkini sen kur.</li>}
-        </ul>
+          {!liste.length && <p className="not">Henüz oda yok. İlkini sen kur.</p>}
+        </div>
       </section>
       <details className="panel"><summary>Oda kuralları</summary><p className="cok">{metin.kurallar}</p></details>
     </>
