@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { cikisYap } from "@/app/actions/hesap";
+import { redirect } from "next/navigation";
+import { cikisYap, girisYap } from "@/app/actions/hesap";
 import { grupKaydet, grupSil, grupUyeligi, oyunuBaslat, sifreSifirla } from "@/app/actions/islemler";
 import { Form } from "@/app/_b/Form";
 import { AnketAcFormu, AnketDugmeleri, OnayListesi, Sonuclar } from "@/app/_b/parcalar";
@@ -24,7 +24,32 @@ function GrupAlanlari({ g }: { g?: Grup }) {
 
 export default async function Admin() {
   const { sb, ben, durum, anketler } = await veriAl();
-  if (!ben?.admin) notFound();
+  if (!ben) {
+    return (
+      <main>
+        <section className="panel dar">
+          <h1>Admin girişi</h1>
+          <Form eylem={girisYap} bot>
+            <label>Kullanıcı adı<input name="kullanici" required autoComplete="username" /></label>
+            <label>Şifre<input name="sifre" type="password" required autoComplete="current-password" /></label>
+            <button>Giriş yap</button>
+          </Form>
+        </section>
+      </main>
+    );
+  }
+  if (!ben.admin) {
+    return (
+      <main>
+        <section className="panel dar">
+          <h1>Bu sayfa yalnızca admin için</h1>
+          <p>@{ben.kullanici} olarak giriş yapmışsın. Admin girişi için önce çıkış yap.</p>
+          <form action={cikisYap}><button>Çıkış yap</button></form>
+          <p><Link href="/">Siteye dön</Link></p>
+        </section>
+      </main>
+    );
+  }
   if ((await sb.rpc("admin_mi")).data !== true) redirect("/admin/dogrulama");
   const [b, u, g] = await Promise.all([sb.rpc("bekleyen_uyeler"), sb.rpc("uyeler"), sb.rpc("gruplar")]);
   const bekleyen = (b.data ?? []) as Bekleyen[];
