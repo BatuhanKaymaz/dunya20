@@ -7,10 +7,11 @@ import { sunucuIstemci } from "@/lib/supabase/server";
 import { Ayarlar } from "./Ayarlar";
 import { Kabile } from "./Kabile";
 import { Oyun } from "./Oyun";
+import { Ses } from "./Ses";
 import { Sohbet } from "./Sohbet";
 import type { Oda } from "./tipler";
 
-export default async function OdaSayfasi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string }> }) {
+export default async function OdaSayfasi({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id)) notFound();
   const sb = await sunucuIstemci();
@@ -30,20 +31,15 @@ export default async function OdaSayfasi({ params, searchParams }: { params: Pro
       </section>
     );
   }
-  const sekmeler = [["oyun", "Oyun"], ["sohbet", "Sohbet"], ["kabile", "Kabile"], ...(oda.sef_mi ? [["ayar", "⚙ Ayarlar"]] : [])];
-  const istenen = (await searchParams).s;
-  const secili = sekmeler.find(([k]) => k === istenen)?.[0] ?? "oyun";
   return (
-    <>
-      {secili !== "ayar" && <Yenile />}
+    <div className="oda">
+      <Yenile />
       <h1><Link href="/">←</Link> {oda.ad}</h1>
-      <nav className="sekmeler">
-        {sekmeler.map(([k, t]) => <Link key={k} href={`?s=${k}`} aria-current={k === secili ? "page" : undefined}>{t}</Link>)}
-      </nav>
-      {secili === "oyun" && <Oyun oda={oda} />}
-      {secili === "sohbet" && <Sohbet oda={oda} />}
-      {secili === "kabile" && <Kabile oda={oda} />}
-      {secili === "ayar" && <Ayarlar oda={oda} />}
-    </>
+      <div className="sutunlar">
+        <div className="sutun"><Oyun oda={oda} /></div>
+        <div className="sutun"><Ses oda={oda.id} /><Sohbet oda={oda} /></div>
+        <div className="sutun"><Kabile oda={oda} />{oda.sef_mi && <Ayarlar oda={oda} />}</div>
+      </div>
+    </div>
   );
 }

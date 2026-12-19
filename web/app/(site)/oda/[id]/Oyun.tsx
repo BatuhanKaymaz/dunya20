@@ -45,6 +45,7 @@ export function Oyun({ oda }: { oda: Oda }) {
           </>
         )}
       </section>
+      {yetki("anket_ac") && acik && <p className="not">Yeni anket açmak için önce açık anket kapatılmalı.</p>}
       {yetki("anket_ac") && !acik && (
         <section className="panel">
           <h2>Anket aç</h2>

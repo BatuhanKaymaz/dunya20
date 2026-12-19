@@ -47,6 +47,8 @@ ANA SAYFA                          ODA
 │ Kuzey Kabilesi  4 👤 │          │       │  üyeler             │
 └──────────────────────┘          └───────┴─────────────────────┘
 ```
+**Güncelleme (kullanıcı kararı):** Odada sekme ve yan menü yoktur; anket, sesli sohbet, yazılı sohbet ve üyeler aynı ekranda durur (geniş ekranda üç sütun, telefonda alt alta).
+
 Telefonda soldaki menü alta iner. ⚙ (oda ayarları ve yetkiler) yalnızca şefe görünür.
 
 ## Aşamalar

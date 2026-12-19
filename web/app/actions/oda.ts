@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sunucuIstemci } from "@/lib/supabase/server";
 import { sonuc, type Sonuc } from "@/lib/hata";
+import { odaAdi, sesIslemi } from "@/lib/ses";
 
 const m = (f: FormData, k: string) => String(f.get(k) ?? "");
 const n = (f: FormData, k: string) => Number(f.get(k));
@@ -28,10 +29,17 @@ async function cikipDon(fn: string, p: Record<string, unknown>): Promise<Sonuc> 
 export async function odaKur(f: FormData) { return odayaGit("oda_kur", { p_ad: m(f, "ad"), p_davetli: v(f, "davetli"), p_onayli: v(f, "onayli") }); }
 export async function odaKatil(f: FormData) { return odayaGit("oda_katil", { p_oda: n(f, "oda") }); }
 export async function davetleKatil(f: FormData) { return odayaGit("davetle_katil", { p_kod: m(f, "kod") }); }
-export async function odaAyril(f: FormData) { return cikipDon("oda_ayril", { p_oda: n(f, "oda") }); }
+export async function odaAyril(f: FormData) {
+  const { data } = await (await sunucuIstemci()).auth.getUser();
+  if (data.user) await sesIslemi((s) => s.removeParticipant(odaAdi(n(f, "oda")), data.user.id));
+  return cikipDon("oda_ayril", { p_oda: n(f, "oda") });
+}
 export async function odaSil(f: FormData) {
   if (!v(f, "eminim")) return { hata: "Silmek için kutuyu işaretle." };
-  return cikipDon("oda_sil", { p_oda: n(f, "oda") });
+  const s = await cagir("oda_sil", { p_oda: n(f, "oda") });
+  if (s.hata) return s;
+  await sesIslemi((c) => c.deleteRoom(odaAdi(n(f, "oda"))));
+  redirect("/");
 }
 export async function odaAyarla(f: FormData) { return cagir("oda_ayarla", { p_oda: n(f, "oda"), p_ad: m(f, "ad"), p_davetli: v(f, "davetli"), p_onayli: v(f, "onayli") }); }
 export async function sefDevret(f: FormData) {
@@ -40,8 +48,17 @@ export async function sefDevret(f: FormData) {
 }
 export async function oyunuBaslat(f: FormData) { return cagir("oyunu_baslat", { p_oda: n(f, "oda") }); }
 export async function uyeKabul(f: FormData) { return cagir("uye_kabul", { p_oda: n(f, "oda"), p_uye: m(f, "uye"), p_kabul: m(f, "kabul") === "1" }); }
-export async function uyeCikar(f: FormData) { return cagir("uye_cikar", { p_oda: n(f, "oda"), p_uye: m(f, "uye") }); }
-export async function sustur(f: FormData) { return cagir("sustur", { p_oda: n(f, "oda"), p_uye: m(f, "uye"), p_sustur: m(f, "sustur") === "1" }); }
+export async function uyeCikar(f: FormData) {
+  const s = await cagir("uye_cikar", { p_oda: n(f, "oda"), p_uye: m(f, "uye") });
+  if (!s.hata) await sesIslemi((c) => c.removeParticipant(odaAdi(n(f, "oda")), m(f, "uye")));
+  return s;
+}
+export async function sustur(f: FormData) {
+  const sus = m(f, "sustur") === "1";
+  const s = await cagir("sustur", { p_oda: n(f, "oda"), p_uye: m(f, "uye"), p_sustur: sus });
+  if (!s.hata) await sesIslemi((c) => c.updateParticipant(odaAdi(n(f, "oda")), m(f, "uye"), { permission: { canPublish: !sus, canSubscribe: true, canPublishData: false } }));
+  return s;
+}
 export async function grupKaydet(f: FormData) {
   return cagir("grup_kaydet", {
     p_oda: n(f, "oda"), p_id: f.get("grup") ? n(f, "grup") : null, p_ad: m(f, "ad"),
@@ -68,5 +85,18 @@ export async function siteKaydet(f: FormData): Promise<Sonuc> {
   return s.hata ? s : { bilgi: "Kaydedildi." };
 }
 export async function sikayetCoz(f: FormData) { return cagir("sikayet_coz", { p_id: n(f, "sikayet") }); }
-export async function odaKapat(f: FormData) { return cagir("oda_kapat", { p_oda: n(f, "oda") }); }
-export async function engelle(f: FormData) { return cagir("engelle", { p_uye: m(f, "uye"), p_engelli: m(f, "engelli") === "1" }); }
+export async function odaKapat(f: FormData) {
+  const s = await cagir("oda_kapat", { p_oda: n(f, "oda") });
+  if (!s.hata) await sesIslemi((c) => c.deleteRoom(odaAdi(n(f, "oda"))));
+  return s;
+}
+export async function engelle(f: FormData) {
+  const s = await cagir("engelle", { p_uye: m(f, "uye"), p_engelli: m(f, "engelli") === "1" });
+  if (!s.hata && m(f, "engelli") === "1") {
+    // engellenen kişi açık olan bütün sesli odalardan düşürülür
+    await sesIslemi(async (c) => {
+      for (const oda of await c.listRooms()) await c.removeParticipant(oda.name, m(f, "uye")).catch(() => {});
+    });
+  }
+  return s;
+}
