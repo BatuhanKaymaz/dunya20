@@ -79,3 +79,6 @@ Telefonda soldaki menü alta iner. ⚙ (oda ayarları ve yetkiler) yalnızca şe
 
 ## Sonraya kalan hesaplar
 Supabase, Cloudflare ve (2. aşamada) LiveKit. Yerleri kodda boş bırakılır.
+
+## Oyun döngüsü (kullanıcı onayı, 19 Aralık 2026)
+Her üye 24 saatte 5 iş yapar (avlan, topla, odun, barınak, alet, şifa). Gelişim çubuğu (yaşayan üye başına 4 iş) dolunca yıl kendiliğinden kapanır. Keşfi şef ya da anket açma yetkisi olan seçer. Kayıplar ata ruhu olur ve ertesi yıl döner; şef ölmez. Sezon sonu ve kabilenin dağılması henüz yoktur.
