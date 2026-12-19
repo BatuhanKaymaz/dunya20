@@ -46,3 +46,12 @@ summary{cursor:pointer;font-weight:800;min-height:44px;align-content:center}
 .ozet b{font-size:28px;color:var(--och)}
 .qr{background:#fff;border-radius:12px;padding:8px;display:block;margin:0 auto}
 code{overflow-wrap:anywhere}
+.ikili{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.cok{white-space:pre-line;overflow-wrap:anywhere}
+.sekmeler{display:flex;gap:6px;background:var(--deep);border-radius:14px;padding:6px}
+.sekmeler a{flex:1;justify-content:center;border-radius:10px;color:var(--ink);text-decoration:none}
+.sekmeler a[aria-current=page]{background:var(--och);color:#2b1a00}
+.mesajlar{list-style:none;margin:0 0 10px;padding:12px;background:var(--deep);border-radius:14px;height:360px;overflow-y:auto;display:flex;flex-direction:column-reverse;gap:10px}
+.mesajlar li{overflow-wrap:anywhere}
+.mesajlar b{color:var(--och);font-size:14px}
+.kucuk button{min-height:32px;padding:2px 10px;font-size:13px}

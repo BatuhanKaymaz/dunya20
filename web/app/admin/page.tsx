@@ -1,60 +1,48 @@
 import Link from "next/link";
-import { cikisYap, girisYap } from "@/app/actions/hesap";
-import { grupKaydet, grupSil, grupUyeligi, oyunuBaslat, sifreSifirla } from "@/app/actions/islemler";
+import { cikisYap } from "@/app/actions/hesap";
+import { engelle, odaKapat, sikayetCoz, siteKaydet } from "@/app/actions/oda";
 import { Form } from "@/app/_b/Form";
-import { AnketAcFormu, AnketDugmeleri, OnayListesi, Sonuclar } from "@/app/_b/parcalar";
-import { veriAl, type Bekleyen } from "@/app/_b/veri";
+import { GirisFormu } from "@/app/_b/GirisFormu";
+import { sunucuIstemci } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-type Uye = { id: string; kullanici: string; onayli: boolean };
-type Grup = { id: number; ad: string; anket_ac: boolean; anket_kapat: boolean; uye_onayla: boolean; uyeler: string[] };
-const YETKILER = [["anket_ac", "Anket açma"], ["anket_kapat", "Anket kapatma"], ["uye_onayla", "Üye onaylama"]] as const;
+type Sikayet = { id: number; oda_id: number; oda_adi: string; eden: string | null; neden: string; mesaj: string | null; yazan_id: string | null; yazan: string | null; sef_id: string; sef: string };
+type Kisi = { id: string; kullanici: string; engelli: boolean };
 
-function GrupAlanlari({ g }: { g?: Grup }) {
+function Engel({ id, ad, engelli }: { id: string; ad: string; engelli: boolean }) {
   return (
-    <>
-      {g && <input type="hidden" name="grup" value={g.id} />}
-      <label>Grup adı<input name="ad" required maxLength={40} defaultValue={g?.ad} placeholder="Anketçi" /></label>
-      {YETKILER.map(([k, t]) => <label key={k} className="satir"><input type="checkbox" name={k} defaultChecked={g?.[k]} /> {t}</label>)}
-    </>
+    <Form eylem={engelle}>
+      <input type="hidden" name="uye" value={id} /><input type="hidden" name="engelli" value={engelli ? "0" : "1"} />
+      <button className="ikincil">{engelli ? `@${ad} engelini kaldır` : `@${ad} engelle`}</button>
+    </Form>
   );
 }
 
 export default async function Admin() {
-  const { sb, ben, durum, anketler } = await veriAl();
-  if (!ben) {
+  const sb = await sunucuIstemci();
+  const ben = ((await sb.rpc("ben")).data as { kullanici: string; admin: boolean }[] | null)?.[0];
+  if (!ben?.admin) {
     return (
       <main>
         <section className="panel dar">
-          <h1>Admin girişi</h1>
-          <Form eylem={girisYap} bot>
-            <label>Kullanıcı adı<input name="kullanici" required autoComplete="username" /></label>
-            <label>Şifre<input name="sifre" type="password" required autoComplete="current-password" /></label>
-            <button>Giriş yap</button>
-          </Form>
+          <h1>{ben ? "Bu sayfa yalnızca admin için" : "Admin girişi"}</h1>
+          {ben ? (
+            <>
+              <p>@{ben.kullanici} olarak giriş yapmışsın. Admin girişi için önce çıkış yap.</p>
+              <form action={cikisYap}><button>Çıkış yap</button></form>
+              <p><Link href="/">Siteye dön</Link></p>
+            </>
+          ) : <GirisFormu donus="/admin" />}
         </section>
       </main>
     );
   }
-  if (!ben.admin) {
-    return (
-      <main>
-        <section className="panel dar">
-          <h1>Bu sayfa yalnızca admin için</h1>
-          <p>@{ben.kullanici} olarak giriş yapmışsın. Admin girişi için önce çıkış yap.</p>
-          <form action={cikisYap}><button>Çıkış yap</button></form>
-          <p><Link href="/">Siteye dön</Link></p>
-        </section>
-      </main>
-    );
-  }
-  const [b, u, g] = await Promise.all([sb.rpc("bekleyen_uyeler"), sb.rpc("uyeler"), sb.rpc("gruplar")]);
-  const bekleyen = (b.data ?? []) as Bekleyen[];
-  const uyeler = (u.data ?? []) as Uye[];
-  const gruplar = (g.data ?? []) as Grup[];
-  const onayli = uyeler.filter((x) => x.onayli);
-  const acik = anketler.find((a) => a.acik);
+  const [site, sik, kisi, oda] = await Promise.all([sb.rpc("site"), sb.rpc("sikayet_listesi"), sb.rpc("kullanicilar"), sb.rpc("oda_listesi")]);
+  const metin = (site.data as { karsilama: string; duyuru: string; kurallar: string }[])[0];
+  const sikayetler = (sik.data ?? []) as Sikayet[];
+  const kisiler = (kisi.data ?? []) as Kisi[];
+  const odalar = (oda.data ?? []) as { id: number; ad: string; sef: string; uye_sayisi: number }[];
   return (
     <>
       <header>
@@ -63,73 +51,49 @@ export default async function Admin() {
         <form action={cikisYap}><button className="ikincil">Çıkış</button></form>
       </header>
       <main>
-        <div className="ozet">
-          <div><b>{onayli.length}</b>onaylı üye</div>
-          <div><b>{bekleyen.length}</b>onay bekleyen</div>
-          <div><b>{gruplar.length}</b>yetki grubu</div>
-          <div><b>{durum.basladi ? "Başladı" : "Bekliyor"}</b>oyun</div>
-        </div>
-        {!durum.basladi && (
-          <section className="panel">
-            <h2>Oyunu başlat</h2>
-            <Form eylem={oyunuBaslat}>
-              <label className="satir"><input type="checkbox" name="eminim" /> {onayli.length} kişiyle başlatmak istiyorum (geri alınamaz)</label>
-              <button>Oyunu başlat</button>
-            </Form>
-          </section>
-        )}
         <section className="panel">
-          <h2>Anketler</h2>
-          {!acik && <AnketAcFormu />}
-          {anketler.map((a) => (
-            <div key={a.id} className="kutu">
-              <h3>{a.soru} <small>{a.acik ? "açık" : "kapandı"}</small></h3>
-              {a.sonuclar ? <Sonuclar a={a} /> : <p className="not">{a.secenekler.join(" · ")} (sonuçlar kapanınca görünür)</p>}
-              <AnketDugmeleri a={a} kapat sil />
+          <h2>Site yazıları</h2>
+          <Form eylem={siteKaydet}>
+            <label>Karşılama yazısı<input name="karsilama" maxLength={300} defaultValue={metin.karsilama} /></label>
+            <label>Duyuru (boşsa görünmez)<input name="duyuru" maxLength={500} defaultValue={metin.duyuru} /></label>
+            <label>Oda kuralları<textarea name="kurallar" rows={4} maxLength={3000} defaultValue={metin.kurallar} /></label>
+            <button>Kaydet</button>
+          </Form>
+        </section>
+        <section className="panel">
+          <h2>Şikâyetler</h2>
+          {!sikayetler.length && <p className="not">Bekleyen şikâyet yok.</p>}
+          {sikayetler.map((s) => (
+            <div key={s.id} className="kutu">
+              <h3>{s.oda_adi} <small>şikâyet eden @{s.eden ?? "?"}</small></h3>
+              <p>{s.neden}</p>
+              {s.mesaj && <p className="not">@{s.yazan}: {s.mesaj}</p>}
+              <div className="sira">
+                {s.yazan_id && <Engel id={s.yazan_id} ad={s.yazan!} engelli={false} />}
+                <Engel id={s.sef_id} ad={s.sef} engelli={false} />
+                <Form eylem={odaKapat}><input type="hidden" name="oda" value={s.oda_id} /><button className="ikincil">Odayı kapat</button></Form>
+                <Form eylem={sikayetCoz}><input type="hidden" name="sikayet" value={s.id} /><button>Çözüldü</button></Form>
+              </div>
             </div>
           ))}
         </section>
-        <section className="panel"><h2>Onay bekleyenler</h2><OnayListesi liste={bekleyen} /></section>
         <section className="panel">
-          <h2>Yetki grupları</h2>
-          {gruplar.map((gr) => (
-            <details key={gr.id} className="kutu">
-              <summary>{gr.ad} · {gr.uyeler.length} kişi</summary>
-              <Form eylem={grupKaydet}><GrupAlanlari g={gr} /><button>Kaydet</button></Form>
-              <ul className="liste">
-                {onayli.map((x) => {
-                  const uyede = gr.uyeler.includes(x.id);
-                  return (
-                    <li key={x.id}>
-                      <span>@{x.kullanici}</span>
-                      <Form eylem={grupUyeligi}>
-                        <input type="hidden" name="grup" value={gr.id} /><input type="hidden" name="uye" value={x.id} />
-                        <input type="hidden" name="uyede" value={uyede ? "0" : "1"} />
-                        <button className={uyede ? "ikincil" : ""}>{uyede ? "Gruptan çıkar" : "Yetki ver"}</button>
-                      </Form>
-                    </li>
-                  );
-                })}
-                {!onayli.length && <li className="not">Henüz onaylı üye yok.</li>}
-              </ul>
-              <Form eylem={grupSil}><input type="hidden" name="grup" value={gr.id} /><button className="ikincil">Grubu sil</button></Form>
-            </details>
-          ))}
-          <details className="kutu" open={!gruplar.length}>
-            <summary>Yeni grup</summary>
-            <Form eylem={grupKaydet}><GrupAlanlari /><button>Grup oluştur</button></Form>
-          </details>
-        </section>
-        <section className="panel">
-          <h2>Üyeler</h2>
+          <h2>Açık odalar</h2>
           <ul className="liste">
-            {uyeler.map((x) => (
-              <li key={x.id}>
-                <span>@{x.kullanici} <small>{x.onayli ? "onaylı" : "onaysız"}</small></span>
-                <Form eylem={sifreSifirla}><input type="hidden" name="uye" value={x.id} /><button className="ikincil">Şifre sıfırla</button></Form>
+            {odalar.map((o) => (
+              <li key={o.id}>
+                <span>{o.ad} <small>@{o.sef} · {o.uye_sayisi} kişi</small></span>
+                <Form eylem={odaKapat}><input type="hidden" name="oda" value={o.id} /><button className="ikincil">Kapat</button></Form>
               </li>
             ))}
-            {!uyeler.length && <li className="not">Henüz üye yok.</li>}
+            {!odalar.length && <li className="not">Listede oda yok.</li>}
+          </ul>
+        </section>
+        <section className="panel">
+          <h2>Kullanıcılar</h2>
+          <ul className="liste">
+            {kisiler.map((k) => <li key={k.id}><span>@{k.kullanici}{k.engelli && <small> engelli</small>}</span><Engel id={k.id} ad={k.kullanici} engelli={k.engelli} /></li>)}
+            {!kisiler.length && <li className="not">Henüz kullanıcı yok.</li>}
           </ul>
         </section>
       </main>

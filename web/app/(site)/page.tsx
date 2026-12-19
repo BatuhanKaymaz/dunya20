@@ -1,62 +1,63 @@
 import Link from "next/link";
-import { oyVer } from "@/app/actions/islemler";
+import { davetleKatil, odaKatil, odaKur } from "@/app/actions/oda";
 import { Form } from "@/app/_b/Form";
-import { AnketAcFormu, AnketDugmeleri, OnayListesi, Sonuclar } from "@/app/_b/parcalar";
-import { veriAl, type Bekleyen } from "@/app/_b/veri";
+import { sunucuIstemci } from "@/lib/supabase/server";
 
-export default async function AnaSayfa() {
-  const { sb, ben, durum, anketler } = await veriAl();
-  const acik = anketler.find((a) => a.acik);
-  const kapali = anketler.filter((a) => !a.acik);
-  const yetki = (y: string) => !!ben?.yetkiler.includes(y);
-  const bekleyen = yetki("uye_onayla") ? (((await sb.rpc("bekleyen_uyeler")).data ?? []) as Bekleyen[]) : [];
+type Satir = { id: number; ad: string; sef: string; uye_sayisi: number; davetli: boolean; durum: string | null };
+
+export default async function AnaSayfa({ searchParams }: { searchParams: Promise<{ kod?: string }> }) {
+  const { kod } = await searchParams;
+  const sb = await sunucuIstemci();
+  const [ben, site, odalar] = await Promise.all([sb.rpc("ben"), sb.rpc("site"), sb.rpc("oda_listesi")]);
+  if (site.error) throw new Error(site.error.message);
+  const uye = (ben.data as { engelli: boolean }[] | null)?.[0];
+  const metin = (site.data as { karsilama: string; duyuru: string; kurallar: string }[])[0];
+  const liste = (odalar.data ?? []) as Satir[];
   return (
     <>
       <section className="kahraman">
-        <p className="etiket">Sezon 1 · İlk çağ</p>
-        {durum.basladi ? <h1>Kabile yola çıktı</h1> : <h1><b>{durum.uye_sayisi}</b> kişi toplandı</h1>}
-        <p className="not">{durum.basladi ? `${durum.uye_sayisi} kişilik kabile.` : "Bir mağara, bir ateş. Admin oyunu başlatınca yolculuk açılacak."}</p>
+        <h1>Kendi <b>kabileni</b> kur</h1>
+        <p className="not">{metin.karsilama}</p>
       </section>
+      {metin.duyuru && <section className="uyari"><b>Duyuru:</b> {metin.duyuru}</section>}
+      {uye?.engelli && <section className="uyari">Hesabın site yöneticisi tarafından engellendi.</section>}
 
-      {ben && !ben.onayli && (
-        <section className="uyari">
-          <h2>Hesabını onaylat</h2>
-          <p>Instagram’dan <b>@dunya20official</b> hesabına bu kodu DM olarak gönder:</p>
-          <p className="kod">{ben.dm_kodu}</p>
-          <p className="not">Onaylanana kadar izleyebilirsin ama oy veremezsin.</p>
-        </section>
+      {uye && !uye.engelli && (
+        <div className="ikili">
+          <section className="panel">
+            <h2>Oda kur</h2>
+            <Form eylem={odaKur}>
+              <label>Oda adı<input name="ad" required minLength={3} maxLength={40} placeholder="Mağara Halkı" /></label>
+              <label className="satir"><input type="checkbox" name="davetli" /> Davetli oda (listede görünmez)</label>
+              <label className="satir"><input type="checkbox" name="onayli" /> Katılanları ben onaylayayım</label>
+              <button>Odayı kur, şef ol</button>
+            </Form>
+          </section>
+          <section className="panel">
+            <h2>Davet koduyla katıl</h2>
+            <Form eylem={davetleKatil}>
+              <label>Davet kodu<input name="kod" required defaultValue={kod} autoCapitalize="characters" /></label>
+              <button>Katıl</button>
+            </Form>
+          </section>
+        </div>
       )}
+      {!uye && <section className="panel dar"><p>Oda kurmak ya da katılmak için <Link href="/kayit">kayıt ol</Link>.</p></section>}
 
-      <section className="kart">
-        {!acik ? <><h2>Şu an açık anket yok</h2><p>Yeni anket açılınca burada görünecek.</p></> : (
-          <>
-            <p className="etiket">Açık anket</p>
-            <h2>{acik.soru}</h2>
-            {acik.sonuclar ? <Sonuclar a={acik} /> : ben?.onayli ? (
-              <Form eylem={oyVer}>
-                <input type="hidden" name="anket" value={acik.id} />
-                <div className="secim">{acik.secenekler.map((s, i) => <button key={s} name="secim" value={i}>{s}</button>)}</div>
-              </Form>
-            ) : (
-              <>
-                <ul className="liste">{acik.secenekler.map((s) => <li key={s}>{s}</li>)}</ul>
-                <p>{ben ? "Oy vermek için hesabının onaylanması gerekiyor." : <Link href="/kayit" className="dugme">Oy vermek için kayıt ol</Link>}</p>
-              </>
-            )}
-            <AnketDugmeleri a={acik} kapat={yetki("anket_kapat")} />
-          </>
-        )}
+      <section className="panel">
+        <h2>Odalar</h2>
+        <ul className="liste">
+          {liste.map((o) => (
+            <li key={o.id}>
+              <span><b>{o.ad}</b> <small>şef @{o.sef} · {o.uye_sayisi} kişi{o.davetli && " · davetli"}</small></span>
+              {o.durum ? <Link href={`/oda/${o.id}`} className="dugme">{o.durum === "bekliyor" ? "Onay bekliyor" : "Odaya gir"}</Link>
+                : uye && !uye.engelli ? <Form eylem={odaKatil}><input type="hidden" name="oda" value={o.id} /><button>Katıl</button></Form> : null}
+            </li>
+          ))}
+          {!liste.length && <li className="not">Henüz oda yok. İlkini sen kur.</li>}
+        </ul>
       </section>
-
-      {yetki("anket_ac") && !acik && <section className="panel"><h2>Anket aç</h2><AnketAcFormu /></section>}
-      {yetki("uye_onayla") && <section className="panel"><h2>Onay bekleyenler</h2><OnayListesi liste={bekleyen} /></section>}
-
-      {kapali.length > 0 && (
-        <section className="panel">
-          <h2>Sonuçlar</h2>
-          {kapali.map((a) => <div key={a.id}><h3>{a.soru}</h3><Sonuclar a={a} /></div>)}
-        </section>
-      )}
+      <details className="panel"><summary>Oda kuralları</summary><p className="cok">{metin.kurallar}</p></details>
     </>
   );
 }
