@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(19);
+select plan(18);
 
 create function pg_temp.kisi(n int, ad text, adm boolean, onay boolean) returns void language sql as $$
   insert into auth.users(id, email) values (('00000000-0000-0000-0000-00000000000' || n)::uuid, ad || '@t.invalid');
@@ -16,8 +16,6 @@ select pg_temp.kisi(2,'pg_yetkili',false,true);
 select pg_temp.kisi(3,'pg_uye',false,true);
 select pg_temp.kisi(4,'pg_yeni',false,false);
 
-select pg_temp.ol(1,'aal1');
-select throws_ok($$select grup_kaydet(null,'g',true,true,true)$$,'P0001','Bu işlem için yetkin yok.','aal1 admin grup açamaz');
 select pg_temp.ol(1,'aal2');
 select lives_ok($$select grup_kaydet(null,'pg_grup',false,false,true)$$,'aal2 admin grup açar');
 select grup_uyeligi((select id from yetki_gruplari where ad='pg_grup'),'00000000-0000-0000-0000-000000000002',true);

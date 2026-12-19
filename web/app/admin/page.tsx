@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { cikisYap, girisYap } from "@/app/actions/hesap";
 import { grupKaydet, grupSil, grupUyeligi, oyunuBaslat, sifreSifirla } from "@/app/actions/islemler";
 import { Form } from "@/app/_b/Form";
@@ -50,7 +49,6 @@ export default async function Admin() {
       </main>
     );
   }
-  if ((await sb.rpc("admin_mi")).data !== true) redirect("/admin/dogrulama");
   const [b, u, g] = await Promise.all([sb.rpc("bekleyen_uyeler"), sb.rpc("uyeler"), sb.rpc("gruplar")]);
   const bekleyen = (b.data ?? []) as Bekleyen[];
   const uyeler = (u.data ?? []) as Uye[];

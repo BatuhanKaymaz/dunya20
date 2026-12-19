@@ -66,7 +66,7 @@ Yetkili kişi bu işleri ana sayfada çıkan ek düğmelerle yapar; `/admin`'e g
 
 ## Benim verdiğim kararlar (kontrol et)
 1. Girişte e-posta istenmez. Bu yüzden "şifremi unuttum" yoktur; şifreyi admin sıfırlar.
-2. Admin girişinde kullanıcı adı ve şifreye ek olarak telefondan tek kullanımlık kod (iki adımlı doğrulama) zorunludur.
+2. Admin girişi yalnızca kullanıcı adı ve şifredir; iki adımlı doğrulama kullanıcı isteğiyle kaldırıldı (19 Aralık 2026).
 3. Admin kullanıcı adı `dunya20official` olur; kayıtta başkası alamaz.
 4. Kayıtta uğraş seçimi ilk sürümde yoktur.
 
