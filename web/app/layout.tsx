@@ -1,0 +1,9 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = { title: "Dünya 2.0", description: "Topluluk oylamalı medeniyet kurma oyunu" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+
+export default function Kok({ children }: { children: React.ReactNode }) {
+  return <html lang="tr"><body>{children}</body></html>;
+}
