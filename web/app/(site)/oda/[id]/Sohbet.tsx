@@ -9,7 +9,7 @@ export function Sohbet({ oda, ben }: { oda: Oda; ben: string }) {
     <section className="panel">
       <h2>Ateş başı</h2>
       <ul className="mesajlar">
-        {[...oda.mesajlar!].reverse().map((s) => (
+        {[...oda.mesajlar!].reverse().map((s) => !s.ad ? <li key={s.id} className="sistem">{s.metin}</li> : (
           <li key={s.id} className={s.ad === ben ? "benim" : ""}>
             <Avatar ad={s.ad} boy={34} />
             <div className="balon">

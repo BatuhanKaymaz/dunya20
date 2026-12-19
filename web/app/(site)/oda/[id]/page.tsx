@@ -3,6 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { odaKatil } from "@/app/actions/oda";
 import { Form } from "@/app/_b/Form";
 import { Yenile } from "@/app/_b/Yenile";
+import { NasilOynanir } from "@/app/_b/nasil";
+import { Durum } from "./Durum";
+import { Isler, Kesifler } from "./Isler";
 import { Sahne } from "@/app/_b/Sahne";
 import { sunucuIstemci } from "@/lib/supabase/server";
 import { Ayarlar } from "./Ayarlar";
@@ -37,7 +40,8 @@ export default async function OdaSayfasi({ params }: { params: Promise<{ id: str
     <div className="oda" style={{ display: "grid", gap: 18 }}>
       <Yenile />
       <section className="vitrin alcak">
-        <Sahne uyeler={oda.uyeler.map((u) => u.ad)} yanik={oda.basladi} />
+        <Sahne uyeler={oda.uyeler.map((u) => u.ad)} yanik={oda.basladi} barinak={oda.oyun?.barinak}
+          tarla={oda.oyun?.kesifler.includes("tarim")} ev={oda.oyun?.kesifler.includes("tarim") && oda.oyun.kesifler.includes("evcil")} />
         <Link href="/" className="geri">← Odalar</Link>
         <div className="yazi">
           <h1>{oda.ad}</h1>
@@ -48,11 +52,26 @@ export default async function OdaSayfasi({ params }: { params: Promise<{ id: str
           </div>
         </div>
       </section>
+      {oda.oyun && <Durum oda={oda} />}
       <div className="sutunlar">
-        <div className="sutun"><Oyun oda={oda} /></div>
-        <div className="sutun"><Ses oda={oda.id} /><Sohbet oda={oda} ben={ben} /></div>
-        <div className="sutun"><Kabile oda={oda} />{oda.sef_mi && <Ayarlar oda={oda} />}</div>
+        <div className="sutun">
+          {oda.oyun && <Isler oda={oda} />}
+          <Oyun oda={oda} />
+        </div>
+        <div className="sutun"><Ses oda={oda.id} /><Sohbet oda={oda} ben={ben} />{!oda.oyun && <NasilOynanir />}</div>
+        <div className="sutun">
+          {oda.oyun && (
+            <section className="panel">
+              <h2>Yıl raporu</h2>
+              {oda.oyun.rapor.length ? <ul className="rapor">{oda.oyun.rapor.map((x) => <li key={x}>{x}</li>)}</ul>
+                : <p className="not">İlk yıl sürüyor. Rapor, yıl bitince burada görünecek.</p>}
+            </section>
+          )}
+          <Kabile oda={oda} />
+          {oda.sef_mi && <details className="panel"><summary>⚙ Yetkiler ve oda ayarları</summary><div className="sutun"><Ayarlar oda={oda} /></div></details>}
+        </div>
       </div>
+      {oda.oyun && <Kesifler oda={oda} />}
     </div>
   );
 }

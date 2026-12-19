@@ -1,9 +1,9 @@
 import { ozet, RENK } from "./Avatar";
 
 /** Gece kampı. Her figür bir üyedir; oyun başlayınca ateş büyür. */
-export function Sahne({ uyeler, yanik = true }: { uyeler: string[]; yanik?: boolean }) {
+export function Sahne({ uyeler, yanik = true, barinak, tarla, ev }: { uyeler: string[]; yanik?: boolean; barinak?: number; tarla?: boolean; ev?: boolean }) {
   const figurler = uyeler.slice(0, 14);
-  const cadir = Math.min(5, Math.ceil(uyeler.length / 3));
+  const cadir = Math.min(5, Math.ceil((barinak ?? uyeler.length) / 3));
   return (
     <svg className="sahne" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMax slice" role="img" aria-label={`Kamp ateşi başında ${uyeler.length} kişi`}>
       <defs>
@@ -32,9 +32,16 @@ export function Sahne({ uyeler, yanik = true }: { uyeler: string[]; yanik?: bool
       <path d="M0 160q90-6 140 60t40 140H0z" fill="#2a1a2c" /><path d="M24 360q-4-90 62-90t62 90z" fill="#0b0716" />
       {Array.from({ length: cadir }, (_, i) => (
         <g key={i} transform={`translate(${790 + i * 80} ${300 - (i % 2) * 14})`}>
-          <path d="M-34 24L0-42l34 66z" fill={i % 2 ? "#9c5b3c" : "#b3704a"} /><path d="M0-42l34 66H10z" fill="#6f3d2b" />
-          <path d="M-10 24L0 0l10 24z" fill="#ffb347" opacity=".85" /><path d="M-6-52L0-42l6-10" stroke="#e8dcc0" strokeWidth="3" fill="none" />
+          {ev ? (
+            <><path d="M-32 24v-34q32-30 64 0v34z" fill="#c98a5a" /><path d="M-36-10q36-40 72 0-36-12-72 0z" fill="#d9b44a" /><rect x="-8" y="0" width="16" height="24" rx="6" fill="#ffb347" opacity=".85" /></>
+          ) : (
+            <><path d="M-34 24L0-42l34 66z" fill={i % 2 ? "#9c5b3c" : "#b3704a"} /><path d="M0-42l34 66H10z" fill="#6f3d2b" />
+              <path d="M-10 24L0 0l10 24z" fill="#ffb347" opacity=".85" /><path d="M-6-52L0-42l6-10" stroke="#e8dcc0" strokeWidth="3" fill="none" /></>
+          )}
         </g>
+      ))}
+      {tarla && [0, 1, 2, 3].map((i) => (
+        <g key={i} transform={`translate(${150 + i * 66} 332)`}><path d="M0 0h58l-8 28H-10z" fill="#6b4a2a" /><path d="M4 6h46M1 15h46M-3 23h46" stroke="#e3c04a" strokeWidth="4" strokeDasharray="4 4" /></g>
       ))}
       <circle className="hale" cx="560" cy="300" r={yanik ? 170 : 110} fill="url(#isik)" />
       {figurler.map((ad, i) => {

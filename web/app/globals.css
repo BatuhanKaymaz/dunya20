@@ -105,3 +105,29 @@ details[open]>summary{margin-bottom:8px;color:var(--och)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:520px){.adim{display:none}header{gap:8px}header button,header .dugme{padding:8px 14px}}
 .vitrin h1 b{text-shadow:none;filter:drop-shadow(0 2px 10px #000a)}
+.yilbasi{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}
+.cubuk{height:18px;border-radius:999px;background:rgba(0,0,0,.35);overflow:hidden;margin:6px 0 16px;border:1px solid var(--line)}
+.cubuk i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--och),var(--och2),var(--och));background-size:200% 100%;animation:aki 2.5s linear infinite;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes aki{to{background-position:-200% 0}}
+.gosterge{background:rgba(0,0,0,.24);border:1px solid transparent;border-radius:18px;padding:12px 14px;display:grid}
+.gosterge span{font-weight:800;font-size:13px;color:var(--mute)}
+.gosterge b{font:800 30px/1.15 var(--baslik),sans-serif;color:var(--och)}
+.gosterge.az{border-color:#ff6b5e99}.gosterge.az b{color:var(--tom)}
+.isler{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.isler button{flex-direction:column;border-radius:20px;padding:14px 8px;gap:2px;line-height:1.25}
+.isler small{font-weight:600}
+.isler button:disabled{cursor:not-allowed}
+.simge{font-size:30px}
+.liste li>.kim:first-child{margin-right:auto}
+.liste li.bulundu{border-color:#6ee7a077;background:#6ee7a018}
+.liste li.kilitli{opacity:.55}
+.mesajlar li.sistem{justify-content:center;text-align:center;font-size:13px;font-weight:800;color:var(--och);background:#ffb5471a;border-radius:14px;padding:8px 12px}
+.rapor{margin:0;padding-left:18px;display:grid;gap:6px}
+.adimlar{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.adimlar h3{margin:0}
+.mesajlar{height:520px}
+.liste.agac{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.agac li{min-height:72px}
+.sutunlar{align-items:stretch}
+.sutun{align-content:start}
+@media(max-width:420px){.liste.agac{grid-template-columns:1fr}}

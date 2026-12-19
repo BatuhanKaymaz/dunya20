@@ -46,6 +46,8 @@ export async function sefDevret(f: FormData) {
   if (!v(f, "eminim")) return { hata: "Devretmek için kutuyu işaretle." };
   return cagir("sef_devret", { p_oda: n(f, "oda"), p_uye: m(f, "uye") });
 }
+export async function isYap(f: FormData) { return cagir("is_yap", { p_oda: n(f, "oda"), p_is: m(f, "is") }); }
+export async function kesfet(f: FormData) { return cagir("kesfet", { p_oda: n(f, "oda"), p_kesif: m(f, "kesif") }); }
 export async function oyunuBaslat(f: FormData) { return cagir("oyunu_baslat", { p_oda: n(f, "oda") }); }
 export async function uyeKabul(f: FormData) { return cagir("uye_kabul", { p_oda: n(f, "oda"), p_uye: m(f, "uye"), p_kabul: m(f, "kabul") === "1" }); }
 export async function uyeCikar(f: FormData) {

@@ -3,6 +3,7 @@ import { davetleKatil, odaKatil, odaKur } from "@/app/actions/oda";
 import { Form } from "@/app/_b/Form";
 import { Avatar } from "@/app/_b/Avatar";
 import { Sahne } from "@/app/_b/Sahne";
+import { NasilOynanir } from "@/app/_b/nasil";
 import { sunucuIstemci } from "@/lib/supabase/server";
 
 type Satir = { id: number; ad: string; sef: string; uye_sayisi: number; davetli: boolean; durum: string | null };
@@ -48,7 +49,7 @@ export default async function AnaSayfa({ searchParams }: { searchParams: Promise
           </section>
         </div>
       )}
-      {!uye && <section className="panel dar"><p>Oda kurmak ya da katılmak için <Link href="/kayit">kayıt ol</Link>.</p></section>}
+      <NasilOynanir />
 
       <section>
         <h2>Odalar</h2>
