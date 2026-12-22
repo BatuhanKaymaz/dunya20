@@ -194,7 +194,12 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         await Yarala(yenilen, 0.3m);                                                    // yenilenin askerlerinin %30'u yaralanır
         await Yarala(a, tk.Yarali);                                                     // baskın saldırıda saldıranın askerleri de yaralanabilir
         yenilen.Moral = Math.Max(0, yenilen.Moral - 10); kazanan.Moral = Math.Min(100, kazanan.Moral + 5);
-        var ozet = $"{a.Ad} → {b.Ad} savaşı ({taktik ?? "dengeli"} taktik): {kazanan.Ad} kazandı (ganimet {yiyecek:0} yiyecek, {odun:0} odun).";
+        // Cephe raporu: 1. tur öncü çarpışma (baskın taktik saldırana avantaj), 2. tur ana kuvvetler, 3. tur karar turu (genel sonucu belirleyen taraf kazanır).
+        var tur1 = saldiri * (taktik == "baskin" ? 1.15m : 1m) > savunma ? a : b;
+        var tur2 = saldiri > savunma ? a : b;
+        string Kim(Oda x) => x == a ? "saldıran" : "savunan";
+        var turlar = $" 1. tur: {Kim(tur1)}, 2. tur: {Kim(tur2)}, 3. tur: {Kim(kazanan)}.";
+        var ozet = $"{a.Ad} → {b.Ad}: {kazanan.Ad} kazandı ({taktik ?? "dengeli"}).{turlar} Ganimet {yiyecek:0} yiyecek, {odun:0} odun.";
         Yaz(a.Id, ozet); Yaz(b.Id, ozet);
         await Bildirimler.OdayaAsync(db, a.Id, "savas", ozet, simdi); await Bildirimler.OdayaAsync(db, b.Id, "savas", ozet, simdi);
         await db.SaveChangesAsync(); await tx.CommitAsync();

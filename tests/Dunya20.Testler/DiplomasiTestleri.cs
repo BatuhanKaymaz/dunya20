@@ -136,6 +136,25 @@ public class DiplomasiTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Savas_raporu_uc_turu_ve_sonucu_iki_tarafa_da_bildirir()
+    {
+        var (a, aId, _) = await Kabile(); var (b, bId, _) = await Kabile();
+        await Duzenle(aId, o => { o.OrduGucu = 50; o.DiplomasiPuani = 20; });
+        await Duzenle(bId, o => { o.OrduGucu = 5; });
+        uyg.Zar.Deger = 0.5;
+        try
+        {
+            Assert.Equal(HttpStatusCode.OK, (await a.Gonder("/api/diplomasi/savas", new { hedef = bId, taktik = "baskin" })).StatusCode);
+            foreach (var c in new[] { a, b })
+            {
+                var metin = (await (await c.GetAsync("/api/bildirimler")).Json()).GetRawText();
+                Assert.Contains("1. tur", metin); Assert.Contains("2. tur", metin); Assert.Contains("3. tur", metin);
+            }
+        }
+        finally { uyg.Zar.Deger = 0.9; }
+    }
+
+    [Fact]
     public async Task Savas_kosullari_puan_guc_ve_kendine_saldirma()
     {
         var (a, aId, _) = await Kabile(); var (b, bId, _) = await Kabile();
