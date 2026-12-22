@@ -31,7 +31,7 @@ Yayın ortamında demo/zayıf şifre ya da geliştirme anahtarı varsa **uygulam
 3. **Authorized redirect URIs**: `https://SİTEN/api/google/donus` (yerel deneme için ayrıca `http://localhost:5080/api/google/donus`).
 4. Çıkan **Client ID** ve **Client secret** değerlerini Render ortam değişkenlerine gir (`Google__ClientId`, `Google__ClientSecret`). Gizli anahtarı sohbete ya da depoya yazma.
 5. Yalnızca `openid` kapsamı istenir (e-posta/ad alınmaz); Google'ın ek doğrulama süreci gerektirmez.
-6. Yerel denemede aynı iki değeri `appsettings.Development.json` yerine **kullanıcı sırlarına** ya da ortam değişkenine koy (depoya girmemeli).
+6. Yerel denemede: `src/Dunya20.Web/appsettings.Local.ornek.json` dosyasını `appsettings.Local.json` olarak kopyala ve iki değeri yaz. Bu dosya `.gitignore`'dadır, depoya girmez. Sunucuyu yeniden başlat; giriş sayfasında "Google ile giriş yap" düğmesi görünür.
 
 ## 3. Yayından önce kontrol listesi
 - [ ] `istemci/public/gizlilik.html` içindeki **köşeli parantezli** yerleri doldur (yayıncı adı, adres, e-posta, hizmet sağlayıcılar, tarih) ve bir hukuk danışmanına okut.

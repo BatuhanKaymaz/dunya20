@@ -12,3 +12,5 @@ appsettings.Production.json
 istemci/node_modules/
 src/Dunya20.Web/wwwroot/*
 !src/Dunya20.Web/wwwroot/.gitkeep
+
+appsettings.Local.json

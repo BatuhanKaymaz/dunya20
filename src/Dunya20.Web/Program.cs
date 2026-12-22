@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 var b = WebApplication.CreateBuilder(args);
 var uretim = b.Environment.IsProduction();
+b.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false);   // yerel sırlar (Google anahtarı vb.); .gitignore'da, depoya girmez
 if (uretim && Dunya20.Web.UretimKontrolu.Hatalar(b.Configuration) is { Count: > 0 } kotu)
     throw new InvalidOperationException("Yayın ayarları güvenli değil: " + string.Join(" | ", kotu));
 
