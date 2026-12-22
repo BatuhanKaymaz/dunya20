@@ -12,7 +12,7 @@ export type KoyDurum = { cag: string; barinak: number; halk: number; binalar: Bi
 const ARSA_TEMEL: Record<string, [number, number]> = {
   ambar: [-6, 15.5], av_kulubesi: [-11.5, -5], odunluk: [11.5, -5], sifaci_cadiri: [-10, 7.5], tas_atolyesi: [10.5, 8], gozcu_kulesi: [2.5, 14], kisla: [14.5, 3.5], elcilik: [-15, 2],
 };
-const BUYUME = 1.2;   // köy yarıçapı çarpanı
+const BUYUME = 1.7;   // köy yarıçapı çarpanı
 const ARSA: Record<string, [number, number]> = Object.fromEntries(Object.entries(ARSA_TEMEL).map(([t, [x, z]]) => [t, [x * BUYUME, z * BUYUME]]));
 const MESLEK_RENK: Record<string, number> = { avci: 0xb5542e, toplayici: 0x6fae4a, oduncu: 0x8a5a33, insaatci: 0xd6a23a, sifaci: 0x58b0a0, tasusta: 0x8a90a3, izci: 0x9a63c9 };
 
@@ -46,17 +46,26 @@ const S = (ad: string) => `survival/${ad}`, N = (ad: string) => `nature/${ad}`;
 // ---------- kodla üretilmiş mağara: kaya yığını, koyu giriş, taş çerçeve, içeriden ateş ışığı ----------
 function kayaMagara(buyuk: boolean, k: boolean): THREE.Object3D {
   const g = new THREE.Group(), rnd = tohum(buyuk ? 5 : 11 + Math.floor(Math.random() * 90));
-  const kaya = new THREE.MeshStandardMaterial({ color: k ? 0x8d8576 : 0x6f6558, roughness: 1, flatShading: true });
-  const yigin = new THREE.IcosahedronGeometry(1, 2), p = yigin.attributes.position!;
-  for (let i = 0; i < p.count; i++) { const n = 1 + (rnd() - 0.5) * 0.3; p.setXYZ(i, p.getX(i) * n * 5.4, Math.max(p.getY(i), -0.1) * n * 3.8, p.getZ(i) * n * 4.4); }
+  const kaya = new THREE.MeshStandardMaterial({ color: k ? 0x9a927f : 0x7d7260, roughness: 1 });
+  const koyu = new THREE.MeshStandardMaterial({ color: k ? 0x867e6c : 0x6a6050, roughness: 1 });
+  // yumuşak kaya tepe
+  const yigin = new THREE.IcosahedronGeometry(1, 3), p = yigin.attributes.position!;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + (Math.sin(x * 3.1 + z * 2.3) + Math.sin(y * 4.2 + x * 1.7)) * 0.045; p.setXYZ(i, x * n * 5.6, Math.max(y, -0.1) * n * 3.7, z * n * 4.6); }
   yigin.computeVertexNormals();
-  const m = new THREE.Mesh(yigin, kaya); m.position.set(0, 0, -3.1); m.castShadow = true; m.receiveShadow = true; g.add(m);
-  // giriş: koyu ağız ve çevresindeki taşlar
-  const agiz = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.3), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); agiz.position.set(0, 1.65, 2.2); g.add(agiz);
-  const taslar: [number, number, number, number][] = [[-1.9, 1.0, 1.0, 1.1], [1.9, 1.0, 1.0, 1.1], [-1.7, 2.5, 0.9, 0.9], [1.7, 2.5, 0.9, 0.9], [0, 3.5, 1.2, 0.8], [-1.0, 3.2, 0.9, 0.8], [1.0, 3.2, 0.9, 0.8]];
-  for (const [x, y, r, e] of taslar) { const t = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), kaya); t.position.set(x, y, 2.45); t.scale.set(1, e, 0.9); t.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); t.castShadow = true; g.add(t); }
-    const parilti = new THREE.Mesh(new THREE.CircleGeometry(1.1, 16), new THREE.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, opacity: 0.35, depthWrite: false })); parilti.position.set(0, 0.9, 2.24); g.add(parilti);
-  if (buyuk) g.scale.setScalar(1.45);
+  const m = new THREE.Mesh(yigin, kaya); m.position.set(0, 0, -1.7); m.castShadow = true; m.receiveShadow = true; g.add(m);
+  // kaya kümeleri: tepenin yanlarında ve arkasında
+  for (const [x, z, r] of [[-4.6, -1.2, 1.5], [4.7, -0.8, 1.3], [-3.2, -5.4, 1.6], [3.4, -5.6, 1.4], [0, -6.4, 1.8]] as const) {
+    const t = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), koyu); t.position.set(x, r * 0.35, z); t.scale.set(1, 0.7, 1); t.rotation.y = rnd() * 6; t.castShadow = true; t.receiveShadow = true; g.add(t);
+  }
+  // giriş: karanlık oyuk ve çevresinde kemer biçiminde taşlar
+  const oyuk = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 14), new THREE.MeshBasicMaterial({ color: 0x0e0a07 })); oyuk.scale.set(1, 1.15, 0.7); oyuk.position.set(0, 0, 2.5); g.add(oyuk);
+  const KEMER = 9;
+  for (let i = 0; i < KEMER; i++) {
+    const a = (i / (KEMER - 1)) * Math.PI, r = 0.62 + (i % 2) * 0.1;
+    const t = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), i % 2 ? koyu : kaya); t.position.set(Math.cos(a) * 2.15, Math.sin(a) * 2.35 + 0.25, 2.75); t.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); t.scale.set(1, 1, 0.9); t.castShadow = true; g.add(t);
+  }
+  const esik = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, 0.08, 18), new THREE.MeshStandardMaterial({ color: 0x3a2e22, roughness: 1 })); esik.position.set(0, 0.04, 3.4); g.add(esik);
+  if (buyuk) g.scale.setScalar(1.4);
   return g;
 }
 
@@ -200,14 +209,14 @@ export class Koy3D {
     this.kok.append(this.cizici.domElement, this.etiketler.domElement);
     this.sahne.add(this.dunya, this.ates, this.halka, this.hedefHalka, this.halk.grup);
     for (const r of [this.halka, this.hedefHalka]) { r.rotation.x = -Math.PI / 2; r.position.y = 0.08; r.visible = false; }
-    this.kamera.position.set(50, 60, 54);
+    this.kamera.position.set(64, 78, 70);
     this.kontrol = new OrbitControls(this.kamera, this.cizici.domElement);
     this.kontrol.target.set(3, 0, -4);
     this.kontrol.enableRotate = false; this.kontrol.screenSpacePanning = false; this.kontrol.enableDamping = true; this.kontrol.dampingFactor = 0.12;
-    this.kontrol.minDistance = 30; this.kontrol.maxDistance = 140; this.kontrol.zoomSpeed = 0.9;
+    this.kontrol.minDistance = 38; this.kontrol.maxDistance = 160; this.kontrol.zoomSpeed = 0.9;
     this.kontrol.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     this.kontrol.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
-    this.kontrol.addEventListener("change", () => { const t = this.kontrol.target, r = Math.hypot(t.x, t.z); if (r > 31) { t.x *= 31 / r; t.z *= 31 / r; } });
+    this.kontrol.addEventListener("change", () => { const t = this.kontrol.target, r = Math.hypot(t.x, t.z); if (r > 41) { t.x *= 41 / r; t.z *= 41 / r; } });
 
     for (let i = 0; i < 4; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite(i % 2 ? "rgba(255,170,60,.55)" : "rgba(255,80,20,.5)"), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(0, 1.5 + i * 0.55, 0); this.alevler.push(sp); this.sahne.add(sp); }
 
@@ -301,29 +310,29 @@ export class Koy3D {
     this.iskelet.add(new THREE.HemisphereLight(k ? 0xdff0ff : 0xc4c8dc, k ? 0x7a8f4a : 0x6a5a58, k ? 1.15 : 1.25));
     const gunes = new THREE.DirectionalLight(k ? 0xfff0cc : 0xd0d8f4, k ? 2.6 : 2.0);
     gunes.position.set(k ? 26 : -22, 40, k ? 18 : 14); gunes.castShadow = true;
-    gunes.shadow.mapSize.set(1024, 1024); const sc = gunes.shadow.camera; sc.left = -52; sc.right = 52; sc.top = 52; sc.bottom = -52; sc.near = 5; sc.far = 120; gunes.shadow.bias = -0.0004;
+    gunes.shadow.mapSize.set(1024, 1024); const sc = gunes.shadow.camera; sc.left = -64; sc.right = 64; sc.top = 64; sc.bottom = -64; sc.near = 5; sc.far = 150; gunes.shadow.bias = -0.0004;
     this.iskelet.add(gunes);
     this.sahne.add(this.iskelet);
     this.ates.color.set(k ? 0xffa850 : 0xff8a3c); this.ates.position.set(0, 2, 9.5);
 
     // zemin
-    const zemin = new THREE.Mesh(new THREE.CircleGeometry(100, 72), new THREE.MeshStandardMaterial({ color: k ? 0x6c9a40 : 0x6a7448, roughness: 1 }));
+    const zemin = new THREE.Mesh(new THREE.CircleGeometry(120, 72), new THREE.MeshStandardMaterial({ color: k ? 0x6c9a40 : 0x6a7448, roughness: 1 }));
     zemin.rotation.x = -Math.PI / 2; zemin.receiveShadow = true; g.add(zemin);
-    const meydan = new THREE.Mesh(new THREE.CircleGeometry(26, 64), new THREE.MeshStandardMaterial({ color: k ? 0xb9a173 : 0x8f7552, roughness: 1 }));
+    const meydan = new THREE.Mesh(new THREE.CircleGeometry(36, 64), new THREE.MeshStandardMaterial({ color: k ? 0xb9a173 : 0x8f7552, roughness: 1 }));
     meydan.rotation.x = -Math.PI / 2; meydan.position.y = 0.02; meydan.receiveShadow = true; g.add(meydan);
-    const ic = new THREE.Mesh(new THREE.CircleGeometry(7.5, 48), new THREE.MeshStandardMaterial({ color: k ? 0xa38c5e : 0x75604a, roughness: 1 }));
+    const ic = new THREE.Mesh(new THREE.CircleGeometry(8, 48), new THREE.MeshStandardMaterial({ color: k ? 0xa38c5e : 0x75604a, roughness: 1 }));
     ic.rotation.x = -Math.PI / 2; ic.position.y = 0.03; ic.receiveShadow = true; g.add(ic);
 
     // doğa: ağaçlar, kayalar, çalılar (köyün dışı)
     const agac = [S("tree"), S("tree-tall"), N("tree_default"), N("tree_detailed"), N("tree_fat"), N("tree_cone")];
-    for (let i = 0; i < 90; i++) { const a = rnd() * Math.PI * 2, r = 33 + rnd() * 46; this.ekle(g, { m: agac[Math.floor(rnd() * agac.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 2.4 + rnd() * 1.8 }); }
+    for (let i = 0; i < 90; i++) { const a = rnd() * Math.PI * 2, r = 40 + rnd() * 50; this.ekle(g, { m: agac[Math.floor(rnd() * agac.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 2.4 + rnd() * 1.8 }); }
     const tas = [S("rock-a"), S("rock-b"), S("rock-c"), N("rock_largeA"), N("rock_largeB"), N("rock_smallA")];
-    for (let i = 0; i < 36; i++) { const a = rnd() * Math.PI * 2, r = 25 + rnd() * 46; this.ekle(g, { m: tas[Math.floor(rnd() * tas.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 1.6 + rnd() * 2.4 }); }
-    for (let i = 0; i < 30; i++) { const a = rnd() * Math.PI * 2, r = 24 + rnd() * 24; this.ekle(g, { m: [N("plant_bush"), N("grass_large"), N("grass_leafs"), k ? N("flower_yellowA") : N("mushroom_redGroup"), k ? N("flower_redA") : N("stump_old")][Math.floor(rnd() * 5)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 1.8 + rnd() }); }
+    for (let i = 0; i < 36; i++) { const a = rnd() * Math.PI * 2, r = 31 + rnd() * 50; this.ekle(g, { m: tas[Math.floor(rnd() * tas.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 1.6 + rnd() * 2.4 }); }
+    for (let i = 0; i < 30; i++) { const a = rnd() * Math.PI * 2, r = 30 + rnd() * 26; this.ekle(g, { m: [N("plant_bush"), N("grass_large"), N("grass_leafs"), k ? N("flower_yellowA") : N("mushroom_redGroup"), k ? N("flower_redA") : N("stump_old")][Math.floor(rnd() * 5)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 1.8 + rnd() }); }
 
     // köyün sınırı: ilk çağda taş çember, Cilalı Taş'ta ahşap çit
     for (let i = 0; i < (k ? 52 : 64); i++) {
-      const a = (i / (k ? 52 : 64)) * Math.PI * 2, x = Math.cos(a) * 28.5, z = Math.sin(a) * 28.5;
+      const a = (i / (k ? 52 : 64)) * Math.PI * 2, x = Math.cos(a) * 39, z = Math.sin(a) * 39;
       if (a > Math.PI * 1.18 && a < Math.PI * 1.82) continue;          // mağaraların önü açık
       this.ekle(g, k ? { m: S("fence"), x, z, r: -a + Math.PI / 2, s: 1.7 } : { m: [S("rock-a"), S("rock-b"), S("rock-c")][i % 3]!, x, z, r: i, s: 1.1 + (i % 4) * 0.12 });
     }
@@ -340,7 +349,7 @@ export class Koy3D {
     const magaralar: { fi: number; sef: boolean }[] = [{ fi: Math.PI * 1.5, sef: true }];
     for (let j = 0; j < halkMagarasi; j++) magaralar.push({ fi: Math.PI * 1.5 + (j % 2 ? 1 : -1) * Math.PI * 0.19 * (Math.floor(j / 2) + 1), sef: false });
     for (const mg of magaralar) {
-      const R = 31.5, x = mg.sef ? 0 : Math.cos(mg.fi) * R, z = mg.sef ? -1 : Math.sin(mg.fi) * R, yon = mg.sef ? 0 : Math.atan2(-x, -z);
+      const R = 42, x = mg.sef ? 0 : Math.cos(mg.fi) * R, z = mg.sef ? -1 : Math.sin(mg.fi) * R, yon = mg.sef ? 0 : Math.atan2(-x, -z);
       const govde = kayaMagara(mg.sef, k); govde.position.set(x, 0, z); govde.rotation.y = yon; g.add(govde);
       const on = new THREE.Group(); on.position.set(mg.sef ? 0 : x * (1 - 6.2 / R), 0, mg.sef ? z + 2.6 : z * (1 - 6.2 / R)); on.rotation.y = yon; g.add(on);
       for (const y of magaraOnu(mSev, k, mg.sef)) this.ekle(on, y);
@@ -348,7 +357,7 @@ export class Koy3D {
     const n = k ? Math.min(14, Math.max(1, d.barinak)) : Math.max(0, Math.min(10, d.barinak - (halkMagarasi + 1) * 4));
     const evler = k ? ["ev", "ev", "ev"] : [S("tent"), N("tent_detailedClosed"), N("tent_smallOpen"), S("tent-canvas")];
     for (let i = 0; i < n; i++) {
-      const a = (i / Math.max(n, 7)) * Math.PI * 2 + 0.4, r = 23.5 + (i % 2) * 1.8;
+      const a = (i / Math.max(n, 7)) * Math.PI * 2 + 0.4, r = 33 + (i % 2) * 1.8;
       this.ekle(g, { m: evler[i % evler.length]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: -a - Math.PI / 2, s: k ? 3.4 : 3.5 });
     }
 

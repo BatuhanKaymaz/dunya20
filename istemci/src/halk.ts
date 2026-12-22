@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { Insan, type Mod } from "./insan";
 
 export type Uye = { ad: string; meslek: string };
@@ -19,15 +18,13 @@ export class Halk {
   private yeniFigur(u: Uye, cag: string, i: number): Figur {
     const insan = new Insan(u.ad, u.meslek, cag);
     insan.grup.scale.setScalar(BOY);
-    const a = Math.random() * Math.PI * 2, r = 4.5 + Math.random() * 8;
-    insan.grup.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-    const el = document.createElement("div"); el.className = "etiket3d isci"; el.textContent = u.ad;
-    const et = new CSS2DObject(el); et.position.set(0, 2.15, 0); insan.grup.add(et);
+    const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 7;
+    insan.grup.position.set(Math.cos(a) * r, 0, 11 + Math.sin(a) * r);
     this.grup.add(insan.grup);
     return { insan, meslek: u.meslek, hedef: null, bekle: Math.random() * 3, mod: "bekle", aci: (i / 6) * Math.PI * 2, baktigi: null };
   }
 
-  private sil(f: Figur) { f.insan.grup.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); }); this.grup.remove(f.insan.grup); }
+  private sil(f: Figur) { this.grup.remove(f.insan.grup); }
 
   /** Üye listesi ve çalışanlar değişince çağrılır; figürleri ekler, çıkarır, görevlere yerleştirir. */
   esitle(uyeler: Uye[], calisanlar: Calisan[], cag: string) {
@@ -69,8 +66,8 @@ export class Halk {
       const g = f.insan.grup;
       let hiz = 2.1, yurur = false;
       if (f.meslek === "asker" && !f.baktigi) {                                   // devriye: köyün çevresinde tur
-        f.aci += (2.0 / 21) * dt;
-        const hx = Math.cos(f.aci) * 21, hz = Math.sin(f.aci) * 21;
+        f.aci += (2.0 / 30) * dt;
+        const hx = Math.cos(f.aci) * 30, hz = Math.sin(f.aci) * 30;
         const dx = hx - g.position.x, dz = hz - g.position.z, d = Math.hypot(dx, dz);
         if (d > 0.01) { g.position.x += (dx / d) * Math.min(d, 3.4 * dt); g.position.z += (dz / d) * Math.min(d, 3.4 * dt); this.don(g, Math.atan2(dx, dz), dt); }
         yurur = true; f.mod = "yuru";
