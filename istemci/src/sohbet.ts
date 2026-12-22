@@ -2,6 +2,7 @@ import * as signalR from "@microsoft/signalr";
 import { al } from "./api";
 import { avatar } from "./gorunum";
 import { h } from "./h";
+import { sikayetEt } from "./yonetim";
 
 type Mesaj = { id: number; ad: string; metin: string | null; zaman: string };
 
@@ -32,7 +33,7 @@ export class Sohbet {
   private satir(m: Mesaj): HTMLElement {
     return h("li", { sinif: m.ad === this.kimlik ? "benim" : "", "data-id": m.id },
       avatar(m.ad, 34), h("div", { sinif: "balon" }, h("b", null, "@" + m.ad), " ", h("small", { sinif: "not" }, new Date(m.zaman).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })),
-        h("div", null, m.metin ?? h("i", { sinif: "not" }, "Mesaj silindi."))));
+        h("div", null, m.metin ?? h("i", { sinif: "not" }, "Mesaj silindi.")), m.ad !== this.kimlik && m.metin ? h("button", { sinif: "kucuk ikincil sik", title: "Yöneticilere şikâyet et", "aria-label": "Şikâyet et", onclick: () => void sikayetEt(m.ad, m.id) }, "⚑") : null));
   }
 
   private async gecmis() {

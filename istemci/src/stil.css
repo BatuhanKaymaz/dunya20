@@ -175,3 +175,8 @@ body.oyunda header,body.oyunda main{display:none}
   .hud-gorev{gap:4px;padding:8px 10px}
   .hud-ust .cikis{margin-left:0}
 }
+.duyuru{position:fixed;top:0;left:0;right:0;z-index:60;padding:6px 14px;text-align:center;font-weight:800;font-size:.9rem;background:linear-gradient(90deg,#7a2c25,#a8452b);color:#fff4e0}
+.duyuru[hidden]{display:none}
+.sikayet{display:grid;gap:8px;align-items:start}
+.mesajlar .sik{min-height:0;padding:0 8px;font-size:.8rem;margin-left:6px}
+textarea{width:100%;min-height:70px;font:inherit;border-radius:14px;padding:10px 14px;background:rgba(255,255,255,.06);color:var(--ink);border:1px solid var(--line)}

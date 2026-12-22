@@ -1,6 +1,7 @@
 import { gonder, MESLEKLER, type Oda } from "./api";
 import { avatar } from "./gorunum";
 import { miniOyun } from "./minioyun";
+import { sikayetEt } from "./yonetim";
 import { geriSayim, gorevPaneli, odulYaz, sure, type Koy, type Takas } from "./gorevler";
 import { h } from "./h";
 import { Koy3D } from "./koy3d";
@@ -143,6 +144,7 @@ export class OdaEkrani {
     const uye = (u: Oda["uyeler"][number]) => {
       const secim = h("select", { "aria-label": u.ad + " mesleği" }, ...(this.k?.meslekler ?? Object.keys(MESLEKLER).filter((kk) => kk !== "cirak").map((kod) => ({ kod, ad: MESLEKLER[kod]! }))).map((m) => h("option", { value: m.kod, selected: m.kod === (u.meslek === "cirak" ? u.tercih : u.meslek) }, m.ad)));
       return h("li", null, h("span", { sinif: "kim" }, avatar(u.ad), "@" + u.ad, h("small", { sinif: "not" }, u.sef ? "⭐ şef · " : "", (["sef", "cirak"].includes(u.meslek) ? undefined : this.k?.uyeler.find((x) => x.ad === u.ad)?.unvan) ?? MESLEKLER[u.meslek] ?? u.meslek, u.susturuldu ? " · susturuldu" : "", { ata: " · 👻 ata ruhu", hasta: " · 🤒 hasta" }[this.k?.uyeler.find((x) => x.ad === u.ad)?.durum ?? ""] ?? "", u.tercih && u.meslek === "cirak" ? ` · tercih: ${MESLEKLER[u.tercih]}` : "")),
+        u.ad !== this.kimlik && h("button", { sinif: "kucuk ikincil", title: "Yöneticilere şikâyet et", onclick: () => void sikayetEt(u.ad) }, "⚑ Şikâyet"),
         sef && !u.sef && h("span", { sinif: "sefsatir" }, secim, h("button", { sinif: "kucuk", onclick: () => this.islem("/api/sef/meslek", { hedef: u.ad, meslek: (secim as HTMLSelectElement).value }) }, "Ver"),
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/sustur", { hedef: u.ad, sustur: !u.susturuldu }) }, u.susturuldu ? "Sesini aç" : "Sustur"),
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/cikar", { hedef: u.ad }) }, "Çıkar")));

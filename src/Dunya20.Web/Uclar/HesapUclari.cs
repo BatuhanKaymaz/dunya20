@@ -1,3 +1,4 @@
+using Dunya20.Oyun;
 using Dunya20.Veri;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -22,11 +23,11 @@ public static class HesapUclari
         g.MapGet("/ben", Ben).RequireAuthorization();
     }
 
-    static async Task<IResult> Kayit(KayitIstegi i, UserManager<Kullanici> um, DunyaDb db)
+    static async Task<IResult> Kayit(KayitIstegi i, UserManager<Kullanici> um, DunyaDb db, YoneticiListesi yl)
     {
         var ad = KimlikKurallari.Ad(i.Kullanici);
         if (ad is null) return Results.BadRequest(new { hata = "Kullanıcı adı 3–20 karakter olmalı: harf (Türkçe harfsiz), rakam, nokta, alt çizgi." });
-        if (KimlikKurallari.Ayrilmis.Contains(ad)) return Results.BadRequest(new { hata = "Bu ad ayrılmıştır." });
+        if (KimlikKurallari.Ayrilmis.Contains(ad) || yl.Adlar.Contains(ad)) return Results.BadRequest(new { hata = "Bu ad ayrılmıştır." });
         if ((i.Sifre ?? "").Length is < 10 or > 128) return Results.BadRequest(new { hata = "Şifre 10 ile 128 karakter arasında olmalı." });
         if (i.Tercih is not null && !Meslekler.Gecerli(i.Tercih)) return Results.BadRequest(new { hata = "Geçersiz meslek tercihi." });
         if (!i.Yas) return Results.BadRequest(new { hata = "13 yaşından büyük olduğunu onaylamalısın." });
@@ -44,14 +45,18 @@ public static class HesapUclari
         return Results.Ok(new { kurtarmaKodu = kod });
     }
 
-    static async Task<IResult> Giris(GirisIstegi i, UserManager<Kullanici> um, SignInManager<Kullanici> sm)
+    static async Task<IResult> Giris(GirisIstegi i, UserManager<Kullanici> um, SignInManager<Kullanici> sm, YoneticiKurallari yk)
     {
         var ad = KimlikKurallari.Ad(i.Kullanici);
         var k = ad is null || (i.Sifre ?? "").Length > 128 ? null : await um.FindByNameAsync(ad);
         if (k is null) return Results.Json(new { hata = "Kullanıcı adı ya da şifre yanlış." }, statusCode: 401);
-        var r = await sm.PasswordSignInAsync(k, i.Sifre ?? "", isPersistent: true, lockoutOnFailure: true);
+        var r = await sm.CheckPasswordSignInAsync(k, i.Sifre ?? "", lockoutOnFailure: true);
         if (r.IsLockedOut) return Results.Json(new { hata = "Çok fazla hatalı deneme. 15 dakika sonra yeniden dene." }, statusCode: 423);
-        return r.Succeeded ? Results.Ok() : Results.Json(new { hata = "Kullanıcı adı ya da şifre yanlış." }, statusCode: 401);
+        if (!r.Succeeded) return Results.Json(new { hata = "Kullanıcı adı ya da şifre yanlış." }, statusCode: 401);
+        if (yk.AktifEngel(k))                                                       // şifre doğru: engel bilgisi yalnızca hesabın sahibine söylenir
+            return Results.Json(new { hata = $"Hesabın engellendi: {k.EngelSebebi}." + (k.EngelBitis is { } b ? $" Engel {b:dd.MM.yyyy HH:mm} (UTC) tarihinde kalkar." : " Engel süresiz.") }, statusCode: 403);
+        await sm.SignInAsync(k, isPersistent: true);
+        return Results.Ok();
     }
 
     static async Task<IResult> Cikis(SignInManager<Kullanici> sm) { await sm.SignOutAsync(); return Results.Ok(); }
@@ -86,10 +91,10 @@ public static class HesapUclari
         return Results.Ok(new { kurtarmaKodu = yeni });
     }
 
-    static async Task<IResult> Ben(HttpContext http, UserManager<Kullanici> um, DunyaDb db)
+    static async Task<IResult> Ben(HttpContext http, UserManager<Kullanici> um, DunyaDb db, YoneticiListesi yl)
     {
         var id = Guid.Parse(um.GetUserId(http.User)!);
         var o = await db.Oyuncular.Where(x => x.Id == id).Select(x => new { x.OdaId, x.Meslek, x.Durum, x.Tercih }).SingleAsync();
-        return Results.Ok(new { kullanici = http.User.Identity!.Name, odaId = o.OdaId, o.Meslek, o.Durum, o.Tercih });
+        return Results.Ok(new { kullanici = http.User.Identity!.Name, odaId = o.OdaId, o.Meslek, o.Durum, o.Tercih, yonetici = yl.Mi(http.User.Identity.Name) });
     }
 }

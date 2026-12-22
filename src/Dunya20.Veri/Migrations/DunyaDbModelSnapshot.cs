@@ -108,6 +108,23 @@ namespace Dunya20.Veri.Migrations
                     b.ToTable("BinaOylari");
                 });
 
+            modelBuilder.Entity("Dunya20.Veri.Duyuru", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Metin")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset>("Zaman")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Duyurular");
+                });
+
             modelBuilder.Entity("Dunya20.Veri.Gorev", b =>
                 {
                     b.Property<long>("Id")
@@ -235,6 +252,15 @@ namespace Dunya20.Veri.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.Property<bool>("EmailConfirmed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("EngelBitis")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EngelSebebi")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Engelli")
                         .HasColumnType("boolean");
 
                     b.Property<DateTimeOffset>("Kayit")
@@ -475,6 +501,49 @@ namespace Dunya20.Veri.Migrations
                     b.HasIndex("OdaId");
 
                     b.ToTable("Oyuncular");
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.Sikayet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Acik")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("Hedef")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Karar")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("Kimden")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("MesajId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Neden")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset>("Zaman")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Acik");
+
+                    b.HasIndex("Kimden", "Hedef")
+                        .IsUnique()
+                        .HasFilter("\"Acik\" = true");
+
+                    b.ToTable("Sikayetler");
                 });
 
             modelBuilder.Entity("Dunya20.Veri.Takas", b =>

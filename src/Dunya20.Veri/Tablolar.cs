@@ -8,6 +8,31 @@ public class Kullanici : IdentityUser<Guid>
     public string? KurtarmaOzeti { get; set; }
     public bool YasOnay { get; set; }
     public DateTimeOffset Kayit { get; set; } = DateTimeOffset.UtcNow;
+    /// <summary>Site yöneticisinin engeli: süresizse EngelBitis boştur.</summary>
+    public bool Engelli { get; set; }
+    public DateTimeOffset? EngelBitis { get; set; }
+    public string? EngelSebebi { get; set; }
+}
+
+/// <summary>Oyuncu şikâyeti: yöneticiler inceler, karar yazıp kapatır.</summary>
+public class Sikayet
+{
+    public int Id { get; set; }
+    public Guid Kimden { get; set; }
+    public Guid Hedef { get; set; }
+    public string Neden { get; set; } = "";
+    public long? MesajId { get; set; }
+    public DateTimeOffset Zaman { get; set; }
+    public bool Acik { get; set; } = true;
+    public string? Karar { get; set; }
+}
+
+/// <summary>Sitenin tek duyurusu (id her zaman 1); yönetici koyar, herkes okur.</summary>
+public class Duyuru
+{
+    public int Id { get; set; } = 1;
+    public string? Metin { get; set; }
+    public DateTimeOffset Zaman { get; set; }
 }
 
 public record MeslekTanimi(string Kod, string Ad, int Cag);

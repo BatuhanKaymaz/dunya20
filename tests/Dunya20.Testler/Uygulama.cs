@@ -24,7 +24,7 @@ public sealed class Uygulama : WebApplicationFactory<Program>, IAsyncLifetime
     {
         b.UseEnvironment("Testing");
         b.UseSetting("ConnectionStrings:Postgres", _db.GetConnectionString());
-        b.UseSetting("HizSiniri:KayitSaatlik", "10000"); b.UseSetting("HizSiniri:ApiDakika", "100000"); b.UseSetting("Oyun:YilSaati", "168");
+        b.UseSetting("HizSiniri:KayitSaatlik", "10000"); b.UseSetting("HizSiniri:ApiDakika", "100000"); b.UseSetting("Oyun:YilSaati", "168"); b.UseSetting("Yonetici:Adlar:0", "yonetici.test"); b.UseSetting("Yonetici:Sifre", "yonetici-test-sifresi-1");
         b.UseSetting("HizSiniri:KimlikDakika", "10000");
         b.UseSetting("LiveKit:Url", "ws://ses.test:7880");
         b.UseSetting("LiveKit:ApiKey", "devkey");

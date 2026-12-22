@@ -19,6 +19,8 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
     public DbSet<BinaOylamasi> BinaOylamalari => Set<BinaOylamasi>();
     public DbSet<BinaOyu> BinaOylari => Set<BinaOyu>();
     public DbSet<Ittifak> Ittifaklar => Set<Ittifak>();
+    public DbSet<Sikayet> Sikayetler => Set<Sikayet>();
+    public DbSet<Duyuru> Duyurular => Set<Duyuru>();
     public DbSet<Takas> Takaslar => Set<Takas>();
 
     protected override void OnModelCreating(ModelBuilder m)
@@ -51,6 +53,13 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
             e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.OdaId, x.Tip }).IsUnique().HasFilter("\"Acik\" = true");          // odada türü başına tek açık oylama
         });
+        m.Entity<Sikayet>(e =>
+        {
+            e.Property(x => x.Neden).HasMaxLength(300); e.Property(x => x.Karar).HasMaxLength(200);
+            e.HasIndex(x => new { x.Kimden, x.Hedef }).IsUnique().HasFilter("\"Acik\" = true");     // aynı kişiye tek açık şikâyet
+            e.HasIndex(x => x.Acik);
+        });
+        m.Entity<Duyuru>(e => { e.Property(x => x.Metin).HasMaxLength(300); e.Property(x => x.Id).ValueGeneratedNever(); });
         m.Entity<Ittifak>(e =>
         {
             e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaA).OnDelete(DeleteBehavior.Cascade);

@@ -36,12 +36,15 @@ b.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCoo
         c.Events.OnRedirectToAccessDenied = x => { x.Response.StatusCode = 403; return Task.CompletedTask; };
     }));
 b.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
-b.Services.AddAuthorization();
+b.Services.AddSingleton<Dunya20.Web.Uclar.YoneticiListesi>();
+b.Services.AddAuthorizationBuilder().AddPolicy("Yonetici", p => p.RequireAuthenticatedUser().AddRequirements(new Dunya20.Web.YoneticiGereksinimi()));
+b.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, Dunya20.Web.YoneticiYetkisi>();
 
 b.Services.AddScoped<Dunya20.Oyun.OdaKurallari>();
 b.Services.AddScoped<Dunya20.Oyun.SohbetKurallari>();
 b.Services.AddScoped<Dunya20.Oyun.BinaOylamaKurallari>();
 b.Services.AddScoped<Dunya20.Oyun.KoyKurallari>();
+b.Services.AddScoped<Dunya20.Oyun.YoneticiKurallari>();
 b.Services.AddScoped<Dunya20.Oyun.DiplomasiKurallari>();
 b.Services.AddSingleton(TimeProvider.System);
 b.Services.AddSingleton<Dunya20.Oyun.IRastgele, Dunya20.Oyun.SistemRastgele>();
@@ -78,6 +81,22 @@ var csp = $"default-src 'self'; connect-src {baglanti}; img-src 'self' data: blo
 
 if (b.Configuration.GetValue("Migrasyon", true))
     using (var kapsam = app.Services.CreateScope()) kapsam.ServiceProvider.GetRequiredService<DunyaDb>().Database.Migrate();
+
+// Ayarlanan yönetici hesapları yoksa oluşturulur (şifre yalnızca ortam değişkeninden/gizli ayardan gelir, koda yazılmaz).
+if (!string.IsNullOrEmpty(b.Configuration["Yonetici:Sifre"]))
+    using (var kapsam = app.Services.CreateScope())
+    {
+        var um = kapsam.ServiceProvider.GetRequiredService<UserManager<Kullanici>>();
+        var db = kapsam.ServiceProvider.GetRequiredService<DunyaDb>();
+        foreach (var ad in kapsam.ServiceProvider.GetRequiredService<Dunya20.Web.Uclar.YoneticiListesi>().Adlar)
+        {
+            if (await um.FindByNameAsync(ad) is not null) continue;
+            var k = new Kullanici { UserName = ad, YasOnay = true };
+            if (!(await um.CreateAsync(k, b.Configuration["Yonetici:Sifre"]!)).Succeeded) continue;
+            db.Oyuncular.Add(new Oyuncu { Id = k.Id });
+            await db.SaveChangesAsync();
+        }
+    }
 
 if (uretim) app.UseHsts();
 
@@ -124,7 +143,18 @@ app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = Dunya20.Web.Sta
 HesapUclari.Ekle(app);
 OdaUclari.Ekle(app);
 KoyUclari.Ekle(app);
+YoneticiUclari.Ekle(app);
 app.MapHub<OdaHub>("/hub/oda");
 app.Run();
+
+namespace Dunya20.Web
+{
+    public sealed class YoneticiGereksinimi : Microsoft.AspNetCore.Authorization.IAuthorizationRequirement { }
+    public sealed class YoneticiYetkisi(Dunya20.Web.Uclar.YoneticiListesi liste) : Microsoft.AspNetCore.Authorization.AuthorizationHandler<YoneticiGereksinimi>
+    {
+        protected override Task HandleRequirementAsync(Microsoft.AspNetCore.Authorization.AuthorizationHandlerContext c, YoneticiGereksinimi r)
+        { if (liste.Mi(c.User.Identity?.Name)) c.Succeed(r); return Task.CompletedTask; }
+    }
+}
 
 public partial class Program { }

@@ -6,9 +6,11 @@ import { h } from "./h";
 import { OdaEkrani } from "./odaekrani";
 import { Ses } from "./ses";
 import { Sohbet } from "./sohbet";
+import { duyuruBaslat, yoneticiSayfasi } from "./yonetim";
 
 const kok = document.getElementById("app")!;
-let kimlik: { kullanici: string; tercih: string | null } | null = null;
+let kimlik: { kullanici: string; tercih: string | null; yonetici: boolean } | null = null;
+let yoneticiAcik = false;
 let sonOda = "";
 const sohbet = new Sohbet();
 const ses = new Ses();
@@ -34,6 +36,7 @@ async function cikisYap() { await gonder("/api/cikis"); kimlik = null; sonOda = 
 function ust(): HTMLElement {
   return h("header", null, h("span", { sinif: "marka" }, "DÜNYA ", h("b", null, "2.0")),
     kimlik && h("span", { sinif: "kim" }, avatar(kimlik.kullanici, 32), "@" + kimlik.kullanici),
+    kimlik?.yonetici && h("button", { sinif: "ikincil kucuk", onclick: () => { yoneticiAcik = !yoneticiAcik; ekranKapat(); ciz(); } }, yoneticiAcik ? "Oyuna dön" : "🛠 Yönetici"),
     kimlik && h("button", { sinif: "ikincil kucuk", onclick: () => void cikisYap() }, "Çıkış"));
 }
 function sayfa(...icerik: Node[]) { kok.replaceChildren(ust(), h("main", null, ...icerik)); }
@@ -117,14 +120,16 @@ function ekranKapat() { ekran = null; document.body.classList.remove("oyunda"); 
 async function basla() {
   const b = await al("/api/ben");
   if (!b.ok) { kimlik = null; return ciz(); }
-  kimlik = { kullanici: b.veri.kullanici, tercih: b.veri.tercih };
+  kimlik = { kullanici: b.veri.kullanici, tercih: b.veri.tercih, yonetici: !!b.veri.yonetici };
   ciz();
 }
 function ciz() {
   if (!kimlik) return girisSayfasi();
   if (kurtarma) return kurtarmaSayfasi();
+  if (yoneticiAcik && kimlik.yonetici) { sonOda = ""; return sayfa(yoneticiSayfasi(() => { yoneticiAcik = false; ciz(); })); }
   sonOda = ""; odayiYenile(true);
 }
 setInterval(() => { if (kimlik && !kurtarma && !document.hidden) odayiYenile(); }, 5000);
 setInterval(geriSayim, 1000);
+duyuruBaslat();
 basla();
