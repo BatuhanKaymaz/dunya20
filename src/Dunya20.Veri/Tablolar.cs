@@ -49,3 +49,14 @@ public class Kronik
     public string Metin { get; set; } = "";
     public DateTimeOffset Zaman { get; set; } = DateTimeOffset.UtcNow;
 }
+
+public class Mesaj
+{
+    public long Id { get; set; }
+    public int OdaId { get; set; }
+    public Oda? Oda { get; set; }
+    public Guid OyuncuId { get; set; }
+    public string Metin { get; set; } = "";
+    public DateTimeOffset Zaman { get; set; } = DateTimeOffset.UtcNow;
+    public bool Silindi { get; set; }
+}

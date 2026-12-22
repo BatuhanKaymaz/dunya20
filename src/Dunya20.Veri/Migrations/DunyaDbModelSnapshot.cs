@@ -121,6 +121,40 @@ namespace Dunya20.Veri.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("Dunya20.Veri.Mesaj", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Metin")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("OdaId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OyuncuId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Silindi")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("Zaman")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OdaId", "Id");
+
+                    b.HasIndex("OyuncuId", "Zaman");
+
+                    b.ToTable("Mesajlar");
+                });
+
             modelBuilder.Entity("Dunya20.Veri.Oda", b =>
                 {
                     b.Property<int>("Id")
@@ -339,6 +373,17 @@ namespace Dunya20.Veri.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.Mesaj", b =>
+                {
+                    b.HasOne("Dunya20.Veri.Oda", "Oda")
+                        .WithMany()
+                        .HasForeignKey("OdaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Oda");
                 });
 
             modelBuilder.Entity("Dunya20.Veri.Oyuncu", b =>

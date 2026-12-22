@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dunya20.Oyun;
 
-public record Sonuc(int Kod, string? Hata = null)
+public record Sonuc(int Kod, string? Hata = null, Guid? Hedef = null)
 {
     public bool Tamam => Kod == 200;
     public static Sonuc Ok { get; } = new(200);
@@ -165,7 +165,7 @@ public sealed class OdaKurallari(DunyaDb db)
         if (h!.Id == oda.SefId) return Task.FromResult(Sonuc.Hatali(409, "Şef kendini çıkaramaz; şefliği devret."));
         h.OdaId = null; h.Meslek = Meslekler.Cirak; h.Susturuldu = false;
         Yaz(oda.Id, $"{ad} kabileden çıkarıldı.");
-        return Task.FromResult(Sonuc.Ok);
+        return Task.FromResult(new Sonuc(200, null, h.Id));
     });
 
     public Task<Sonuc> DevretAsync(Guid kim, string? hedefAd) => SefIslemi(kim, hedefAd, (oda, h, ad) =>

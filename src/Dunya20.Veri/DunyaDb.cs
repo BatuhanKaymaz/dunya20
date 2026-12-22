@@ -13,6 +13,7 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
     public DbSet<Oyuncu> Oyuncular => Set<Oyuncu>();
     public DbSet<Oda> Odalar => Set<Oda>();
     public DbSet<Kronik> Kronikler => Set<Kronik>();
+    public DbSet<Mesaj> Mesajlar => Set<Mesaj>();
 
     protected override void OnModelCreating(ModelBuilder m)
     {
@@ -33,6 +34,13 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
             e.HasIndex(x => x.OdaId);
         });
         m.Entity<Kronik>(e => e.HasIndex(x => new { x.OdaId, x.Zaman }));
+        m.Entity<Mesaj>(e =>
+        {
+            e.Property(x => x.Metin).HasMaxLength(500);
+            e.HasOne(x => x.Oda).WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.OdaId, x.Id });
+            e.HasIndex(x => new { x.OyuncuId, x.Zaman });
+        });
     }
 }
 

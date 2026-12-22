@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.SignalR.Client;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -23,5 +24,27 @@ public static class Yardim
         var kod = (await kayit.Json()).GetProperty("kurtarmaKodu").GetString()!;
         (await c.Gonder("/api/giris", new { kullanici = ad, sifre = Sifre })).EnsureSuccessStatusCode();
         return (c, ad, kod);
+    }
+}
+
+public static class HubYardim
+{
+    /// <summary>Giriş çerezini alıp SignalR bağlantısına verir (LongPolling, test sunucusu üzerinden).</summary>
+    public static async Task<Microsoft.AspNetCore.SignalR.Client.HubConnection> Bagla(Uygulama uyg, string ad, Action<string, string>? mesajGelince = null)
+    {
+        var ham = uyg.CreateClient();
+        var r = await ham.PostAsJsonAsync("/api/giris", new { kullanici = ad, sifre = Yardim.Sifre });
+        r.EnsureSuccessStatusCode();
+        var cerez = string.Join("; ", r.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]));
+        var b = new Microsoft.AspNetCore.SignalR.Client.HubConnectionBuilder()
+            .WithUrl(new Uri(uyg.Server.BaseAddress, "/hub/oda"), o =>
+            {
+                o.HttpMessageHandlerFactory = _ => uyg.Server.CreateHandler();
+                o.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.LongPolling;
+                o.Headers["Cookie"] = cerez;
+            }).Build();
+        if (mesajGelince is not null)
+            b.On<System.Text.Json.JsonElement>("Mesaj", m => mesajGelince(m.GetProperty("ad").GetString()!, m.GetProperty("metin").GetString()!));
+        return b;
     }
 }

@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Dunya20.Veri;
+using Dunya20.Web;
 using Dunya20.Web.Uclar;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -38,6 +39,9 @@ b.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = 
 b.Services.AddAuthorization();
 
 b.Services.AddScoped<Dunya20.Oyun.OdaKurallari>();
+b.Services.AddScoped<Dunya20.Oyun.SohbetKurallari>();
+b.Services.AddSingleton<SohbetBaglantilari>();
+b.Services.AddSignalR();
 b.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
@@ -87,6 +91,7 @@ app.UseStaticFiles();
 
 HesapUclari.Ekle(app);
 OdaUclari.Ekle(app);
+app.MapHub<OdaHub>("/hub/oda");
 app.Run();
 
 public partial class Program { }
