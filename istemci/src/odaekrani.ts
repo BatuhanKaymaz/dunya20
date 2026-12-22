@@ -157,9 +157,15 @@ export class OdaEkrani {
     // görev kartı: şefin görev çubuğu yoktur, onun yerine diplomasi ve toplantı kartı görünür
     if (k?.oda.benSef) {
       const fark = new Date(k.sunucuSaati).getTime() - Date.now();
-      this.kart.replaceChildren(h("b", null, "Şef · diplomasi"), h("small", { sinif: "not" }, ` ${Math.floor(k.oda.diplomasi)} puan`),
-        h("div", { sinif: "kart-gorev" }, h("span", { sinif: "not" }, k.oda.toplantiHazir ? "Toplantı yapabilirsin" : "Sonraki toplantı: ", !k.oda.toplantiHazir && h("b", { "data-bitis": k.oda.toplantiBitis ?? "", "data-fark": String(fark) }, "")),
-          h("button", { sinif: "kucuk", disabled: !k.oda.toplantiHazir, onclick: () => this.islem("/api/sef/toplanti") }, "Toplantı yap")));
+      const oy = k.binaOylamasi?.acik;
+      this.kart.replaceChildren(h("b", null, "Şef paneli"), h("small", { sinif: "not" }, ` 🕊 ${Math.floor(k.oda.diplomasi)} diplomasi`),
+        h("div", { sinif: "sef-eylem" },
+          oy ? h("button", { sinif: "kucuk", onclick: () => this.ac("bina") }, "🗳 Anketi gör / oy ver")
+            : h("button", { sinif: "kucuk", disabled: !!k.oda.yukseltHedefi, onclick: () => this.islem("/api/bina-oylama/ac") }, k.oda.yukseltHedefi ? "🗳 Emir bekliyor" : "🗳 Bina anketi aç"),
+          h("button", { sinif: "kucuk", disabled: !k.oda.toplantiHazir, onclick: () => this.islem("/api/sef/toplanti") }, k.oda.toplantiHazir ? "🕊 Toplantı yap" : "🕊 Toplantı: bekle"),
+          h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kesif") }, "✨ Keşif seç"),
+          h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kabile") }, "👥 Meslek ver")),
+        h("small", { sinif: "not", hidden: k.oda.toplantiHazir }, "Sonraki toplantı: ", h("b", { "data-bitis": k.oda.toplantiBitis ?? "", "data-fark": String(fark) }, "")));
     } else if (k) {
       const fark = new Date(k.sunucuSaati).getTime() - Date.now(), a = k.acikGorev;
       this.kart.replaceChildren(h("b", null, "Görevim"), h("small", { sinif: "not" }, " ", "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))),

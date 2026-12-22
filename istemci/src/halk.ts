@@ -55,13 +55,13 @@ export class Halk {
   }
 
   private yenisiniSec(f: Figur) {
-    if (f.meslek === "sef") { f.hedef = new THREE.Vector3((Math.random() - 0.5) * 8, 0, -17 + Math.random() * 2.5); return; }   // şef kendi mağarasının önünde dolaşır
+    if (f.meslek === "sef") { f.hedef = new THREE.Vector3((Math.random() - 0.5) * 8, 0, 4.5 + Math.random() * 2); return; }   // şef ortadaki mağarasının önünde dolaşır
     for (let i = 0; i < 12; i++) {
       const a = Math.random() * Math.PI * 2, r = 3.6 + Math.random() * 9;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (Object.values(this.arsa).every(([bx, bz]) => Math.hypot(bx - x, bz - z) > 6.5)) { f.hedef = new THREE.Vector3(x, 0, z); return; }
     }
-    f.hedef = new THREE.Vector3(0, 0, 5);
+    f.hedef = new THREE.Vector3((Math.random() - 0.5) * 6, 0, 9.5 + (Math.random() - 0.3) * 3);
   }
 
   adim(dt: number, t: number) {
@@ -69,8 +69,8 @@ export class Halk {
       const g = f.insan.grup;
       let hiz = 2.1, yurur = false;
       if (f.meslek === "asker" && !f.baktigi) {                                   // devriye: köyün çevresinde tur
-        f.aci += (2.0 / 17.5) * dt;
-        const hx = Math.cos(f.aci) * 17.5, hz = Math.sin(f.aci) * 17.5;
+        f.aci += (2.0 / 21) * dt;
+        const hx = Math.cos(f.aci) * 21, hz = Math.sin(f.aci) * 21;
         const dx = hx - g.position.x, dz = hz - g.position.z, d = Math.hypot(dx, dz);
         if (d > 0.01) { g.position.x += (dx / d) * Math.min(d, 3.4 * dt); g.position.z += (dz / d) * Math.min(d, 3.4 * dt); this.don(g, Math.atan2(dx, dz), dt); }
         yurur = true; f.mod = "yuru";
