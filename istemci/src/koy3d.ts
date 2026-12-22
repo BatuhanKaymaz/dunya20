@@ -113,28 +113,65 @@ function anaYapi(era: number): THREE.Object3D {
   return g;
 }
 
-// ---------- sur: köyü çevreleyen duvar (1: ahşap çit, 2: taş sur + kuleler, 3: yüksek sur + kapı kuleleri); kapı kameraya bakar ----------
-function surKur(seviye: number): THREE.Group {
-  const g = new THREE.Group(), R = 39.5, N = 56, kapiA = Math.atan2(70, 64);
-  const ahsap = new THREE.MeshStandardMaterial({ color: 0x7a5530, roughness: 1 }), tas = new THREE.MeshStandardMaterial({ color: 0x9a9488, roughness: 1, flatShading: true });
-  const kuleM = new THREE.MeshStandardMaterial({ color: 0xa59f92, roughness: 1, flatShading: true }), catiM = new THREE.MeshStandardMaterial({ color: seviye >= 3 ? 0x8a2c25 : 0x55606e, roughness: 0.9 });
-  const yuk = [0, 2.0, 3.6, 5.0][seviye] ?? 2, der = [0, 0.4, 1.0, 1.3][seviye] ?? 0.5, gen = ((2 * Math.PI * R) / N) * 1.05;
-  const kule = (a: number, r: number, h: number) => {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r, h, 14), kuleM); c.position.set(Math.cos(a) * R, h / 2, Math.sin(a) * R); c.castShadow = true; c.receiveShadow = true;
-    const t = new THREE.Mesh(new THREE.ConeGeometry(r * 1.2, r * 1.6, 14), catiM); t.position.set(Math.cos(a) * R, h + r * 0.8, Math.sin(a) * R); t.castShadow = true; g.add(c, t);
+// ---------- sur: köyü çevreleyen duvar; her çağın kendi tarzı var, 3 seviyede büyür; kapı kameraya bakar ----------
+type SurStil = {
+  ad: string; govde: number; ust: number; yuk: [number, number, number]; der: [number, number, number];
+  kule: "yok" | "ahsap" | "kare" | "yuvarlak"; kuleDan: 1 | 2 | 3; kuleRenk: number; cati: number | null;
+  sivri?: boolean; siper?: boolean; duzensiz?: boolean; korkuluk?: number; lamba?: boolean; kemer?: boolean; tel?: boolean;
+};
+const SUR_STILLERI: Record<number, SurStil> = {
+  1: { ad: "taş set", govde: 0x8a8578, ust: 0x77726a, yuk: [0.9, 1.6, 2.4], der: [1.5, 1.5, 1.7], kule: "ahsap", kuleDan: 3, kuleRenk: 0x7a5530, cati: null, sivri: true, duzensiz: true },       // yontma taş: hafif taş yığma yükselti
+  2: { ad: "kerpiç sur", govde: 0xc89c68, ust: 0xb0885a, yuk: [1.6, 2.6, 3.4], der: [0.5, 0.9, 1.1], kule: "ahsap", kuleDan: 2, kuleRenk: 0x7a5530, cati: 0xd9b24c, sivri: true },                    // cilalı taş: ahşap çit, kerpiç duvar
+  3: { ad: "tuğla sur", govde: 0xd2a074, ust: 0xb5542e, yuk: [2.0, 3.0, 4.0], der: [0.8, 1.0, 1.2], kule: "kare", kuleDan: 2, kuleRenk: 0xc89c68, cati: 0xb5542e, siper: true },                  // tunç: kerpiç-tuğla, kare kuleler
+  4: { ad: "taş sur", govde: 0x9a9488, ust: 0x7e786c, yuk: [2.0, 3.6, 5.0], der: [0.4, 1.0, 1.3], kule: "yuvarlak", kuleDan: 2, kuleRenk: 0xa59f92, cati: 0x55606e, siper: true },             // demir: taş duvar, yuvarlak kuleler
+  5: { ad: "mermer sur", govde: 0xeae2d0, ust: 0xd9cfb8, yuk: [2.2, 3.6, 4.8], der: [0.6, 0.9, 1.1], kule: "kare", kuleDan: 2, kuleRenk: 0xf3eee2, cati: 0xc0562f, kemer: true },                // antik: mermer, kemerli kapı
+  6: { ad: "kale surları", govde: 0x9a9488, ust: 0x8a8478, yuk: [3.0, 4.6, 6.4], der: [1.0, 1.3, 1.6], kule: "yuvarlak", kuleDan: 1, kuleRenk: 0xa59f92, cati: 0x8a2c25, siper: true },         // orta çağ: yüksek kale duvarı, kırmızı çatılı kuleler
+  7: { ad: "tuğla duvar ve demir korkuluk", govde: 0x8a4a3a, ust: 0x6a3a2e, yuk: [1.6, 2.2, 2.8], der: [0.6, 0.8, 0.9], kule: "yok", kuleDan: 3, kuleRenk: 0x7a3f32, cati: null, korkuluk: 0x24242a, lamba: true },  // sanayi: tuğla taban, demir parmaklık, gaz lambaları
+  8: { ad: "beton güvenlik duvarı", govde: 0xcfd6de, ust: 0x9aa3ad, yuk: [1.4, 2.4, 3.4], der: [0.5, 0.6, 0.7], kule: "kare", kuleDan: 3, kuleRenk: 0xb9c1cc, cati: 0x4a90b8, lamba: true, tel: true },        // günümüz: beton plakalar, gözetleme kuleleri, aydınlatma
+};
+function surKur(seviye: number, era: number): THREE.Group {
+  const g = new THREE.Group(), st = SUR_STILLERI[Math.min(8, Math.max(1, era))]!, rnd = tohum(31 + era);
+  const R = 39.5, N = 56, kapiA = Math.atan2(70, 64), i0 = Math.min(3, Math.max(1, seviye)) - 1;
+  const mat = (c: number, r = 1) => new THREE.MeshStandardMaterial({ color: c, roughness: r, flatShading: true });
+  const govdeM = mat(st.govde), ustM = mat(st.ust), kuleM = mat(st.kuleRenk), catiM = st.cati ? mat(st.cati, 0.9) : null, koyuM = mat(st.korkuluk ?? 0x2a2a30, 0.5);
+  const yuk = st.yuk[i0]!, der = st.der[i0]!, gen = ((2 * Math.PI * R) / N) * 1.05;
+  const kutu = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, ry: number) => {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y + h / 2, z); o.rotation.y = ry; o.castShadow = true; o.receiveShadow = true; g.add(o); return o;
+  };
+  const kule = (a: number, boy: number, buyuk = 1) => {
+    const x = Math.cos(a) * R, z = Math.sin(a) * R, r = 1.5 * buyuk;
+    if (st.kule === "ahsap") {                                                          // gözetleme direkleri ve sahanlık
+      for (const [dx, dz] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]] as const) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, boy, 6), kuleM); d.position.set(x + dx, boy / 2, z + dz); d.castShadow = true; g.add(d); }
+      kutu(2.1, 0.25, 2.1, kuleM, x, boy, z, 0);
+      if (catiM) { const c = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.2, 4), catiM); c.position.set(x, boy + 1.1, z); c.rotation.y = Math.PI / 4; g.add(c); }
+    } else if (st.kule === "kare") {
+      kutu(2.6 * buyuk, boy, 2.6 * buyuk, kuleM, x, 0, z, -a - Math.PI / 2);
+      if (catiM) { const c = new THREE.Mesh(new THREE.ConeGeometry(2.1 * buyuk, 1.6, 4), catiM); c.position.set(x, boy + 0.8, z); c.rotation.y = Math.PI / 4 - a; c.castShadow = true; g.add(c); }
+    } else if (st.kule === "yuvarlak") {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r, boy, 14), kuleM); c.position.set(x, boy / 2, z); c.castShadow = true; c.receiveShadow = true; g.add(c);
+      if (catiM) { const t = new THREE.Mesh(new THREE.ConeGeometry(r * 1.2, r * 1.6, 14), catiM); t.position.set(x, boy + r * 0.8, z); t.castShadow = true; g.add(t); }
+    }
   };
   for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
+    const a = (i / N) * Math.PI * 2, x = Math.cos(a) * R, z = Math.sin(a) * R, ry = -a - Math.PI / 2;
     let fark = Math.abs(a - kapiA); fark = Math.min(fark, Math.PI * 2 - fark);
-    if (fark < 0.11) continue;                                                      // kapı boşluğu
-    const h = yuk + (seviye === 1 && i % 2 ? 0.5 : 0);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(gen, h, der), seviye === 1 ? ahsap : tas);
-    m.position.set(Math.cos(a) * R, h / 2, Math.sin(a) * R); m.rotation.y = -a - Math.PI / 2; m.castShadow = true; m.receiveShadow = true; g.add(m);
-    if (seviye === 1) { const u = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.7, 6), ahsap); u.position.set(Math.cos(a) * R, h + 0.35, Math.sin(a) * R); g.add(u); }
-    else if (i % 2 === 0) { const s = new THREE.Mesh(new THREE.BoxGeometry(gen * 0.45, 0.8, der * 1.1), tas); s.position.set(Math.cos(a) * R, h + 0.4, Math.sin(a) * R); s.rotation.y = -a - Math.PI / 2; s.castShadow = true; g.add(s); }
-    if (seviye >= 2 && i % 7 === 0) kule(a, seviye >= 3 ? 1.7 : 1.4, yuk + (seviye >= 3 ? 3 : 2));
+    if (fark < 0.11) continue;                                                          // kapı boşluğu
+    const h = st.duzensiz ? yuk * (0.7 + rnd() * 0.6) : yuk;
+    kutu(gen, h, der, i % 2 ? govdeM : ustM, x + (st.duzensiz ? (rnd() - 0.5) * 0.8 : 0), 0, z + (st.duzensiz ? (rnd() - 0.5) * 0.8 : 0), ry + (st.duzensiz ? (rnd() - 0.5) * 0.3 : 0));
+    if (st.sivri) { const u = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 6), mat(0x7a5530)); u.position.set(x, h + 0.4, z); u.castShadow = true; g.add(u); }
+    else if (st.siper && i % 2 === 0) kutu(gen * 0.45, 0.8, der * 1.1, ustM, x, h, z, ry);
+    if (st.korkuluk) {                                                                  // demir parmaklık: ince dikmeler
+      const dm = new THREE.Mesh(new THREE.BoxGeometry(gen * 0.95, 1.0, 0.08), koyuM); dm.position.set(x, h + 0.5, z); dm.rotation.y = ry; g.add(dm);
+    }
+    if (st.tel && seviye >= 2) kutu(gen, 0.12, 0.35, koyuM, x, h + 0.2, z, ry);          // üst tel/şerit
+    if (st.lamba && i % 7 === 3) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, h + 1.6, 6), koyuM); d.position.set(x, (h + 1.6) / 2, z); g.add(d); const l = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff0b0 })); l.position.set(x, h + 1.7, z); g.add(l); }
+    if (st.kule !== "yok" && seviye >= st.kuleDan && i % 7 === 0) kule(a, yuk + (st.kule === "yuvarlak" ? 2.6 : 2.2));
   }
-  if (seviye >= 2) for (const d of [-0.13, 0.13]) kule(kapiA + d, seviye >= 3 ? 2.1 : 1.8, yuk + 3.8);   // kapı kuleleri
+  if (seviye >= 2 && st.kule !== "yok") for (const d of [-0.13, 0.13]) kule(kapiA + d, yuk + 3.4, 1.25);   // kapı kuleleri
+  if (st.kemer && seviye >= 2) {                                                        // antik kemerli kapı: kapı üstünde alınlık
+    const x = Math.cos(kapiA) * R, z = Math.sin(kapiA) * R;
+    kutu(10, 0.9, 1.2, ustM, x, yuk + 4.2, z, -kapiA - Math.PI / 2);
+  }
   return g;
 }
 
@@ -409,7 +446,7 @@ export class Koy3D {
 
     // köyün sınırı: ilk çağda taş çember, Cilalı Taş'ta ahşap çit; sur kurulunca yerini sur alır
     const sur = d.binalar.find((b) => b.tur === "sur")?.seviye ?? 0;
-    if (sur > 0) g.add(surKur(sur));
+    if (sur > 0) g.add(surKur(sur, era));
     for (let i = 0; i < (sur > 0 ? 0 : k ? 52 : 64); i++) {
       const a = (i / (k ? 52 : 64)) * Math.PI * 2, x = Math.cos(a) * 39, z = Math.sin(a) * 39;
       if (a > Math.PI * 1.18 && a < Math.PI * 1.82) continue;          // mağaraların önü açık

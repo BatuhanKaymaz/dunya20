@@ -691,21 +691,19 @@ public class GorevTestleri(Uygulama uyg)
 
     // ---------- sur ----------
     [Fact]
-    public async Task Sur_binasi_kesif_yapilmadan_oylamada_cikmaz_kesiften_sonra_cikar()
+    public async Task Sur_binasi_ilk_cagdan_itibaren_oylamada_cikar_kesif_gerekmez()
     {
         var (c, _, odaId, sef) = await Koy("insaatci");
-        Assert.Contains((await (await sef.GetAsync("/api/koy")).Json()).GetProperty("binalar").EnumerateArray(), b => b.GetProperty("tur").GetString() == "sur");   // listede var (seviye 0)
+        Assert.Contains((await (await sef.GetAsync("/api/koy")).Json()).GetProperty("binalar").EnumerateArray(), b => b.GetProperty("tur").GetString() == "sur" && b.GetProperty("seviye").GetInt32() == 0);
         await sef.Gonder("/api/bina-oylama/ac");
-        var once = (await (await sef.GetAsync("/api/koy")).Json()).GetProperty("binaOylamasi").GetProperty("secenekler").EnumerateArray().Select(x => x.GetProperty("tur").GetString()).ToArray();
-        Assert.DoesNotContain("sur", once);
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/bina-oylama/kapat")).StatusCode);
-        await Duzenle(odaId, o => o.Kesifler = ["sur"]);
-        await sef.Gonder("/api/bina-oylama/ac");
-        var sonra = (await (await sef.GetAsync("/api/koy")).Json()).GetProperty("binaOylamasi").GetProperty("secenekler").EnumerateArray().Select(x => x.GetProperty("tur").GetString()).ToArray();
-        Assert.Contains("sur", sonra);
+        var secenekler = (await (await sef.GetAsync("/api/koy")).Json()).GetProperty("binaOylamasi").GetProperty("secenekler").EnumerateArray().Select(x => x.GetProperty("tur").GetString()).ToArray();
+        Assert.Contains("sur", secenekler);                                              // ilk çağda da seçilebilir (hafif taş set)
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/bina-oylama/oy", new { tur = "sur" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/bina-oylama/oy", new { tur = "sur" })).StatusCode);
+        uyg.Saat.Advance(TimeSpan.FromHours(25));
+        Assert.Equal("sur", (await Koyum(c)).GetProperty("yukseltHedefi").GetString());   // kazanan emir olur
     }
 
-    // ---------- çağ atlama koşulları ----------
     [Fact]
     public async Task Cag_atlamak_icin_yillik_uretim_gerekir_eksikse_kronikte_sebep_yazar()
     {

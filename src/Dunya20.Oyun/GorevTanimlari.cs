@@ -195,7 +195,7 @@ public static class Kesifler
         new("tunc", "Tunç dökümü", 25, "maden", "Tunç Çağı'na geçiş koşulu"),
         new("yazi", "Yazı", 22, "tunc", "Katipler kayıt tutar; para ve yasanın ön koşulu"),
         new("demir", "Demir işleme", 30, "tunc", "Demir Çağı'na geçiş koşulu"),
-        new("sur", "Surlar", 27, "demir", "Köy savunması güçlenir"),
+        new("sur", "Surlar", 27, "demir", "Güçlü surlar; kale için ön koşul (sur binası ilk çağdan beri yapılabilir)"),
         new("para", "Para", 35, "yazi", "Resmî para; Antik Çağ koşulu"),
         new("yasa", "Yasalar", 30, "yazi", "Yazılı yasalar; Antik Çağ koşulu"),
         new("lonca", "Lonca düzeni", 40, "para", "Zanaatkâr örgütü; Orta Çağ koşulu"),

@@ -88,7 +88,7 @@ public sealed class BinaOylamaKurallari(DunyaDb db, TimeProvider saat)
         {
         if (oda.YukseltHedefi is not null) return Sonuc.Hatali(409, "Önce inşaatçılar mevcut emri tamamlamalı.");
         var seviye = await db.Binalar.Where(b => b.OdaId == oda.Id).ToDictionaryAsync(b => b.Tur, b => b.Seviye);
-        secenek = GorevTanimlari.BinaTurleri.Where(t => (t != "sur" || oda.Kesifler.Contains("sur")) && seviye.GetValueOrDefault(t) < KoyKurallari.MaxSeviye).ToList();
+        secenek = GorevTanimlari.BinaTurleri.Where(t => seviye.GetValueOrDefault(t) < KoyKurallari.MaxSeviye).ToList();
         if (secenek.Count == 0) return Sonuc.Hatali(409, "Yükseltilecek bina kalmadı.");
         }
         db.BinaOylamalari.Add(new BinaOylamasi { OdaId = oda.Id, Acilis = simdi, Kapanis = simdi + Sure, Secenekler = secenek, Tip = tip });

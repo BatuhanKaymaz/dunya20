@@ -10,7 +10,7 @@ import type { Sohbet } from "./sohbet";
 
 const CAG_ADI: Record<string, string> = { cag1: "Yontma Taş Çağı", cag2: "Cilalı Taş Çağı", cag3: "Tunç Çağı", cag4: "Demir Çağı", cag5: "Antik Çağ", cag6: "Orta Çağ", cag7: "Sanayi Çağı", cag8: "Günümüz" };
 const ETKI: Record<string, string> = {
-  sur: "Köyü çevreler; savaşta savunmayı her seviyede +%15 güçlendirir (Surlar keşfi gerekir). Zırhçılar onarır.",
+  sur: "Köyü çevreler; savaşta savunmayı her seviyede +%15 güçlendirir. Görünümü çağa göre değişir: taş set, kerpiç, tuğla, taş sur, mermer, kale, tuğla-demir, beton. Zırhçılar onarır.",
   ambar: "Saklanan yiyeceği korur; her seviye ambar gücünü artırır.", av_kulubesi: "Av görevlerinin ödülü her seviyede +%10.",
   odunluk: "Odun görevlerinin ödülü her seviyede +%10.", sifaci_cadiri: "Şifacıların çadırı; yaralıların iyileşmesi hızlanır.",
   tas_atolyesi: "Alet yapımının keşif puanı her seviyede +%10.", gozcu_kulesi: "Seferlerin riskini azaltır, baskında savunma sağlar.", elcilik: "Şef ve elçilerin çalıştığı çadır; diplomasi görevlerinin ödülü her seviyede +%10.", kisla: "Askerlerin talim yeri; talim ve devriye ödülü her seviyede +%10. Savaş gücünü belirler.",
