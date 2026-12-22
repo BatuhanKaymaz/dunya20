@@ -56,7 +56,7 @@ public sealed class OdaKurallari(DunyaDb db)
         await KilitleOda(oda.Id);
         if (!await db.Odalar.AnyAsync(x => x.Id == oda.Id && x.DavetKodu == oda.DavetKodu)) return Sonuc.Hatali(404, "Davet kodu geçersiz.");
         if (await db.Oyuncular.CountAsync(x => x.OdaId == oda.Id) >= Sinir) return Sonuc.Hatali(409, "Oda dolu.");
-        o.OdaId = oda.Id; o.OdayaKatilma = DateTimeOffset.UtcNow; o.Meslek = Meslekler.Cirak; o.Susturuldu = false;
+        o.OdaId = oda.Id; o.OdayaKatilma = DateTimeOffset.UtcNow; o.Meslek = Meslekler.Cirak; o.Susturuldu = false; o.Ustalik = 0;
         // her yeni kişi kendi payını getirir: kişi başı 25 yiyecek, 10 odun, 1 barınak
         await db.Database.ExecuteSqlAsync($"""UPDATE "Odalar" SET "Yiyecek" = "Yiyecek" + 25, "Odun" = "Odun" + 10, "Barinak" = "Barinak" + 1 WHERE "Id" = {oda.Id}""");
         Yaz(oda.Id, $"{await Ad(kim)} kabileye katıldı.");
@@ -80,7 +80,7 @@ public sealed class OdaKurallari(DunyaDb db)
             db.Odalar.Remove(oda);
         }
         else Yaz(odaId, $"{await Ad(kim)} kabileden ayrıldı.");
-        o.OdaId = null; o.Meslek = Meslekler.Cirak; o.Susturuldu = false;
+        o.OdaId = null; o.Meslek = Meslekler.Cirak; o.Susturuldu = false; o.Ustalik = 0;
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Sonuc.Ok;
@@ -145,7 +145,7 @@ public sealed class OdaKurallari(DunyaDb db)
         if (!Meslekler.Acik(meslek, oda.Cag)) return Task.FromResult(Sonuc.Hatali(409, "Bu meslek bu çağda henüz açılmadı."));
         if (h!.MeslekDegisimi is { } son && DateTimeOffset.UtcNow - son < MeslekBekleme)
             return Task.FromResult(Sonuc.Hatali(409, "Bir oyuncunun mesleği haftada bir değiştirilebilir."));
-        h.Meslek = meslek; h.MeslekDegisimi = DateTimeOffset.UtcNow;
+        h.Meslek = meslek; h.MeslekDegisimi = DateTimeOffset.UtcNow; h.Ustalik = 0;
         Yaz(oda.Id, $"{ad} artık {meslek}.");
         return Task.FromResult(Sonuc.Ok);
     });
@@ -167,7 +167,7 @@ public sealed class OdaKurallari(DunyaDb db)
     public Task<Sonuc> CikarAsync(Guid kim, string? hedefAd) => SefIslemi(kim, hedefAd, (oda, h, ad) =>
     {
         if (h!.Id == oda.SefId) return Task.FromResult(Sonuc.Hatali(409, "Şef kendini çıkaramaz; şefliği devret."));
-        h.OdaId = null; h.Meslek = Meslekler.Cirak; h.Susturuldu = false;
+        h.OdaId = null; h.Meslek = Meslekler.Cirak; h.Susturuldu = false; h.Ustalik = 0;
         Yaz(oda.Id, $"{ad} kabileden çıkarıldı.");
         return Task.FromResult(new Sonuc(200, null, h.Id, oda.Id));
     });
@@ -176,8 +176,8 @@ public sealed class OdaKurallari(DunyaDb db)
     {
         if (h!.Id == oda.SefId) return Sonuc.Hatali(409, "Zaten şefsin.");
         var eski = await db.Oyuncular.SingleAsync(x => x.Id == oda.SefId);
-        eski.Meslek = Meslekler.Cirak; eski.MeslekDegisimi = null;          // eski şef çırak olur, yeni mesleğini şef seçer
-        oda.SefId = h.Id; h.Susturuldu = false; h.Meslek = Meslekler.Sef; h.MeslekDegisimi = null;
+        eski.Meslek = Meslekler.Cirak; eski.MeslekDegisimi = null; eski.Ustalik = 0;          // eski şef çırak olur, yeni mesleğini şef seçer
+        oda.SefId = h.Id; h.Susturuldu = false; h.Meslek = Meslekler.Sef; h.MeslekDegisimi = null; h.Ustalik = 0;
         Yaz(oda.Id, $"Şeflik {ad} adlı oyuncuya devredildi.");
         return Sonuc.Ok;
     });

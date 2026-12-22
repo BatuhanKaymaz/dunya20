@@ -46,6 +46,8 @@ public class Oyuncu
     public bool Susturuldu { get; set; }
     public DateTimeOffset? OdayaKatilma { get; set; }
     public DateTimeOffset? MeslekDegisimi { get; set; }
+    /// <summary>Mesleğin ustalık puanı; meslek değişince ya da odadan çıkınca sıfırlanır.</summary>
+    public int Ustalik { get; set; }
 }
 
 public class Oda
@@ -120,6 +122,9 @@ public class Gorev
     public DateTimeOffset Baslangic { get; set; }
     public DateTimeOffset Bitis { get; set; }
     public bool Toplandi { get; set; }
+    /// <summary>Mini oyun bonusu (0–0,25); mini oyun görev başına bir kez oynanır.</summary>
+    public decimal Bonus { get; set; }
+    public bool MiniOynandi { get; set; }
 }
 
 public class Kronik

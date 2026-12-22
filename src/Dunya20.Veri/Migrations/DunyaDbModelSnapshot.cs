@@ -118,6 +118,9 @@ namespace Dunya20.Veri.Migrations
                     b.Property<DateTimeOffset>("Bitis")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<decimal>("Bonus")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("Hedef")
                         .HasColumnType("text");
 
@@ -125,6 +128,9 @@ namespace Dunya20.Veri.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<bool>("MiniOynandi")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("OdaId")
                         .HasColumnType("integer");
@@ -403,6 +409,9 @@ namespace Dunya20.Veri.Migrations
 
                     b.Property<string>("Tercih")
                         .HasColumnType("text");
+
+                    b.Property<int>("Ustalik")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 

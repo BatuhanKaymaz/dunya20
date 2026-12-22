@@ -46,6 +46,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (t is null) return Sonuc.Hatali(404, "Böyle bir görev yok.");
         if (!GorevTanimlari.Mesleginki(o.Meslek).Any(g => g.Kod == t.Kod)) return Sonuc.Hatali(403, "Bu görev mesleğine ait değil.");
         if (t.Kesif is { } k && !oda.Kesifler.Contains(k)) return Sonuc.Hatali(409, $"Önce {Kesifler.Bul(k)!.Ad} keşfedilmeli.");
+        if (t.Seviye > Ustalik.Seviye(o.Ustalik)) return Sonuc.Hatali(409, $"Ustalık {t.Seviye}. seviye gerekir.");
         if (await db.Gorevler.AnyAsync(g => g.OyuncuId == o.Id && !g.Toplandi)) return Sonuc.Hatali(409, "Önce açık görevini topla.");
         var simdi = saat.GetUtcNow();
         var esik = simdi - Gun;
@@ -105,6 +106,30 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         return Sonuc.Ok;
     }
 
+    /// <summary>Ambar kişi başı eşiğin altına inince ilgili görevler çift ödül verir.</summary>
+    static bool Cagri(Oda oda, int halk, string odulTuru) => odulTuru switch
+    {
+        "yiyecek" => oda.Yiyecek < halk * 25,
+        "odun" => oda.Odun < halk * 8,
+        _ => false,
+    };
+
+    // ---------- mini oyun ----------
+    public async Task<Sonuc> MiniAsync(Guid kim, int skor)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await KilitleOyuncu(kim);
+        var g = await db.Gorevler.SingleOrDefaultAsync(x => x.OyuncuId == kim && !x.Toplandi);
+        if (g is null) return Sonuc.Hatali(409, "Açık görevin yok.");
+        if (!MiniOyunlar.Turler.ContainsKey(GorevTanimlari.Bul(g.Kod)?.Meslek ?? "")) return Sonuc.Hatali(403, "Bu görevin mini oyunu yok.");
+        if (g.MiniOynandi) return Sonuc.Hatali(409, "Bu görevin mini oyununu zaten oynadın.");
+        if (skor is < 0 or > 100) return Sonuc.Hatali(400, "Skor 0 ile 100 arasında olmalı.");
+        g.MiniOynandi = true; g.Bonus = skor / 100m * MiniOyunlar.EnCokBonus;
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
     // ---------- ödül topla ----------
     public async Task<Sonuc> ToplaAsync(Guid kim)
     {
@@ -119,7 +144,11 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         var t = GorevTanimlari.Bul(g.Kod)!;
         var ad = await db.Users.Where(u => u.Id == kim).Select(u => u.UserName!).SingleAsync();
 
-        var carpan = (1m + Seviye(binalar, t.Bina) * 0.10m) * (oda.Moral < 35 ? 0.85m : 1m);
+        var oy = await db.Oyuncular.SingleAsync(x => x.Id == kim);
+        var halk = await db.Oyuncular.CountAsync(x => x.OdaId == oda.Id);
+        var eskiSeviye = Ustalik.Seviye(oy.Ustalik);
+        var cagri = Cagri(oda, halk, t.OdulTuru);
+        var carpan = (1m + Seviye(binalar, t.Bina) * 0.10m) * (oda.Moral < 35 ? 0.85m : 1m) * Ustalik.Carpan(eskiSeviye) * (1m + g.Bonus) * (cagri ? 2m : 1m);
         decimal uretim = 0;
         switch (t.OdulTuru)
         {
@@ -157,6 +186,10 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (g.Kod == "bina_yukselt") oda.YukseltHedefi = null;     // emir yerine getirildi; sıradaki bina için yeni oylama gerekir
         CagKontrol(oda);
         g.Toplandi = true;
+        oy.Ustalik += Ustalik.GorevPuani(t.Saat);
+        var yeniSeviye = Ustalik.Seviye(oy.Ustalik);
+        if (yeniSeviye > eskiSeviye) Yaz(oda.Id, $"{ad} artık {Ustalik.Unvan(oy.Meslek, yeniSeviye)}!");
+        if (cagri) Yaz(oda.Id, $"{ad} köyün acil çağrısına yetişti (çift ödül).");
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Sonuc.Ok;
@@ -232,13 +265,20 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         var oda = await db.Odalar.AsNoTracking().SingleAsync(x => x.Id == odaId);
         var binalar = await db.Binalar.AsNoTracking().Where(b => b.OdaId == odaId).ToListAsync();
         var acik = await db.Gorevler.AsNoTracking().Where(g => g.OdaId == odaId && !g.Toplandi)
-            .Join(db.Users, g => g.OyuncuId, u => u.Id, (g, u) => new { g.OyuncuId, g.Kod, g.Bitis, Ad = u.UserName! }).ToListAsync();
+            .Join(db.Users, g => g.OyuncuId, u => u.Id, (g, u) => new { g.OyuncuId, g.Kod, g.Bitis, g.Bonus, g.MiniOynandi, Ad = u.UserName! }).ToListAsync();
         acik = [.. acik.Where(a => GorevTanimlari.Bul(a.Kod) is not null)];   // katalogdan kalkmış eski görevler ekranı bozmasın
         var uyeler = await db.Oyuncular.AsNoTracking().Where(x => x.OdaId == odaId)
-            .Join(db.Users, x => x.Id, u => u.Id, (x, u) => new { x.Id, x.Meslek, Ad = u.UserName! }).ToListAsync();
+            .Join(db.Users, x => x.Id, u => u.Id, (x, u) => new { x.Id, x.Meslek, x.Ustalik, Ad = u.UserName! }).ToListAsync();
         var simdi = saat.GetUtcNow();
         var kullanilan = await db.Gorevler.CountAsync(g => g.OyuncuId == kim && g.Baslangic > simdi - Gun);
         var benim = acik.FirstOrDefault(a => a.OyuncuId == kim);
+        var benimUstalik = uyeler.First(x => x.Id == kim).Ustalik; var benimSeviye = Ustalik.Seviye(benimUstalik);
+        var haftaOnce = simdi - TimeSpan.FromDays(7);
+        var katki = await db.Gorevler.AsNoTracking().Where(g => g.OdaId == odaId && g.Toplandi && g.Bitis > haftaOnce)
+            .GroupBy(g => g.OyuncuId).Select(gr => new { Id = gr.Key, Sayi = gr.Count() }).OrderByDescending(x => x.Sayi).Take(5).ToListAsync();
+        var cagrilar = new List<object>();
+        if (Cagri(oda, uyeler.Count, "yiyecek")) cagrilar.Add(new { tur = "yiyecek", mesaj = "Ambarda yiyecek azaldı! Av, toplama ve çiftçilik görevleri çift ödül veriyor." });
+        if (Cagri(oda, uyeler.Count, "odun")) cagrilar.Add(new { tur = "odun", mesaj = "Odun azaldı! Odun görevleri çift ödül veriyor." });
         return new
         {
             oda = new
@@ -249,14 +289,21 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
-            uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek }),
+            ben = new
+            {
+                meslek = o.Meslek,
+                ustalik = new { puan = benimUstalik, seviye = benimSeviye, sonraki = Ustalik.Sonraki(benimUstalik), onceki = Ustalik.Esikler[benimSeviye - 1], unvan = Ustalik.Unvan(o.Meslek, benimSeviye), minioyun = MiniOyunlar.Turler.GetValueOrDefault(o.Meslek) },
+            },
+            cagrilar,
+            katki = katki.Select(x => new { ad = uyeler.FirstOrDefault(u => u.Id == x.Id)?.Ad, sayi = x.Sayi }).Where(x => x.ad is not null),
+            uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek, seviye = Ustalik.Seviye(u.Ustalik), unvan = Ustalik.Unvan(u.Meslek, Ustalik.Seviye(u.Ustalik)) }),
             meslekler = Meslekler.Katalog.Where(m => m.Cag <= Meslekler.CagSirasi(oda.Cag)).Select(m => new { kod = m.Kod, ad = m.Ad, cag = m.Cag }),
             ekipSecenekleri = oda.SefId != kim ? [] : uyeler.Where(u => u.Meslek != Meslekler.Sef).GroupBy(u => u.Meslek).Select(gr => new
             {
                 meslek = gr.Key, kisi = gr.Count(),
                 gorevler = GorevTanimlari.Mesleginki(gr.Key).Select(g => new
                 {
-                    kod = g.Kod, ad = g.Ad, saat = g.Saat, odul = g.OdulTuru, miktar = g.Odul, bedel = g.BedelTuru, bedelMiktar = g.Bedel, aciklama = g.Aciklama,
+                    kod = g.Kod, ad = g.Ad, saat = g.Saat, seviye = g.Seviye, odul = g.OdulTuru, miktar = g.Odul, bedel = g.BedelTuru, bedelMiktar = g.Bedel, aciklama = g.Aciklama,
                     kilit = g.Kesif is { } kk && !oda.Kesifler.Contains(kk) ? $"{Kesifler.Bul(kk)!.Ad} keşfedilmeli" : g.Kod == "bina_yukselt" && oda.YukseltHedefi is null ? "Önce halk oylamasıyla bina seçilmeli" : null,
                 }),
             }).ToList<object>(),
@@ -266,9 +313,10 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             gorevler = GorevTanimlari.Mesleginki(o.Meslek).Select(g => new
             {
                 kod = g.Kod, ad = g.Ad, saat = g.Saat, odul = g.OdulTuru, miktar = g.Odul, bedel = g.BedelTuru, bedelMiktar = g.Bedel, aciklama = g.Aciklama,
-                kilit = g.Kesif is { } kk && !oda.Kesifler.Contains(kk) ? $"{Kesifler.Bul(kk)!.Ad} keşfedilmeli" : g.Kod == "bina_yukselt" && oda.YukseltHedefi is null ? "Önce halk oylamasıyla bina seçilmeli" : null,
+                kilit = g.Kesif is { } kk && !oda.Kesifler.Contains(kk) ? $"{Kesifler.Bul(kk)!.Ad} keşfedilmeli" : g.Seviye > benimSeviye ? $"Ustalık {g.Seviye}. seviye gerekir" : g.Kod == "bina_yukselt" && oda.YukseltHedefi is null ? "Önce halk oylamasıyla bina seçilmeli" : null,
+                seviye = g.Seviye, cagri = Cagri(oda, uyeler.Count, g.OdulTuru),
             }),
-            acikGorev = benim is null ? null : new { benim.Kod, ad = GorevTanimlari.Bul(benim.Kod)!.Ad, bitis = benim.Bitis, hazir = simdi >= benim.Bitis },
+            acikGorev = benim is null ? null : new { benim.Kod, ad = GorevTanimlari.Bul(benim.Kod)!.Ad, bitis = benim.Bitis, hazir = simdi >= benim.Bitis, bonus = benim.Bonus, miniOynandi = benim.MiniOynandi },
             kalanHak = Math.Max(0, GunlukHak - kullanilan),
             calisanlar = acik.Select(a => new { ad = a.Ad, gorev = GorevTanimlari.Bul(a.Kod)!.Ad, a.Bitis, meslek = GorevTanimlari.Bul(a.Kod)!.Meslek }),
             sunucuSaati = simdi,
