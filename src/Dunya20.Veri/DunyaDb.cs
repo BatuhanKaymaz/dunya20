@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -5,8 +6,10 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace Dunya20.Veri;
 
-public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kullanici, IdentityRole<Guid>, Guid>(secenek)
+public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kullanici, IdentityRole<Guid>, Guid>(secenek), IDataProtectionKeyContext
 {
+    /// <summary>Çerez şifreleme anahtarları: sunucu yeniden başlasa da oturumlar düşmesin (ücretsiz sunucunun diski kalıcı değil).</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<Oyuncu> Oyuncular => Set<Oyuncu>();
     public DbSet<Oda> Odalar => Set<Oda>();
     public DbSet<Kronik> Kronikler => Set<Kronik>();

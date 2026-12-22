@@ -1,0 +1,16 @@
+{
+  "name": "dunya20-istemci",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@fontsource/baloo-2": "5.3.1",
+    "@fontsource/nunito": "5.3.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}

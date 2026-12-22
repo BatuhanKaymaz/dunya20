@@ -1,0 +1,21 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  sunucu:
+    runs-on: ubuntu-latest   # Testcontainers için Docker hazır gelir
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet test Dunya20.sln --configuration Release
+  istemci:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: istemci } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run build

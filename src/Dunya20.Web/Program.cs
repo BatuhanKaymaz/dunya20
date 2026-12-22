@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using Dunya20.Veri;
 using Dunya20.Web.Uclar;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,6 +10,8 @@ var uretim = b.Environment.IsProduction();
 
 b.Services.AddDbContext<DunyaDb>(o => o.UseNpgsql(b.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings:Postgres ayarlanmadı.")));
+
+b.Services.AddDataProtection().SetApplicationName("Dunya20").PersistKeysToDbContext<DunyaDb>();
 
 b.Services.AddIdentityCore<Kullanici>(o =>
 {
@@ -51,6 +54,16 @@ if (b.Configuration.GetValue("Migrasyon", true))
     using (var kapsam = app.Services.CreateScope()) kapsam.ServiceProvider.GetRequiredService<DunyaDb>().Database.Migrate();
 
 if (uretim) app.UseHsts();
+
+app.Use(async (ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    h["X-Content-Type-Options"] = "nosniff";
+    h["X-Frame-Options"] = "DENY";
+    h["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    await next();
+});
 
 // Sahte istek (CSRF) önlemi: çerezli istekler yalnızca kendi sitemizden gelebilir.
 app.Use(async (ctx, next) =>

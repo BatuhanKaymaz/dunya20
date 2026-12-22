@@ -1,0 +1,17 @@
+export type Cevap<T = any> = { ok: boolean; durum: number; veri: T };
+
+async function iste<T>(yol: string, secenek: RequestInit): Promise<Cevap<T>> {
+  const r = await fetch(yol, { credentials: "same-origin", ...secenek });
+  let veri: any = null;
+  try { veri = await r.json(); } catch { /* gövdesiz cevap */ }
+  return { ok: r.ok, durum: r.status, veri };
+}
+export const al = <T = any>(yol: string) => iste<T>(yol, {});
+export const gonder = <T = any>(yol: string, govde: unknown = {}) =>
+  iste<T>(yol, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) });
+
+export const MESLEKLER: Record<string, string> = {
+  cirak: "Çırak", avci: "Avcı", toplayici: "Toplayıcı", oduncu: "Oduncu", insaatci: "İnşaatçı", sifaci: "Şifacı", tasusta: "Taş ustası", izci: "İzci",
+};
+export type Uye = { ad: string; meslek: string; tercih: string | null; susturuldu: boolean; durum: string; sef: boolean };
+export type Oda = { id: number; ad: string; sef: string; benSef: boolean; davetKodu: string | null; sinir: number; uyeler: Uye[]; kronik: { metin: string; zaman: string }[] };
