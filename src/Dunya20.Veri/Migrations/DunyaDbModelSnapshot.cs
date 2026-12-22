@@ -263,6 +263,10 @@ namespace Dunya20.Veri.Migrations
                     b.Property<bool>("Engelli")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("GoogleKimligi")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTimeOffset>("Kayit")
                         .HasColumnType("timestamp with time zone");
 
@@ -306,6 +310,10 @@ namespace Dunya20.Veri.Migrations
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GoogleKimligi")
+                        .IsUnique()
+                        .HasFilter("\"GoogleKimligi\" IS NOT NULL");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");

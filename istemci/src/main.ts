@@ -44,9 +44,27 @@ function sayfa(...icerik: Node[]) { kok.replaceChildren(ust(), h("main", null, .
 // ---------- giriş, kayıt, şifre sıfırlama ----------
 let sekme: "giris" | "kayit" | "sifirla" = "giris";
 let kurtarma: string | null = null;
+let googleBekliyor = new URLSearchParams(location.search).get("google") === "kayit";
+
+/** Google ile ilk kez gelen kişi: yalnızca kullanıcı adını seçer ve yaşını onaylar (e-posta/ad alınmaz). */
+function googleKayitSayfasi() {
+  const bitir = () => { history.replaceState(null, "", "/"); googleBekliyor = false; };
+  sayfa(h("section", { sinif: "panel dar" }, h("h1", null, "Google ile devam"), h("p", { sinif: "not" }, "Google hesabın doğrulandı. Oyunda görünecek bir kullanıcı adı seç; gerçek adını kullanmak zorunda değilsin."),
+    guvenliForm(async (f) => {
+      const r = await gonder("/api/google/kayit", { kullanici: f.get("kullanici"), yas: f.get("yas") === "on" });
+      if (!r.ok) return r.veri?.hata ?? "Kayıt yapılamadı.";
+      bitir(); await basla();
+    }, alan("Kullanıcı adı", "kullanici", "text", { autocomplete: "username", maxlength: "20" }),
+      h("label", { sinif: "satir" }, h("input", { type: "checkbox", name: "yas", required: true }), "13 yaşından büyüğüm"),
+      h("p", { sinif: "not" }, "Devam ederek ", h("a", { href: "/gizlilik.html", target: "_blank", rel: "noopener" }, "Gizlilik ve KVKK aydınlatma metnini"), " okuduğunu kabul edersin."), h("button", null, "Devam et")),
+    h("button", { sinif: "ikincil kucuk", onclick: () => { bitir(); ciz(); } }, "Vazgeç")));
+}
 
 function girisSayfasi() {
   if (kurtarma) return kurtarmaSayfasi();
+  if (googleBekliyor) return googleKayitSayfasi();
+  const googleKutu = h("div", { sinif: "google-kutu" });
+  void al<{ etkin: boolean }>("/api/google/ayar").then((r) => { if (r.ok && r.veri?.etkin) googleKutu.replaceChildren(h("a", { href: "/api/google/baslat", sinif: "google-dugme" }, "G  Google ile giriş yap / kayıt ol"), h("p", { sinif: "not" }, "veya kullanıcı adı ve şifreyle:")); });
   const ad = (k: string, t: string) => h("button", { type: "button", role: "tab", "aria-selected": String(sekme === k), onclick: () => { sekme = k as typeof sekme; ciz(); } }, t);
   const kullanici = alan("Kullanıcı adı", "kullanici", "text", { autocomplete: "username", maxlength: "20" });
   let form: HTMLFormElement;
@@ -74,7 +92,7 @@ function girisSayfasi() {
       if (!r.ok) return r.veri?.hata ?? "Sıfırlanamadı.";
       kurtarma = r.veri.kurtarmaKodu; sekme = "giris"; ciz();
     }, kullanici, alan("Kurtarma kodu", "kod", "text", { autocomplete: "off" }), alan("Yeni şifre (en az 10 karakter)", "sifre", "password", { autocomplete: "new-password", minlength: "10" }), h("button", null, "Şifreyi sıfırla"));
-  sayfa(h("section", { sinif: "panel dar" }, h("h1", null, "Kabileye katıl"),
+  sayfa(h("section", { sinif: "panel dar" }, h("h1", null, "Kabileye katıl"), googleKutu,
     h("div", { sinif: "sekmeler", role: "tablist" }, ad("giris", "Giriş"), ad("kayit", "Kayıt"), ad("sifirla", "Şifremi unuttum")), form,
     sekme === "sifirla" && h("p", { sinif: "not" }, "Kayıtta gösterilen kurtarma kodunu yaz. E-posta kullanılmaz.")));
 }

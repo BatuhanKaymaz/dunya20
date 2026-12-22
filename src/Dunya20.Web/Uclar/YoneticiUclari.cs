@@ -34,7 +34,9 @@ public static class YoneticiUclari
             var k = await um.GetUserAsync(h.User);
             if (k is null) return Results.Unauthorized();
             if (yl.Mi(k.UserName)) return Results.BadRequest(new { hata = "Yönetici hesabı buradan silinemez." });
-            if ((i.Sifre ?? "").Length > 128 || !await um.CheckPasswordAsync(k, i.Sifre ?? ""))
+            // şifresiz (Google ile açılmış) hesapta onay olarak kendi kullanıcı adı yazılır
+            var onay = await um.HasPasswordAsync(k) ? await um.CheckPasswordAsync(k, i.Sifre ?? "") : string.Equals(i.Sifre, k.UserName, StringComparison.Ordinal);
+            if ((i.Sifre ?? "").Length > 128 || !onay)
             {
                 await um.AccessFailedAsync(k);                                      // yanlış şifre girişteki gibi sayılır (kilitlenme)
                 return Results.Json(new { hata = "Şifre yanlış." }, statusCode: 403);

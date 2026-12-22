@@ -23,6 +23,7 @@ public class UretimKontrolTestleri
         Assert.Contains(h, x => x.Contains("LiveKit:ApiKey"));
         Assert.Contains(h, x => x.Contains("LiveKit:ApiSecret"));
         Assert.Contains(UretimKontrolu.Hatalar(Ayar(("Yonetici:Adlar:0", "admin2"), ("Yonetici:Sifre", "kisa-sifre"))), x => x.Contains("12"));
-        Assert.Contains(UretimKontrolu.Hatalar(Ayar(("Yonetici:Adlar:0", "admin2"))), x => x.Contains("Yonetici:Sifre"));   // yönetici adı var ama şifre ayarı yok
+        Assert.Contains(UretimKontrolu.Hatalar(Ayar(("Yonetici:Adlar:0", "admin2"))), x => x.Contains("Yonetici:Sifre"));
+        Assert.Contains(UretimKontrolu.Hatalar(Ayar(("Google:ClientId", "x.apps.googleusercontent.com"))), x => x.Contains("Google:ClientSecret"));   // yarım Google ayarı   // yönetici adı var ama şifre ayarı yok
     }
 }

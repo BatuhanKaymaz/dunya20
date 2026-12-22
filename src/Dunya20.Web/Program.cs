@@ -52,6 +52,8 @@ b.Services.AddSingleton(TimeProvider.System);
 b.Services.AddSingleton<Dunya20.Oyun.IRastgele, Dunya20.Oyun.SistemRastgele>();
 b.Services.AddSingleton<SohbetBaglantilari>();
 b.Services.AddSignalR();
+b.Services.AddHttpClient();
+b.Services.AddSingleton<Dunya20.Web.IGoogleOAuth, Dunya20.Web.GoogleOAuth>();
 b.Services.AddSingleton<ISesYonetimi, LiveKitSes>();
 b.Services.AddRateLimiter(o =>
 {
@@ -146,6 +148,7 @@ HesapUclari.Ekle(app);
 OdaUclari.Ekle(app);
 KoyUclari.Ekle(app);
 YoneticiUclari.Ekle(app);
+GoogleUclari.Ekle(app);
 app.MapHub<OdaHub>("/hub/oda");
 app.Run();
 

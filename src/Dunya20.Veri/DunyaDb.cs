@@ -53,6 +53,7 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
             e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.OdaId, x.Tip }).IsUnique().HasFilter("\"Acik\" = true");          // odada türü başına tek açık oylama
         });
+        m.Entity<Kullanici>(e => { e.HasIndex(x => x.GoogleKimligi).IsUnique().HasFilter("\"GoogleKimligi\" IS NOT NULL"); e.Property(x => x.GoogleKimligi).HasMaxLength(64); });
         m.Entity<Sikayet>(e =>
         {
             e.Property(x => x.Neden).HasMaxLength(300); e.Property(x => x.Karar).HasMaxLength(200);

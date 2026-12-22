@@ -16,6 +16,7 @@ Bu rehber siteyi internete açmak için gerekenleri sıralar. **Hesap açma ve �
 | `ConnectionStrings__Postgres` | Neon bağlantı cümlesi (`Host=...;Database=...;Username=...;Password=...;SSL Mode=Require`) |
 | `Yonetici__Adlar__0` | Yönetici kullanıcı adı (ör. `siteyoneticisi`) — kayıt olunamaz, ilk açılışta oluşturulur |
 | `Yonetici__Sifre` | **Güçlü, en az 12 karakterli** şifre (demo şifresi olamaz) |
+| `Google__ClientId` / `Google__ClientSecret` | (İsteğe bağlı) Google ile giriş. İkisi birlikte ayarlanmalı; ayarlanmazsa düğme görünmez |
 | `LiveKit__Url` | `wss://...` |
 | `LiveKit__ApiKey` | LiveKit API anahtarı (`devkey` olamaz) |
 | `LiveKit__ApiSecret` | LiveKit gizli anahtarı (en az 32 karakter) |
@@ -23,6 +24,14 @@ Bu rehber siteyi internete açmak için gerekenleri sıralar. **Hesap açma ve �
 | `GuvenilirProxy` | Yayında varsayılan açıktır (gerçek istemci IP'si için); proxy arkasında değilsen `false` yap |
 
 Yayın ortamında demo/zayıf şifre ya da geliştirme anahtarı varsa **uygulama başlamayı reddeder** (`UretimKontrolu`); hata mesajı hangi ayarın düzeltileceğini söyler.
+
+## 2b. Google ile giriş (isteğe bağlı)
+1. <https://console.cloud.google.com> → proje oluştur → **APIs & Services → OAuth consent screen**: uygulama adı, destek e-postası, gizlilik politikası bağlantısı (`https://SİTEN/gizlilik.html`). Yayın durumunu **"In production"** yap (yoksa yalnızca eklediğin test kullanıcıları girebilir).
+2. **Credentials → Create credentials → OAuth client ID → Web application**.
+3. **Authorized redirect URIs**: `https://SİTEN/api/google/donus` (yerel deneme için ayrıca `http://localhost:5080/api/google/donus`).
+4. Çıkan **Client ID** ve **Client secret** değerlerini Render ortam değişkenlerine gir (`Google__ClientId`, `Google__ClientSecret`). Gizli anahtarı sohbete ya da depoya yazma.
+5. Yalnızca `openid` kapsamı istenir (e-posta/ad alınmaz); Google'ın ek doğrulama süreci gerektirmez.
+6. Yerel denemede aynı iki değeri `appsettings.Development.json` yerine **kullanıcı sırlarına** ya da ortam değişkenine koy (depoya girmemeli).
 
 ## 3. Yayından önce kontrol listesi
 - [ ] `istemci/public/gizlilik.html` içindeki **köşeli parantezli** yerleri doldur (yayıncı adı, adres, e-posta, hizmet sağlayıcılar, tarih) ve bir hukuk danışmanına okut.
