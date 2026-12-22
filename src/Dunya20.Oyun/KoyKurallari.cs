@@ -186,7 +186,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (g.Kod == "bina_yukselt") oda.YukseltHedefi = null;     // emir yerine getirildi; sıradaki bina için yeni oylama gerekir
         CagKontrol(oda);
         g.Toplandi = true;
-        oy.Ustalik += Ustalik.GorevPuani(t.Saat);
+        if (GorevTanimlari.Mesleginki(oy.Meslek).Any(x => x.Kod == t.Kod)) oy.Ustalik += Ustalik.GorevPuani(t.Saat);   // eski mesleğin işi yeni mesleğe puan yazmaz
         var yeniSeviye = Ustalik.Seviye(oy.Ustalik);
         if (yeniSeviye > eskiSeviye) Yaz(oda.Id, $"{ad} artık {Ustalik.Unvan(oy.Meslek, yeniSeviye)}!");
         if (cagri) Yaz(oda.Id, $"{ad} köyün acil çağrısına yetişti (çift ödül).");

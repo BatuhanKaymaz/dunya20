@@ -374,6 +374,23 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Meslek_degisince_eski_mesleginin_acik_gorevi_toplanir_ama_yeni_mesleke_ustalik_yazmaz()
+    {
+        var (c, ad, _, _) = await Koy("avci");
+        await c.Gonder("/api/gorev/basla", new { kod = "kucuk_av" });
+        using (var k = uyg.Services.CreateScope())          // şef mesleği değiştirmiş gibi
+        {
+            var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+            (await db.Oyuncular.SingleAsync(o => o.Kullanici!.UserName == ad)).Meslek = "oduncu";
+            await db.SaveChangesAsync();
+        }
+        uyg.Saat.Advance(TimeSpan.FromHours(1.1));
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/gorev/topla")).StatusCode);     // başlattığı iş yine de tamamlanır
+        var u = (await (await c.GetAsync("/api/koy")).Json()).GetProperty("ben").GetProperty("ustalik");
+        Assert.Equal(0, u.GetProperty("puan").GetInt32());                                     // avcı puanı oduncuya geçmez
+    }
+
+    [Fact]
     public void Her_meslegin_en_az_uc_gecerli_gorevi_vardir_kodlar_benzersizdir()
     {
         var turler = new[] { "yiyecek", "odun", "tas", "ot", "kesif", "barinak", "moral", "ordu", "diplomasi", "devriye", "ipucu", "sefer", "bina" };
