@@ -41,6 +41,29 @@ public class GorevTestleri(Uygulama uyg)
         await db.SaveChangesAsync();
     }
 
+    /// <summary>Çağ atlama için bütün yıllık koşulları sağlar (testler tek bir koşulu bozarak sınar). Yıl sonundan önce çağrılır; sayaçlar yıl kapanınca sıfırlanır.</summary>
+    async Task CagHazirla(int odaId)
+    {
+        using (var kk = uyg.Services.CreateScope())                                      // bir müttefik kabile (yoksa kurulur)
+        {
+            var db0 = kk.ServiceProvider.GetRequiredService<DunyaDb>();
+            if (!await db0.Ittifaklar.AnyAsync(x => x.Durum == "aktif" && (x.OdaA == odaId || x.OdaB == odaId)))
+            {
+                var (c2, ad2, _) = await Yardim.Uye(uyg);
+                await c2.Gonder("/api/oda", new { ad = "Müttefik " + ad2 });
+                var digerId = (await (await c2.GetAsync("/api/oda")).Json()).GetProperty("id").GetInt32();
+                db0.Ittifaklar.Add(new Ittifak { OdaA = odaId, OdaB = digerId, Durum = "aktif", Zaman = DateTimeOffset.UtcNow });
+                await db0.SaveChangesAsync();
+            }
+        }
+        using var k = uyg.Services.CreateScope();
+        var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+        var o = await db.Odalar.SingleAsync(x => x.Id == odaId);
+        o.YilUretimi = 100000; o.YilGelisimEylemi = 10; o.YilTakas = 10; o.YilSavasi = 10; o.YilSavasKaybi = 0; o.CagYili = 10; o.Moral = Math.Max(o.Moral, 80);
+        foreach (var p in await db.Oyuncular.Where(x => x.OdaId == odaId && x.Id != o.SefId).ToListAsync()) p.YilGorev = 100;
+        await db.SaveChangesAsync();
+    }
+
     static async Task<JsonElement> Koyum(HttpClient c) => (await (await c.GetAsync("/api/koy")).Json()).GetProperty("oda");
     static decimal Say(JsonElement e, string ad) => e.GetProperty(ad).GetDecimal();
 
@@ -191,7 +214,7 @@ public class GorevTestleri(Uygulama uyg)
         var k = await Koyum(c);
         Assert.Equal(300, k.GetProperty("gelisim").GetInt32());
         Assert.Equal("cag1", k.GetProperty("cag").GetString());                       // görev yapmak çağı hemen atlatmaz: çağ yalnızca yıl sonunda değerlendirilir
-        await Duzenle(odaId, o => o.YilUretimi = 1000);
+        await CagHazirla(odaId);
         uyg.Saat.Advance(TimeSpan.FromHours(170));
         k = await Koyum(c);
         Assert.Equal("cag2", k.GetProperty("cag").GetString());
@@ -623,8 +646,8 @@ public class GorevTestleri(Uygulama uyg)
         await Duzenle(odaId, o => { o.Cag = "cag2"; o.GelisimPuani = 650; o.Kesifler = ["tarim", "evcil", "comlek", "mizrak", "kerpic", "maden"]; });
         var once = await sef.Gonder("/api/sef/meslek", new { hedef = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("uyeler").EnumerateArray().Single(u => !u.GetProperty("sef").GetBoolean()).GetProperty("ad").GetString(), meslek = "madenci" });
         Assert.Equal(HttpStatusCode.Conflict, once.StatusCode); Assert.Contains("henüz açılmadı", (await once.Json()).GetProperty("hata").GetString());
-        await Duzenle(odaId, o => { o.GelisimPuani = 700; o.Kesifler = [.. o.Kesifler, "tunc"]; o.YilUretimi = 1000; });
-        await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));                    // çağ yıl sonunda değerlendirilir
+        await Duzenle(odaId, o => { o.GelisimPuani = 700; o.Kesifler = [.. o.Kesifler, "tunc"]; });
+        await CagHazirla(odaId); await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));                    // çağ yıl sonunda değerlendirilir
         var k = await Koyum(c);
         Assert.Equal("cag3", k.GetProperty("cag").GetString());
         Assert.Equal("Tunç Çağı", k.GetProperty("cagAdi").GetString());
@@ -642,7 +665,7 @@ public class GorevTestleri(Uygulama uyg)
     {
         var (c, _, odaId, _) = await Koy("avci");
         await Duzenle(odaId, o => { o.Cag = "cag2"; o.GelisimPuani = 900; o.Kesifler = ["tarim", "evcil"]; });   // tunç keşfi yok
-        await Duzenle(odaId, o => o.YilUretimi = 1000);
+        await CagHazirla(odaId);
         await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));
         Assert.Equal("cag2", (await Koyum(c)).GetProperty("cag").GetString());
     }
@@ -687,27 +710,64 @@ public class GorevTestleri(Uygulama uyg)
     public async Task Cag_atlamak_icin_yillik_uretim_gerekir_eksikse_kronikte_sebep_yazar()
     {
         var (c, _, odaId, sef) = await Koy("oduncu");
-        await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 400; o.YilUretimi = 0; });
+        await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 400; });
+        await CagHazirla(odaId); await Duzenle(odaId, o => o.YilUretimi = 0);
         await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));
-        var k = await Koyum(c);
-        Assert.Equal("cag1", k.GetProperty("cag").GetString());                      // gelişim ve keşif tamam ama o yıl hiç üretim yok
+        Assert.Equal("cag1", (await Koyum(c)).GetProperty("cag").GetString());       // gelişim ve keşif tamam ama o yıl hiç üretim yok
         var kronik = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("kronik").EnumerateArray().Select(x => x.GetProperty("metin").GetString()).ToArray();
         Assert.Contains(kronik, m => m!.Contains("çağ atlamak için") && m.Contains("üretim"));
-        await Duzenle(odaId, o => o.YilUretimi = 1000); uyg.Saat.Advance(TimeSpan.FromHours(170));
+        await CagHazirla(odaId); uyg.Saat.Advance(TimeSpan.FromHours(170));
         Assert.Equal("cag2", (await Koyum(c)).GetProperty("cag").GetString());      // ertesi yıl yeterli üretimle geçti
     }
 
-    [Fact]
-    public async Task Cok_savas_kaybeden_ya_da_morali_dusuk_topluluk_cag_atlamaz()
+    [Theory]
+    [InlineData("katilim", "görev katılımı")]
+    [InlineData("gelisim", "gelişim eylemi")]
+    [InlineData("takas", "ticaret")]
+    [InlineData("ittifak", "ittifak")]
+    [InlineData("yil", "çağda en az")]
+    [InlineData("savaskaybi", "savaş kaybı")]
+    [InlineData("moral", "moral")]
+    public async Task Tek_bir_kosul_eksikse_cag_atlanmaz_ve_kronikte_yazar(string bozulan, string beklenenMetin)
     {
-        var (c, _, odaId, _) = await Koy("oduncu");
-        await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 400; o.YilUretimi = 1000; o.YilSavasKaybi = 2; });
+        var (c, _, odaId, sef) = await Koy("oduncu");
+        var (u2, u2ad, _) = await Yardim.Uye(uyg);                                       // başka kabile: ticaret için komşu var
+        await u2.Gonder("/api/oda", new { ad = "Komşu " + u2ad });
+        await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 400; });
+        await CagHazirla(odaId);
+        await Duzenle(odaId, o => { switch (bozulan) { case "gelisim": o.YilGelisimEylemi = 0; break; case "takas": o.YilTakas = 0; break; case "yil": o.CagYili = 0; break; case "savaskaybi": o.YilSavasKaybi = 2; break; case "moral": o.Moral = 20; o.Yiyecek = 500; o.Odun = 500; break; } });
+        if (bozulan == "ittifak") using (var k2 = uyg.Services.CreateScope()) { var d2 = k2.ServiceProvider.GetRequiredService<DunyaDb>(); d2.Ittifaklar.RemoveRange(d2.Ittifaklar.Where(x => x.OdaA == odaId || x.OdaB == odaId)); await d2.SaveChangesAsync(); }
+        if (bozulan == "katilim") using (var k = uyg.Services.CreateScope()) { var db = k.ServiceProvider.GetRequiredService<DunyaDb>(); foreach (var p in await db.Oyuncular.Where(x => x.OdaId == odaId).ToListAsync()) p.YilGorev = 0; await db.SaveChangesAsync(); }
         await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));
-        Assert.Equal("cag1", (await Koyum(c)).GetProperty("cag").GetString());      // o yıl 2 savaş kaybı
-        await Duzenle(odaId, o => { o.YilUretimi = 1000; o.YilSavasKaybi = 1; o.Moral = 30; o.Yiyecek = 500; o.Odun = 500; }); uyg.Saat.Advance(TimeSpan.FromHours(170));
-        Assert.Equal("cag1", (await Koyum(c)).GetProperty("cag").GetString());      // moral 30 (+ yıl sonu etkisi) hâlâ 40'ın altında
-        await Duzenle(odaId, o => { o.YilUretimi = 1000; o.YilSavasKaybi = 0; o.Moral = 90; o.Yiyecek = 500; o.Odun = 500; }); uyg.Saat.Advance(TimeSpan.FromHours(170));
-        Assert.Equal("cag2", (await Koyum(c)).GetProperty("cag").GetString());
+        Assert.Equal("cag1", (await Koyum(c)).GetProperty("cag").GetString());
+        var kronik = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("kronik").EnumerateArray().Select(x => x.GetProperty("metin").GetString()).ToArray();
+        Assert.Contains(kronik, m => m!.Contains("çağ atlamak için eksik") && m.Contains(beklenenMetin, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Savas_ya_da_ordu_gucu_Demir_Cagi_icin_gerekir_ve_gorev_katilimi_kendiliginden_sayilir()
+    {
+        var (c, _, odaId, sef) = await Koy("oduncu");
+        await Duzenle(odaId, o => { o.Cag = "cag3"; o.Kesifler = ["tarim", "tunc", "demir"]; o.GelisimPuani = 1200; });
+        await CagHazirla(odaId); await Duzenle(odaId, o => { o.YilSavasi = 0; o.OrduGucu = 0; });
+        await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));
+        Assert.Equal("cag3", (await Koyum(c)).GetProperty("cag").GetString());       // ne savaş ne ordu: Demir Çağı'na geçilmez
+        var kronik = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("kronik").EnumerateArray().Select(x => x.GetProperty("metin").GetString()).ToArray();
+        Assert.Contains(kronik, m => m!.Contains("savaş") && m.Contains("ordu"));
+        await CagHazirla(odaId); await Duzenle(odaId, o => { o.YilSavasi = 0; o.OrduGucu = 50; });   // savaşmadan ama güçlü orduyla
+        uyg.Saat.Advance(TimeSpan.FromHours(170));
+        Assert.Equal("cag4", (await Koyum(c)).GetProperty("cag").GetString());
+    }
+
+    [Fact]
+    public async Task Gorev_tamamlamak_oyuncunun_yillik_katilim_sayacini_artirir()
+    {
+        var (c, ad, odaId, _) = await Koy("oduncu");
+        await c.Gonder("/api/gorev/basla", new { kod = "odun_topla" }); uyg.Saat.Advance(TimeSpan.FromHours(1.1)); await c.Gonder("/api/gorev/topla");
+        using var k = uyg.Services.CreateScope();
+        var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+        Assert.Equal(1, (await db.Oyuncular.SingleAsync(o => o.Kullanici!.UserName == ad)).YilGorev);
+        Assert.True((await db.Odalar.SingleAsync(o => o.Id == odaId)).YilUretimi > 0);
     }
 
     [Fact]
@@ -715,11 +775,24 @@ public class GorevTestleri(Uygulama uyg)
     {
         var (c, _, odaId, _) = await Koy("oduncu");
         var simdi = uyg.Saat.GetUtcNow();
-        await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 400; o.YilUretimi = 1000; o.SonCagGecisi = simdi.AddHours(200); });   // yeni çağ atlanmış sayılır
+        await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 400; o.SonCagGecisi = simdi.AddHours(200); });   // yeni çağ atlanmış sayılır
+        await CagHazirla(odaId);
         await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));
         Assert.Equal("cag1", (await Koyum(c)).GetProperty("cag").GetString());      // son geçişten 24 saat dolmadı
-        await Duzenle(odaId, o => o.YilUretimi = 1000); uyg.Saat.Advance(TimeSpan.FromHours(170));
+        await CagHazirla(odaId); uyg.Saat.Advance(TimeSpan.FromHours(170));
         Assert.Equal("cag2", (await Koyum(c)).GetProperty("cag").GetString());
+    }
+
+    [Fact]
+    public void Komsu_kabile_yoksa_ticaret_ve_ittifak_aranmaz()
+    {
+        var oda = new Oda { Cag = "cag1", GelisimPuani = 400, Kesifler = ["tarim", "evcil"], YilUretimi = 100000, YilGelisimEylemi = 5, CagYili = 5, Moral = 80 };
+        var n = Dunya20.Oyun.KoyKurallari.SonrakiCag(oda)!.Value;
+        var yil = TimeSpan.FromDays(7); var simdi = DateTimeOffset.UtcNow;
+        var yalniz = Dunya20.Oyun.KoyKurallari.CagEksikleri(oda, n, [50], yil, simdi, komsuVar: false, ittifakVar: false);
+        Assert.Empty(yalniz);                                                          // dünyada tek kabile: ticaret/ittifak şartı yok
+        var komsulu = Dunya20.Oyun.KoyKurallari.CagEksikleri(oda, n, [50], yil, simdi, komsuVar: true, ittifakVar: false);
+        Assert.Contains(komsulu, x => x.Contains("ticaret")); Assert.Contains(komsulu, x => x.Contains("ittifak"));
     }
 
     [Fact]
@@ -735,6 +808,13 @@ public class GorevTestleri(Uygulama uyg)
         var kesifler = h.GetProperty("kesifler").EnumerateArray().ToDictionary(x => x.GetProperty("kod").GetString()!, x => x.GetProperty("yapildi").GetBoolean());
         Assert.True(kesifler["tarim"]); Assert.False(kesifler["evcil"]);
         Assert.False(h.GetProperty("hazir").GetBoolean());
+        Assert.Equal(2, h.GetProperty("yil").GetProperty("hedef").GetInt32());                  // bir çağda en az 2 yıl
+        Assert.True(h.GetProperty("katilim").GetProperty("hedef").GetInt32() >= 1);
+        Assert.True(h.GetProperty("gelisimEylemi").GetProperty("hedef").GetInt32() >= 1);
+        Assert.False(h.GetProperty("savasOrdu").GetProperty("gerekli").GetBoolean());            // 2. çağa geçerken savaş/ordu aranmaz
+        Assert.True(h.GetProperty("ticaret").GetProperty("gerekli").GetBoolean());               // ticaret ve ittifak ilk çağ geçişinden itibaren aranır (komşu kabile varsa)
+        Assert.True(h.GetProperty("ittifak").GetProperty("gerekli").GetBoolean());
+        Assert.False(h.GetProperty("ittifak").GetProperty("var").GetBoolean());
     }
 
     [Fact]

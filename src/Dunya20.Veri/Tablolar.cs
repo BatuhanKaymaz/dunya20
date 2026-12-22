@@ -80,6 +80,8 @@ public class Oyuncu
     public DateTimeOffset? MeslekDegisimi { get; set; }
     /// <summary>Mesleğin ustalık puanı; meslek değişince ya da odadan çıkınca sıfırlanır.</summary>
     public int Ustalik { get; set; }
+    /// <summary>Bu yıl tamamladığı görev sayısı (yıllık katılım için).</summary>
+    public int YilGorev { get; set; }
 }
 
 public class Oda
@@ -124,6 +126,14 @@ public class Oda
     public decimal YilUretimi { get; set; }
     /// <summary>Bu yıl kaybedilen savaş sayısı (yıl kapanınca sıfırlanır).</summary>
     public int YilSavasKaybi { get; set; }
+    /// <summary>Bu yıl yapılan bina yükseltmesi ve keşif sayısı ("kendini geliştirme").</summary>
+    public int YilGelisimEylemi { get; set; }
+    /// <summary>Bu yıl tamamlanan kabileler arası takas sayısı.</summary>
+    public int YilTakas { get; set; }
+    /// <summary>Bu yıl girilen savaş sayısı (galip ya da mağlup).</summary>
+    public int YilSavasi { get; set; }
+    /// <summary>Mevcut çağda tamamlanan yıl sayısı; çağ atlamak için en az 2 yıl geçmeli.</summary>
+    public int CagYili { get; set; }
     public DateTimeOffset? SonCagGecisi { get; set; }
     /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
     public decimal UretimSayaci { get; set; }

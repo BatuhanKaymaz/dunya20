@@ -371,6 +371,9 @@ namespace Dunya20.Veri.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("CagYili")
+                        .HasColumnType("integer");
+
                     b.Property<string>("DavetKodu")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -450,7 +453,16 @@ namespace Dunya20.Veri.Migrations
                     b.Property<DateTimeOffset?>("YilBaslangic")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("YilGelisimEylemi")
+                        .HasColumnType("integer");
+
                     b.Property<int>("YilSavasKaybi")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("YilSavasi")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("YilTakas")
                         .HasColumnType("integer");
 
                     b.Property<decimal>("YilUretimi")
@@ -503,6 +515,9 @@ namespace Dunya20.Veri.Migrations
                         .HasColumnType("text");
 
                     b.Property<int>("Ustalik")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("YilGorev")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");

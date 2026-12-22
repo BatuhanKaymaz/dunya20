@@ -54,7 +54,7 @@ public sealed class BinaOylamaKurallari(DunyaDb db, TimeProvider saat)
         var k = Kesifler.Bul(kazanan.Tur)!;
         if (oda.KesifPuani < k.Bedel || oda.Kesifler.Contains(k.Kod) || (k.OnKosul is { } on && !oda.Kesifler.Contains(on)))
         { db.Kronikler.Add(new Kronik { OdaId = v.OdaId, Metin = $"Halk {k.Ad} keşfini seçti ama koşullar yetmedi; keşif yapılmadı.", Zaman = zaman }); return; }
-        oda.KesifPuani -= k.Bedel; oda.Kesifler = [.. oda.Kesifler, k.Kod]; oda.GelisimPuani += 15;
+        oda.KesifPuani -= k.Bedel; oda.Kesifler = [.. oda.Kesifler, k.Kod]; oda.GelisimPuani += 15; oda.YilGelisimEylemi++;
         db.Kronikler.Add(new Kronik { OdaId = v.OdaId, Metin = $"Halk oyladı, keşif yapıldı: {k.Ad} ({kazanan.Oy} oy).", Zaman = zaman });
     }
 

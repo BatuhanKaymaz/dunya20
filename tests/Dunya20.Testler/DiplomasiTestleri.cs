@@ -77,6 +77,11 @@ public class DiplomasiTestleri(Uygulama uyg)
         Assert.Equal(20, Say(await Oda(b), "odun")); Assert.Equal(20, Say(await Oda(b), "tas"));
         Assert.Equal(10, Say(await Oda(a), "tas")); Assert.Equal(80, Say(await Oda(a), "odun"));
         Assert.Equal(HttpStatusCode.Conflict, (await b.Gonder("/api/diplomasi/takas-kabul", new { id })).StatusCode);   // bir kez
+        using (var k = uyg.Services.CreateScope())                                                           // tamamlanan takas iki tarafın yıllık ticaret sayacına yazılır
+        {
+            var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+            Assert.Equal(1, (await db.Odalar.SingleAsync(o => o.Id == aId)).YilTakas); Assert.Equal(1, (await db.Odalar.SingleAsync(o => o.Id == bId)).YilTakas);
+        }
         // ret → iade
         Assert.Equal(HttpStatusCode.OK, (await a.Gonder("/api/diplomasi/takas", teklif)).StatusCode);
         var id2 = (await Dip(b)).GetProperty("takaslar").GetProperty("gelen").EnumerateArray().Single().GetProperty("id").GetInt32();
@@ -114,6 +119,11 @@ public class DiplomasiTestleri(Uygulama uyg)
             Assert.Equal(80, Say(await Oda(b), "yiyecek")); Assert.Equal(40, Say(await Oda(b), "odun"));
             Assert.True(Say(await Oda(a), "orduGucu") < 50);                                                     // kayıplar
             Assert.Equal(15, Say(await Oda(a), "diplomasi"));                                                    // 5 puan harcandı
+            using (var k = uyg.Services.CreateScope())                                                           // savaş iki tarafın yıllık savaş sayacına yazılır
+            {
+                var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+                Assert.Equal(1, (await db.Odalar.SingleAsync(o => o.Id == aId)).YilSavasi); Assert.Equal(1, (await db.Odalar.SingleAsync(o => o.Id == bId)).YilSavasi);
+            }
             var yine = await a.Gonder("/api/diplomasi/savas", new { hedef = bId });
             Assert.Equal(HttpStatusCode.Conflict, yine.StatusCode);                                              // bekleme/kalkan
             uyg.Saat.Advance(TimeSpan.FromHours(9));

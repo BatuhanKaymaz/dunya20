@@ -109,7 +109,7 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         if (Mevcut(alan, t.IsteTur) < t.IsteMiktar) return Sonuc.Hatali(409, "Ambarında istenen mal yetmiyor.");
         Ekle(alan, t.IsteTur, -t.IsteMiktar); Ekle(alan, t.VerTur, t.VerMiktar);
         Ekle(veren, t.IsteTur, t.IsteMiktar);                                            // verdiği mal zaten emanetteydi
-        t.Durum = "kabul";
+        t.Durum = "kabul"; veren.YilTakas++; alan.YilTakas++;                                // ticaret sayacı (çağ atlama koşulu)
         Yaz(veren.Id, $"{alan.Ad} takas teklifini kabul etti."); Yaz(alan.Id, $"{veren.Ad} ile takas yapıldı.");
         await db.SaveChangesAsync(); await tx.CommitAsync();
         return Sonuc.Ok;
@@ -177,7 +177,7 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         if (b.Kalkan > simdi) return Sonuc.Hatali(409, "Bu kabilenin kalkanı var; saldırılamaz.");
         if (a.DiplomasiPuani < SavasPuani) return Sonuc.Hatali(409, $"Savaş ilanı için {SavasPuani} diplomasi puanı gerekir.");
         if (Guc(a) <= 0) return Sonuc.Hatali(409, "Ordun yok; önce askerler talim yapmalı.");
-        a.DiplomasiPuani -= SavasPuani; a.SonSaldiri = simdi;
+        a.DiplomasiPuani -= SavasPuani; a.SonSaldiri = simdi; a.YilSavasi++; b.YilSavasi++;
         var saldiri = Guc(a) * tk.Saldiri * (0.8m + 0.4m * (decimal)zar.Sonraki());
         var sur = await db.Binalar.Where(x => x.OdaId == hedef && x.Tur == "sur").Select(x => x.Seviye).FirstOrDefaultAsync();
         var savunma = Guc(b) * (1.1m + 0.15m * sur) * (0.8m + 0.4m * (decimal)zar.Sonraki());   // savunana %10 avantaj; sur her seviyede %15 ekler
