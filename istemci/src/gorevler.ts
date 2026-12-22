@@ -24,6 +24,7 @@ export type Koy = {
   uyeler: { ad: string; meslek: string; durum: string; seviye: number; unvan: string }[];
   meslekler: { kod: string; ad: string; cag: number }[];
   diplomasi: {
+    vitrin?: { aciklama: string | null; ittifagaAcik: boolean };
     komsular: { id: number; ad: string; cag: string; halk: number; ordu: number; kalkan: boolean; ittifak: string }[];
     ittifaklar: { aktif: { id: number; oda: number; ad: string }[]; gelen: { id: number; oda: number; ad: string }[]; gonderilen: { id: number; oda: number; ad: string }[] };
     takaslar: { gelen: Takas[]; gonderilen: Takas[] };

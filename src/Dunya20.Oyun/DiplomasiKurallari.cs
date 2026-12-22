@@ -201,6 +201,46 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         return Sonuc.Ok;
     }
 
+    // ---------- vitrin ve kabile arama ----------
+    public async Task<Sonuc> VitrinAsync(Guid kim, string? aciklama, bool ittifagaAcik)
+    {
+        aciklama = (aciklama ?? "").Trim();
+        if (aciklama.Length > 140) return Sonuc.Hatali(400, "Tanıtım en çok 140 karakter olabilir.");
+        if (await SefOdasi(kim) is not { } id) return Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın.");
+        var oda = await db.Odalar.SingleAsync(o => o.Id == id);
+        oda.Aciklama = aciklama == "" ? null : aciklama; oda.IttifagaAcik = ittifagaAcik;
+        await db.SaveChangesAsync();
+        return Sonuc.Ok;
+    }
+
+    public const int AramaSayfa = 20;
+
+    /// <summary>Diğer kabilelerde ada, çağa ve ittifaka açıklığa göre arama (yalnızca şef). Sayfa 1'den başlar.</summary>
+    public async Task<(Sonuc, object?)> KabileAraAsync(Guid kim, string? ara, string? cag, bool? ittifagaAcik, int sayfa)
+    {
+        if (await SefOdasi(kim) is not { } ben) return (Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın."), null);
+        var simdi = saat.GetUtcNow();
+        var q = db.Odalar.AsNoTracking().Where(o => o.Id != ben);
+        if (!string.IsNullOrWhiteSpace(ara))
+        {
+            var desen = "%" + ara.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            q = q.Where(o => EF.Functions.ILike(o.Ad, desen, "\\"));
+        }
+        if (!string.IsNullOrEmpty(cag)) q = q.Where(o => o.Cag == cag);
+        if (ittifagaAcik == true) q = q.Where(o => o.IttifagaAcik);
+        var toplam = await q.CountAsync();
+        var sayfaNo = Math.Max(1, sayfa);
+        var odalar = await q.OrderByDescending(o => o.Id).Skip((sayfaNo - 1) * AramaSayfa).Take(AramaSayfa)
+            .Select(o => new { o.Id, o.Ad, o.Cag, o.OrduGucu, o.Kalkan, o.Aciklama, o.IttifagaAcik, Halk = db.Oyuncular.Count(p => p.OdaId == o.Id) }).ToListAsync();
+        var ittifaklar = await db.Ittifaklar.AsNoTracking().Where(x => x.OdaA == ben || x.OdaB == ben).ToListAsync();
+        string Durum(int id) { var t = ittifaklar.FirstOrDefault(x => x.OdaA == id || x.OdaB == id); return t is null ? "yok" : t.Durum == "aktif" ? "aktif" : t.OdaA == ben ? "gonderdin" : "geldi"; }
+        return (Sonuc.Ok, new
+        {
+            toplam, sayfa = sayfaNo, sayfaBoyu = AramaSayfa,
+            kabileler = odalar.Select(o => new { id = o.Id, ad = o.Ad, cag = o.Cag, halk = o.Halk, ordu = (int)(Math.Round(o.OrduGucu / 10) * 10), kalkan = o.Kalkan > simdi, aciklama = o.Aciklama, ittifagaAcik = o.IttifagaAcik, ittifak = Durum(o.Id) }),
+        });
+    }
+
     // ---------- köy ekranı için ----------
     public static object Bos() => new { komsular = Array.Empty<object>(), ittifaklar = new { aktif = Array.Empty<object>(), gelen = Array.Empty<object>(), gonderilen = Array.Empty<object>() }, takaslar = new { gelen = Array.Empty<object>(), gonderilen = Array.Empty<object>() }, kalkanBitis = (DateTimeOffset?)null };
 
@@ -222,6 +262,7 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         object Tk(Takas t, int diger) => new { id = t.Id, oda = diger, ad = Ad(diger), verTur = t.VerTur, verMiktar = t.VerMiktar, isteTur = t.IsteTur, isteMiktar = t.IsteMiktar };
         return new
         {
+            vitrin = new { aciklama = oda.Aciklama, ittifagaAcik = oda.IttifagaAcik },
             komsular = odalar.Select(o => new { id = o.Id, ad = o.Ad, cag = o.Cag, halk = o.Halk, ordu = (int)(Math.Round(o.OrduGucu / 10) * 10), kalkan = o.Kalkan > simdi, ittifak = Durum(o.Id) }),
             ittifaklar = new
             {

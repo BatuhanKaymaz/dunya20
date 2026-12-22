@@ -260,6 +260,33 @@ export class OdaEkrani {
     const ittifak = (x: { id: number; ad: string }, rol: "gelen" | "gonderilen" | "aktif") => h("li", null, h("span", { sinif: "kim" }, `🤝 ${x.ad}`),
       rol === "gelen" ? h("span", { sinif: "sefsatir" }, h("button", { sinif: "kucuk", onclick: () => this.islem("/api/diplomasi/ittifak-kabul", { id: x.id }) }, "Kabul"), h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/diplomasi/ittifak-bitir", { id: x.id }) }, "Reddet"))
         : h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/diplomasi/ittifak-bitir", { id: x.id }) }, rol === "aktif" ? "İttifakı bitir" : "Geri çek"));
+    type Komsu = { id: number; ad: string; cag: string; halk: number; ordu: number; kalkan: boolean; ittifak: string; aciklama: string | null; ittifagaAcik: boolean };
+    const vitrinAciklama = h("textarea", { maxlength: "140", rows: "2", "aria-label": "Kabile tanıtımı", placeholder: "Komşulara kısa bir tanıtım (en çok 140 karakter)" }); vitrinAciklama.value = d.vitrin?.aciklama ?? "";
+    const vitrinAcik = h("input", { type: "checkbox" }); vitrinAcik.checked = d.vitrin?.ittifagaAcik ?? true;
+    const vitrin = h("div", { style: "display:grid;gap:6px" }, vitrinAciklama, h("label", { sinif: "satir" }, vitrinAcik, "İttifaka açığız"),
+      h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/vitrin", { aciklama: vitrinAciklama.value, ittifagaAcik: vitrinAcik.checked }) }, "Vitrini kaydet"));
+    const sonuclar = h("ul", { sinif: "liste" });
+    const araGirdi = h("input", { type: "search", placeholder: "Kabile adı ara…", "aria-label": "Kabile ara", maxlength: "60" });
+    const cagSec = h("select", { "aria-label": "Çağ" }, h("option", { value: "" }, "Her çağ"), ...Object.entries(CAG_ADI).map(([v, y]) => h("option", { value: v }, y)));
+    const acikKutu = h("input", { type: "checkbox" });
+    const satir = (x: Komsu) => h("li", null,
+      h("span", { sinif: "kim" }, h("span", null, x.ad, h("br"), h("small", { sinif: "not" }, `${CAG_ADI[x.cag] ?? x.cag} · ${x.halk} kişi · ordu ~${x.ordu}${x.kalkan ? " · 🛡 kalkanlı" : ""}${x.ittifak === "aktif" ? " · müttefik" : x.ittifagaAcik ? " · ittifaka açık" : ""}`), x.aciklama ? h("br") : null, x.aciklama ? h("small", null, "“" + x.aciklama + "”") : null)),
+      h("span", { sinif: "sefsatir" },
+        x.ittifak === "yok" ? h("button", { sinif: "kucuk", onclick: () => this.islem("/api/diplomasi/ittifak", { hedef: x.id }) }, "İttifak") : null,
+        h("button", { sinif: "kucuk ikincil", onclick: () => { if (![...(hedefSec as HTMLSelectElement).options].some((o) => o.value === String(x.id))) (hedefSec as HTMLSelectElement).append(h("option", { value: String(x.id) }, x.ad)); (hedefSec as HTMLSelectElement).value = String(x.id); hedefSec.scrollIntoView({ block: "center" }); } }, "Takas"),
+        x.ittifak !== "aktif" ? h("button", { sinif: "kucuk ikincil", disabled: x.kalkan, onclick: () => { if (confirm(`${x.ad} kabilesine savaş ilan edilsin mi? (5 diplomasi puanı)`)) void this.islem("/api/diplomasi/savas", { hedef: x.id, taktik: (taktik as HTMLSelectElement).value }); } }, "⚔ Savaş") : null));
+    const arat = async () => {
+      const q = new URLSearchParams({ ara: araGirdi.value, cag: cagSec.value, ittifagaAcik: String(acikKutu.checked) });
+      const r = await al<{ kabileler: Komsu[]; toplam: number }>(`/api/kabileler?${q}`);
+      const liste = r.veri?.kabileler ?? [], ek: HTMLElement[] = [];
+      if (!liste.length) ek.push(h("li", null, h("small", { sinif: "not" }, "Sonuç yok.")));
+      else if ((r.veri?.toplam ?? 0) > liste.length) ek.push(h("li", null, h("small", { sinif: "not" }, `${r.veri!.toplam} sonuçtan ilk ${liste.length} gösteriliyor; aramayı daralt.`)));
+      sonuclar.replaceChildren(...liste.map(satir), ...ek);
+    };
+    const aramaKutusu = h("div", { style: "display:grid;gap:6px" }, araGirdi, h("div", { style: "display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center" }, cagSec, h("label", { sinif: "satir" }, acikKutu, "İttifaka açık")),
+      h("button", { sinif: "kucuk", onclick: () => void arat() }, "🔎 Ara"));
+    araGirdi.addEventListener("keydown", (e) => { if (e.key === "Enter") void arat(); });
+    void arat();
     const bolum = (baslik: string, liste: HTMLElement[]) => liste.length ? h("div", null, h("h3", null, baslik), h("ul", { sinif: "liste" }, ...liste)) : null;
     return h("div", { style: "display:grid;gap:12px" }, h("h2", null, "Diplomasi"),
       h("p", { sinif: "bilgi" }, `🕊 ${puan} diplomasi puanı · ittifak 3, takas 1, savaş 5 puan`),
@@ -267,12 +294,8 @@ export class OdaEkrani {
       bolum("Gelen teklifler", [...d.ittifaklar.gelen.map((x) => ittifak(x, "gelen")), ...d.takaslar.gelen.map((t) => takas(t, true))]),
       bolum("Müttefikler", d.ittifaklar.aktif.map((x) => ittifak(x, "aktif"))),
       bolum("Gönderdiğin teklifler", [...d.ittifaklar.gonderilen.map((x) => ittifak(x, "gonderilen")), ...d.takaslar.gonderilen.map((t) => takas(t, false))]),
-      h("h3", null, "Komşu kabileler"), h("label", null, "Savaş taktiği", taktik),
-      d.komsular.length ? h("ul", { sinif: "liste" }, ...d.komsular.map((x) => h("li", null,
-        h("span", { sinif: "kim" }, h("span", null, x.ad, h("br"), h("small", { sinif: "not" }, `${x.halk} kişi · ordu ~${x.ordu}${x.kalkan ? " · 🛡 kalkanlı" : ""}${x.ittifak === "aktif" ? " · müttefik" : ""}`))),
-        h("span", { sinif: "sefsatir" },
-          x.ittifak === "yok" ? h("button", { sinif: "kucuk", onclick: () => this.islem("/api/diplomasi/ittifak", { hedef: x.id }) }, "İttifak") : null,
-          x.ittifak !== "aktif" ? h("button", { sinif: "kucuk ikincil", disabled: x.kalkan, onclick: () => { if (confirm(`${x.ad} kabilesine savaş ilan edilsin mi? (5 diplomasi puanı)`)) void this.islem("/api/diplomasi/savas", { hedef: x.id, taktik: (taktik as HTMLSelectElement).value }); } }, "⚔ Savaş") : null)))) : h("p", { sinif: "not" }, "Henüz başka kabile yok."),
+      h("h3", null, "Kabilen (komşulara görünen vitrin)"), vitrin,
+      h("h3", null, "Komşu kabileler"), h("label", null, "Savaş taktiği", taktik), aramaKutusu, sonuclar,
       d.komsular.length ? h("div", { sinif: "ekip-meslek" }, h("h3", null, "Takas teklifi (1 puan)"), hedefSec, h("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:6px" }, verMik, verTur, isteMik, isteTur),
         h("button", { onclick: () => this.islem("/api/diplomasi/takas", { hedef: Number((hedefSec as HTMLSelectElement).value), verTur: (verTur as HTMLSelectElement).value, verMiktar: Number((verMik as HTMLInputElement).value), isteTur: (isteTur as HTMLSelectElement).value, isteMiktar: Number((isteMik as HTMLInputElement).value) }) }, "Takas teklif et")) : null);
   }

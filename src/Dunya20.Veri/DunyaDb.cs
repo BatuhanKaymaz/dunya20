@@ -64,6 +64,7 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
             e.HasIndex(x => x.Acik);
         });
         m.Entity<Duyuru>(e => { e.Property(x => x.Metin).HasMaxLength(300); e.Property(x => x.Id).ValueGeneratedNever(); });
+        m.Entity<Oda>(e => e.Property(x => x.Aciklama).HasMaxLength(140));
         m.Entity<Ittifak>(e =>
         {
             e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaA).OnDelete(DeleteBehavior.Cascade);

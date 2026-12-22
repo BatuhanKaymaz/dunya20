@@ -166,6 +166,9 @@ public class Oda
     /// <summary>Mevcut çağda tamamlanan yıl sayısı; çağ atlamak için en az 2 yıl geçmeli.</summary>
     public int CagYili { get; set; }
     public DateTimeOffset? SonCagGecisi { get; set; }
+    /// <summary>Kabile vitrini: komşuların gördüğü kısa tanıtım ve ittifaka açıklık.</summary>
+    public string? Aciklama { get; set; }
+    public bool IttifagaAcik { get; set; } = true;
     /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
     public decimal UretimSayaci { get; set; }
     public List<string> Kesifler { get; set; } = [];

@@ -238,4 +238,34 @@ public class DiplomasiTestleri(Uygulama uyg)
         }
         finally { uyg.Zar.Deger = 0.9; }
     }
+
+    [Fact]
+    public async Task Kabile_arama_ada_cağa_ve_ittifaka_aciklik_filtresine_gore_listeler_kendini_gostermez()
+    {
+        var etiket = Guid.NewGuid().ToString("N")[..6];
+        var (a, aId, _) = await Kabile();
+        var (b, bId, _) = await Kabile(); var (c, cId, _) = await Kabile();
+        using (var k = uyg.Services.CreateScope()) { var db = k.ServiceProvider.GetRequiredService<DunyaDb>(); (await db.Odalar.SingleAsync(o => o.Id == bId)).Ad = $"Kuzey Kartalları {etiket}"; (await db.Odalar.SingleAsync(o => o.Id == cId)).Ad = $"Güney Kurtları {etiket}"; (await db.Odalar.SingleAsync(o => o.Id == cId)).Cag = "cag3"; await db.SaveChangesAsync(); }
+        Assert.Equal(HttpStatusCode.OK, (await b.Gonder("/api/sef/vitrin", new { aciklama = "Barışçıl tüccarlar", ittifagaAcik = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/sef/vitrin", new { aciklama = "Savaşçılar", ittifagaAcik = false })).StatusCode);
+        var liste = (await (await a.GetAsync($"/api/kabileler?ara={etiket}")).Json()).GetProperty("kabileler").EnumerateArray().ToArray();
+        Assert.Equal(2, liste.Length);
+        Assert.Contains(liste, x => x.GetProperty("ad").GetString()!.StartsWith("Kuzey") && x.GetProperty("aciklama").GetString() == "Barışçıl tüccarlar");
+        var kartal = (await (await a.GetAsync($"/api/kabileler?ara=kartalları%20{etiket}")).Json()).GetProperty("kabileler").EnumerateArray().ToArray();
+        Assert.Single(kartal);                                                                    // ada göre (büyük/küçük harf fark etmez)
+        Assert.Equal(2, ((await (await a.GetAsync($"/api/kabileler?ara={etiket}&cag=cag3")).Json()).GetProperty("kabileler").EnumerateArray().Count()) + 1);   // yalnız cag3 olan 1 kabile
+        var acik = (await (await a.GetAsync($"/api/kabileler?ara={etiket}&ittifagaAcik=true")).Json()).GetProperty("kabileler").EnumerateArray().ToArray();
+        Assert.Single(acik); Assert.StartsWith("Kuzey", acik[0].GetProperty("ad").GetString());
+        Assert.DoesNotContain((await (await a.GetAsync("/api/kabileler")).Json()).GetProperty("kabileler").EnumerateArray(), x => x.GetProperty("id").GetInt32() == aId);
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.Gonder("/api/sef/vitrin", new { aciklama = new string('x', 200), ittifagaAcik = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await Yeni(a)).Gonder("/api/sef/vitrin", new { aciklama = "x", ittifagaAcik = true })).StatusCode);   // şef olmayan
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await Yeni(a)).GetAsync("/api/kabileler")).StatusCode);
+    }
+
+    async Task<HttpClient> Yeni(HttpClient sefIstemci)
+    {
+        var (uye, _, _) = await Yardim.Uye(uyg);
+        await uye.Gonder("/api/oda/katil", new { kod = (await (await sefIstemci.GetAsync("/api/oda")).Json()).GetProperty("davetKodu").GetString() });
+        return uye;
+    }
 }

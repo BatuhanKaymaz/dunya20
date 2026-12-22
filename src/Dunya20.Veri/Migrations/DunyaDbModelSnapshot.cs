@@ -396,6 +396,10 @@ namespace Dunya20.Veri.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Aciklama")
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)");
+
                     b.Property<string>("Ad")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -427,6 +431,9 @@ namespace Dunya20.Veri.Migrations
 
                     b.Property<string>("Ipucu")
                         .HasColumnType("text");
+
+                    b.Property<bool>("IttifagaAcik")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTimeOffset?>("Kalkan")
                         .HasColumnType("timestamp with time zone");
