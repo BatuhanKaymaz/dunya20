@@ -2,10 +2,14 @@ import "./stil.css";
 import { al, gonder, MESLEKLER, type Oda } from "./api";
 import { avatar, sahne } from "./gorunum";
 import { h } from "./h";
+import { Ses } from "./ses";
+import { Sohbet } from "./sohbet";
 
 const kok = document.getElementById("app")!;
 let kimlik: { kullanici: string; tercih: string | null } | null = null;
 let sonOda = "";
+const sohbet = new Sohbet();
+const ses = new Ses();
 
 const hataYeri = () => h("p", { sinif: "hata", role: "alert" });
 function guvenliForm(yap: (f: FormData) => Promise<string | void>, ...icerik: Node[]) {
@@ -27,7 +31,7 @@ const alan = (etiket: string, ad: string, tur = "text", ozellik: Record<string, 
 function ust(): HTMLElement {
   return h("header", null, h("span", { sinif: "marka" }, "DÜNYA ", h("b", null, "2.0")),
     kimlik && h("span", { sinif: "kim" }, avatar(kimlik.kullanici, 32), "@" + kimlik.kullanici),
-    kimlik && h("button", { sinif: "ikincil kucuk", onclick: async () => { await gonder("/api/cikis"); kimlik = null; sonOda = ""; ciz(); } }, "Çıkış"));
+    kimlik && h("button", { sinif: "ikincil kucuk", onclick: async () => { await gonder("/api/cikis"); kimlik = null; sonOda = ""; await sohbet.durdur(); ses.durdur(); ciz(); } }, "Çıkış"));
 }
 function sayfa(...icerik: Node[]) { kok.replaceChildren(ust(), h("main", null, ...icerik)); }
 
@@ -107,7 +111,8 @@ function odaSayfasi(o: Oda) {
       h("div", { sinif: "yazi" }, h("h1", null, o.ad), h("div", { sinif: "rozetler" }, h("span", { sinif: "rozet" }, "⭐ @" + o.sef), h("span", { sinif: "rozet" }, `${o.uyeler.length}/${o.sinir} kişi`), h("span", { sinif: "rozet" }, "Yontma Taş Çağı")))),
     h("section", { sinif: "sutunlar" },
       h("div", { sinif: "panel" }, h("h2", null, "Kabile"), h("ul", { sinif: "liste" }, ...o.uyeler.map(uyeSatiri)), hataKutusu),
-      h("div", { style: "display:grid;gap:18px" },
+      h("div", { sinif: "sutun" }, ses.kok, sohbet.kok),
+      h("div", { sinif: "sutun" },
         sef && h("div", { sinif: "panel" }, h("h2", null, "Davet kodu"), h("p", { sinif: "kod" }, o.davetKodu), h("p", { sinif: "not" }, "Arkadaşların bu kodla katılır. Kodu yenilersen eskisi geçersiz olur."),
           h("button", { sinif: "ikincil kucuk", onclick: islem("/api/sef/davet") }, "Kodu yenile")),
         sef && digerleri.length > 0 && h("details", { sinif: "panel" }, h("summary", null, "Şefliği devret"),
@@ -119,8 +124,9 @@ function odaSayfasi(o: Oda) {
 
 async function odayiYenile(zorla = false) {
   const r = await al<Oda>("/api/oda");
-  if (r.durum === 404) { sonOda = ""; return odaSecimi(); }
+  if (r.durum === 404) { sonOda = ""; await sohbet.durdur(); ses.durdur(); return odaSecimi(); }
   if (!r.ok) return;
+  sohbet.baslat(kimlik!.kullanici, () => { sonOda = ""; odayiYenile(true); }).catch(() => {});
   const imza = JSON.stringify(r.veri);
   const yazıyor = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLSelectElement;
   if (imza === sonOda || (!zorla && yazıyor)) return;

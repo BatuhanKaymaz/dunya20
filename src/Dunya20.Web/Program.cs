@@ -42,6 +42,7 @@ b.Services.AddScoped<Dunya20.Oyun.OdaKurallari>();
 b.Services.AddScoped<Dunya20.Oyun.SohbetKurallari>();
 b.Services.AddSingleton<SohbetBaglantilari>();
 b.Services.AddSignalR();
+b.Services.AddSingleton<ISesYonetimi, LiveKitSes>();
 b.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
@@ -54,6 +55,12 @@ b.Services.AddRateLimiter(o =>
 
 var app = b.Build();
 
+// Tarayıcının bağlanabileceği yerler: kendimiz ve (varsa) ses sunucusu.
+var sesUrl = b.Configuration["LiveKit:Url"];
+var baglanti = "'self'" + (Uri.TryCreate(sesUrl, UriKind.Absolute, out var su)
+    ? $" {su.Scheme}://{su.Authority} {(su.Scheme == "wss" ? "https" : "http")}://{su.Authority}" : "");
+var csp = $"default-src 'self'; connect-src {baglanti}; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
 if (b.Configuration.GetValue("Migrasyon", true))
     using (var kapsam = app.Services.CreateScope()) kapsam.ServiceProvider.GetRequiredService<DunyaDb>().Database.Migrate();
 
@@ -62,7 +69,7 @@ if (uretim) app.UseHsts();
 app.Use(async (ctx, next) =>
 {
     var h = ctx.Response.Headers;
-    h["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    h["Content-Security-Policy"] = csp;
     h["X-Content-Type-Options"] = "nosniff";
     h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "strict-origin-when-cross-origin";

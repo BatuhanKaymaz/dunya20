@@ -14,6 +14,8 @@ public class GuvenlikTestleri(Uygulama uyg)
         Assert.Contains("default-src 'self'", csp);
         Assert.Contains("frame-ancestors 'none'", csp);
         Assert.Contains("object-src 'none'", csp);
+        // tarayıcı yalnızca kendi sitemize ve ayarlı ses sunucusuna bağlanabilir
+        Assert.Contains("connect-src 'self' ws://ses.test:7880 http://ses.test:7880", csp);
         Assert.Equal("nosniff", r.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("strict-origin-when-cross-origin", r.Headers.GetValues("Referrer-Policy").Single());
         Assert.Equal("DENY", r.Headers.GetValues("X-Frame-Options").Single());
