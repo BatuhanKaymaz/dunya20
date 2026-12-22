@@ -149,7 +149,7 @@ export class OdaEkrani {
   private guncelleUstDugme() { const d = this.ust.querySelector(".ust-toggle"); if (d) { d.textContent = this.ustKapali ? "▾" : "▴"; d.setAttribute("aria-label", this.ustKapali ? "Üst çubuğu aç" : "Üst çubuğu küçült"); } }
 
   private async mini(tur: string) {
-    const skor = await miniOyun(tur);
+    const skor = await miniOyun(tur, this.k?.ben.meslek ?? "");
     if (skor !== null) await this.islem("/api/gorev/mini", { skor });
   }
 

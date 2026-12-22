@@ -416,7 +416,16 @@ public class GorevTestleri(Uygulama uyg)
         Assert.InRange(Say(await Koyum(c), "yiyecek"), 59.5m, 60.5m);                 // 50 + 8×1,25
         var (s, _, _, _) = await Koy("sifaci");
         await s.Gonder("/api/gorev/basla", new { kod = "ot_topla" });
-        Assert.Equal(HttpStatusCode.Forbidden, (await s.Gonder("/api/gorev/mini", new { skor = 50 })).StatusCode);     // şifacı için mini oyun yok
+        uyg.Saat.Advance(TimeSpan.FromSeconds(12));
+        Assert.Equal(HttpStatusCode.OK, (await s.Gonder("/api/gorev/mini", new { skor = 50 })).StatusCode);            // şifacının da mini oyunu var
+    }
+
+    [Fact]
+    public void Her_meslegin_bir_mini_oyunu_vardir()
+    {
+        var eksik = Dunya20.Veri.Meslekler.Katalog.Select(m => m.Kod).Where(k => !Dunya20.Oyun.MiniOyunlar.Turler.ContainsKey(k)).ToList();
+        Assert.True(eksik.Count == 0, "Mini oyunu olmayan meslekler: " + string.Join(", ", eksik));
+        Assert.All(Dunya20.Oyun.MiniOyunlar.Turler.Values, t => Assert.Contains(t, new[] { "nisan", "ritim", "toplama" }));
     }
 
     [Fact]

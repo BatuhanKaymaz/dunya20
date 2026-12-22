@@ -174,7 +174,15 @@ public static class Ustalik
 /// <summary>Elle oynanan mini oyunlar: meslek → oyun türü. Skor (0–100) görevin ödülüne en çok %25 ekler.</summary>
 public static class MiniOyunlar
 {
-    public static readonly Dictionary<string, string> Turler = new() { ["avci"] = "nisan", ["oduncu"] = "ritim", ["toplayici"] = "toplama" };
+    /// <summary>Meslek → oyun motoru: nisan (çıkan hedefe tıkla), ritim (doğru anda vur), toplama (düşeni yakala). Simgeler istemcide mesleğe göre değişir.</summary>
+    public static readonly Dictionary<string, string> Turler = Kur(
+        ("nisan", "avci izci asker sovalye elci katip yargic filozof gazeteci doktor ogretmen"),
+        ("ritim", "oduncu insaatci tasusta comlekci madenci bronzusta demirci zirhci mimar darphaneci loncaci fabrikaci makinist muhendis yazilimci"),
+        ("toplama", "toplayici sifaci ciftci dokumaci tuccar denizci ciftlikci vergici vergimemuru vergiuzmani sarraf banker bankaci borsaci ekonomist girisimci muhasebeci"));
+
+    static Dictionary<string, string> Kur(params (string Tur, string Meslekler)[] gruplar)
+        => gruplar.SelectMany(g => g.Meslekler.Split(' ').Select(m => (m, g.Tur))).ToDictionary(x => x.m, x => x.Tur);
+
     public const decimal EnCokBonus = 0.25m;
 }
 
