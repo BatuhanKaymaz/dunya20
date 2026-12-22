@@ -184,9 +184,9 @@ public class GorevTestleri(Uygulama uyg)
     public async Task Tarim_ve_evcillestirme_ile_300_puan_Cilali_Tas_Cagini_acar()
     {
         var (c, _, odaId, sef) = await Koy("oduncu");
-        await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 299; o.UretimSayaci = 99; });
+        await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 299; o.UretimSayaci = 0; });
         await c.Gonder("/api/gorev/basla", new { kod = "odun_topla" });
-        uyg.Saat.Advance(TimeSpan.FromHours(1)); await c.Gonder("/api/gorev/topla");   // üretim 100'ü aşar → +1 puan → 300
+        uyg.Saat.Advance(TimeSpan.FromHours(1)); await c.Gonder("/api/gorev/topla");   // üretim + görev katkısı 100'ü aşar → +1 puan → 300
         var k = await Koyum(c);
         Assert.Equal(300, k.GetProperty("gelisim").GetInt32());
         Assert.Equal("cag2", k.GetProperty("cag").GetString());

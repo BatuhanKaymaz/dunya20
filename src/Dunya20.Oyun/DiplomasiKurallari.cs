@@ -146,8 +146,23 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
     // ---------- savaş ----------
     static decimal Guc(Oda o) => o.OrduGucu;
 
-    public async Task<Sonuc> SavasAsync(Guid kim, int hedef)
+    /// <summary>Taktik: (saldırı çarpanı, saldıran ordunun kayıp çarpanı, saldıranın askerlerinin yaralanma oranı).</summary>
+    static readonly Dictionary<string, (decimal Saldiri, decimal Kayip, decimal Yarali)> Taktikler = new() { ["dengeli"] = (1m, 1m, 0m), ["baskin"] = (1.2m, 1.5m, 0.3m), ["temkinli"] = (0.9m, 0.5m, 0m) };
+
+    async Task Yarala(Oda oda, decimal oran)
     {
+        if (oran <= 0) return;
+        var askerler = await db.Oyuncular.Where(x => x.OdaId == oda.Id && x.Meslek == "asker" && x.Durum == "yasiyor").OrderBy(x => x.Id).ToListAsync();
+        foreach (var o in askerler.OrderBy(_ => zar.Sonraki()).Take((int)Math.Ceiling(askerler.Count * oran)))
+        {
+            o.Durum = "hasta";                                                          // yaralı: şifacı/doktor iyileştirene kadar göreve çıkamaz
+            Yaz(oda.Id, $"{await db.Users.Where(u => u.Id == o.Id).Select(u => u.UserName!).SingleAsync()} savaşta yaralandı.");
+        }
+    }
+
+    public async Task<Sonuc> SavasAsync(Guid kim, int hedef, string? taktik = null)
+    {
+        if (!Taktikler.TryGetValue(taktik ?? "dengeli", out var tk)) return Sonuc.Hatali(400, "Geçersiz taktik (dengeli, baskin, temkinli).");
         if (await SefOdasi(kim) is not { } benim) return Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın.");
         if (hedef == benim) return Sonuc.Hatali(400, "Kendi kabilene savaş açamazsın.");
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -163,14 +178,17 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         if (a.DiplomasiPuani < SavasPuani) return Sonuc.Hatali(409, $"Savaş ilanı için {SavasPuani} diplomasi puanı gerekir.");
         if (Guc(a) <= 0) return Sonuc.Hatali(409, "Ordun yok; önce askerler talim yapmalı.");
         a.DiplomasiPuani -= SavasPuani; a.SonSaldiri = simdi;
-        var saldiri = Guc(a) * (0.8m + 0.4m * (decimal)zar.Sonraki());
+        var saldiri = Guc(a) * tk.Saldiri * (0.8m + 0.4m * (decimal)zar.Sonraki());
         var savunma = Guc(b) * 1.1m * (0.8m + 0.4m * (decimal)zar.Sonraki());               // savunana %10 avantaj
         var kazanan = saldiri > savunma ? a : b; var yenilen = kazanan == a ? b : a;
         var yiyecek = Math.Floor(yenilen.Yiyecek * Ganimet); var odun = Math.Floor(yenilen.Odun * Ganimet);
         yenilen.Yiyecek -= yiyecek; yenilen.Odun -= odun; kazanan.Yiyecek += yiyecek; kazanan.Odun += odun;
-        yenilen.Kalkan = simdi + KalkanSuresi; yenilen.OrduGucu *= 0.7m; kazanan.OrduGucu *= 0.85m;
+        yenilen.Kalkan = simdi + KalkanSuresi; yenilen.OrduGucu *= 0.7m; kazanan.OrduGucu *= kazanan == a ? 1m - 0.15m * tk.Kayip : 0.85m;
+        if (a != kazanan) a.OrduGucu *= Math.Min(1m, 1m - 0.3m * (tk.Kayip - 1m));          // baskın saldırıda yenilen saldırgan ek kayıp verir
+        await Yarala(yenilen, 0.3m);                                                    // yenilenin askerlerinin %30'u yaralanır
+        await Yarala(a, tk.Yarali);                                                     // baskın saldırıda saldıranın askerleri de yaralanabilir
         yenilen.Moral = Math.Max(0, yenilen.Moral - 10); kazanan.Moral = Math.Min(100, kazanan.Moral + 5);
-        var ozet = $"{a.Ad} → {b.Ad} savaşı: {kazanan.Ad} kazandı (ganimet {yiyecek:0} yiyecek, {odun:0} odun).";
+        var ozet = $"{a.Ad} → {b.Ad} savaşı ({taktik ?? "dengeli"} taktik): {kazanan.Ad} kazandı (ganimet {yiyecek:0} yiyecek, {odun:0} odun).";
         Yaz(a.Id, ozet); Yaz(b.Id, ozet);
         await db.SaveChangesAsync(); await tx.CommitAsync();
         return Sonuc.Ok;

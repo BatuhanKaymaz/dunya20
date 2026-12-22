@@ -185,6 +185,7 @@ export class OdaEkrani {
     const d = k.diplomasi, puan = Math.floor(k.oda.diplomasi), fark = new Date(k.sunucuSaati).getTime() - Date.now();
     const TUR: Record<string, string> = { yiyecek: "🍖 yiyecek", odun: "🪵 odun", tas: "🪨 taş", ot: "🌿 ot", hazine: "💰 hazine" };
     const turSec = (ad: string, varsayilan: string) => h("select", { "aria-label": ad }, ...Object.entries(TUR).map(([v, y]) => h("option", { value: v, selected: v === varsayilan }, y)));
+    const taktik = h("select", { "aria-label": "Savaş taktiği" }, h("option", { value: "dengeli" }, "Dengeli"), h("option", { value: "baskin" }, "Baskın (+%20 saldırı, daha çok kayıp)"), h("option", { value: "temkinli" }, "Temkinli (−%10 saldırı, az kayıp)"));
     const hedefSec = h("select", { "aria-label": "Kabile" }, ...d.komsular.map((x) => h("option", { value: String(x.id) }, x.ad)));
     const verTur = turSec("Vereceğin", "odun"), isteTur = turSec("İstediğin", "tas");
     const verMik = h("input", { type: "number", min: "1", max: "1000", value: "10", "aria-label": "Vereceğin miktar" }), isteMik = h("input", { type: "number", min: "1", max: "1000", value: "10", "aria-label": "İstediğin miktar" });
@@ -201,12 +202,12 @@ export class OdaEkrani {
       bolum("Gelen teklifler", [...d.ittifaklar.gelen.map((x) => ittifak(x, "gelen")), ...d.takaslar.gelen.map((t) => takas(t, true))]),
       bolum("Müttefikler", d.ittifaklar.aktif.map((x) => ittifak(x, "aktif"))),
       bolum("Gönderdiğin teklifler", [...d.ittifaklar.gonderilen.map((x) => ittifak(x, "gonderilen")), ...d.takaslar.gonderilen.map((t) => takas(t, false))]),
-      h("h3", null, "Komşu kabileler"),
+      h("h3", null, "Komşu kabileler"), h("label", null, "Savaş taktiği", taktik),
       d.komsular.length ? h("ul", { sinif: "liste" }, ...d.komsular.map((x) => h("li", null,
         h("span", { sinif: "kim" }, h("span", null, x.ad, h("br"), h("small", { sinif: "not" }, `${x.halk} kişi · ordu ~${x.ordu}${x.kalkan ? " · 🛡 kalkanlı" : ""}${x.ittifak === "aktif" ? " · müttefik" : ""}`))),
         h("span", { sinif: "sefsatir" },
           x.ittifak === "yok" ? h("button", { sinif: "kucuk", onclick: () => this.islem("/api/diplomasi/ittifak", { hedef: x.id }) }, "İttifak") : null,
-          x.ittifak !== "aktif" ? h("button", { sinif: "kucuk ikincil", disabled: x.kalkan, onclick: () => { if (confirm(`${x.ad} kabilesine savaş ilan edilsin mi? (5 diplomasi puanı)`)) void this.islem("/api/diplomasi/savas", { hedef: x.id }); } }, "⚔ Savaş") : null)))) : h("p", { sinif: "not" }, "Henüz başka kabile yok."),
+          x.ittifak !== "aktif" ? h("button", { sinif: "kucuk ikincil", disabled: x.kalkan, onclick: () => { if (confirm(`${x.ad} kabilesine savaş ilan edilsin mi? (5 diplomasi puanı)`)) void this.islem("/api/diplomasi/savas", { hedef: x.id, taktik: (taktik as HTMLSelectElement).value }); } }, "⚔ Savaş") : null)))) : h("p", { sinif: "not" }, "Henüz başka kabile yok."),
       d.komsular.length ? h("div", { sinif: "ekip-meslek" }, h("h3", null, "Takas teklifi (1 puan)"), hedefSec, h("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:6px" }, verMik, verTur, isteMik, isteTur),
         h("button", { onclick: () => this.islem("/api/diplomasi/takas", { hedef: Number((hedefSec as HTMLSelectElement).value), verTur: (verTur as HTMLSelectElement).value, verMiktar: Number((verMik as HTMLInputElement).value), isteTur: (isteTur as HTMLSelectElement).value, isteMiktar: Number((isteMik as HTMLInputElement).value) }) }, "Takas teklif et")) : null);
   }

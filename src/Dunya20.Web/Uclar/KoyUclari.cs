@@ -7,6 +7,7 @@ public record KesifIstegi(string? Kod);
 public record BinaIstegi(string? Tur);
 public record MiniIstegi(int Skor);
 public record HedefOdaIstegi(int Hedef);
+public record SavasIstegi(int Hedef, string? Taktik);
 public record KimlikIstegi(int Id);
 public record TakasIstegi(int Hedef, string? VerTur, decimal VerMiktar, string? IsteTur, decimal IsteMiktar);
 public record EkipIstegi(Dictionary<string, string>? Secimler);
@@ -33,7 +34,7 @@ public static class KoyUclari
         g.MapPost("/diplomasi/takas", async (TakasIstegi i, HttpContext h, DiplomasiKurallari d) => Cevap(await d.TakasTeklifAsync(Kim(h), i.Hedef, i.VerTur, i.VerMiktar, i.IsteTur, i.IsteMiktar)));
         g.MapPost("/diplomasi/takas-kabul", async (KimlikIstegi i, HttpContext h, DiplomasiKurallari d) => Cevap(await d.TakasKabulAsync(Kim(h), i.Id)));
         g.MapPost("/diplomasi/takas-reddet", async (KimlikIstegi i, HttpContext h, DiplomasiKurallari d) => Cevap(await d.TakasReddetAsync(Kim(h), i.Id)));
-        g.MapPost("/diplomasi/savas", async (HedefOdaIstegi i, HttpContext h, DiplomasiKurallari d) => Cevap(await d.SavasAsync(Kim(h), i.Hedef)));
+        g.MapPost("/diplomasi/savas", async (SavasIstegi i, HttpContext h, DiplomasiKurallari d) => Cevap(await d.SavasAsync(Kim(h), i.Hedef, i.Taktik)));
         g.MapPost("/kesif-oylama/ac", async (HttpContext h, BinaOylamaKurallari b) => Cevap(await b.AcAsync(Kim(h), "kesif")));
         g.MapPost("/kesif-oylama/oy", async (BinaIstegi i, HttpContext h, BinaOylamaKurallari b) => Cevap(await b.OyAsync(Kim(h), i.Tur, "kesif")));
         g.MapPost("/kesif-oylama/kapat", async (HttpContext h, BinaOylamaKurallari b) => Cevap(await b.KapatAsync(Kim(h), "kesif")));

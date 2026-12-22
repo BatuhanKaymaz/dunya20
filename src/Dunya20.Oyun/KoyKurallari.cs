@@ -23,6 +23,8 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
 
     public const int GunlukHak = 2, MaxSeviye = 3, CagPuani = 300;
     public const decimal DanismaPuani = 2, ToplantiPuani = 6;
+    /// <summary>Gelişim dengesi (tools/denge-simulasyonu.py ile ölçüldü): görev başına 120 + 15×saat birim; 100 birim = 1 gelişim puanı.</summary>
+    public const decimal GorevGelisimi = 120, GorevGelisimiSaat = 15;
     public static readonly TimeSpan ToplantiBekleme = TimeSpan.FromHours(7), EkipEmriBekleme = TimeSpan.FromHours(7);
     static readonly TimeSpan Gun = TimeSpan.FromHours(24), MiniEnAz = TimeSpan.FromSeconds(3);
 
@@ -264,6 +266,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 Yaz(oda.Id, $"{BinaAdi(b.Tur)} {b.Seviye}. seviyeye çıktı.");
                 break;
         }
+        uretim += GorevGelisimi + GorevGelisimiSaat * (decimal)t.Saat;                  // her tamamlanan görev, mesleği ne olursa olsun gelişime katkı verir
         oda.UretimSayaci += uretim;
         var yeni = (int)(oda.UretimSayaci / 100);
         oda.GelisimPuani += yeni; oda.UretimSayaci -= yeni * 100;
@@ -295,9 +298,9 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
     /// <summary>Çağlar: bir çağa geçmek için gelişim puanı eşiği ve gereken keşifler.</summary>
     public static readonly (string Kod, string Ad, int Esik, string[] Kesifler)[] Caglar =
     [
-        ("cag1", "Yontma Taş Çağı", 0, []), ("cag2", "Cilalı Taş Çağı", CagPuani, ["tarim", "evcil"]), ("cag3", "Tunç Çağı", 700, ["tunc"]),
-        ("cag4", "Demir Çağı", 1300, ["demir"]), ("cag5", "Antik Çağ", 2000, ["para", "yasa"]), ("cag6", "Orta Çağ", 2800, ["lonca"]),
-        ("cag7", "Sanayi Çağı", 3700, ["fabrika"]), ("cag8", "Günümüz", 4700, ["elektrik"]),
+        ("cag1", "Yontma Taş Çağı", 0, []), ("cag2", "Cilalı Taş Çağı", CagPuani, ["tarim", "evcil"]), ("cag3", "Tunç Çağı", 600, ["tunc"]),
+        ("cag4", "Demir Çağı", 1000, ["demir"]), ("cag5", "Antik Çağ", 1500, ["para", "yasa"]), ("cag6", "Orta Çağ", 2100, ["lonca"]),
+        ("cag7", "Sanayi Çağı", 2800, ["fabrika"]), ("cag8", "Günümüz", 3600, ["elektrik"]),
     ];
 
     /// <summary>Eşik ve keşifler tamsa odanın çağını ilerletir (art arda atlayabilir) ve kronik metnini döndürür.</summary>

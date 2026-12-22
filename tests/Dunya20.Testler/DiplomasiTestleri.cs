@@ -165,4 +165,41 @@ public class DiplomasiTestleri(Uygulama uyg)
         Assert.Equal(100, Say(await Oda(a), "odun"));
         Assert.Equal(0, (await Dip(b)).GetProperty("takaslar").GetProperty("gelen").GetArrayLength());
     }
+
+    [Fact]
+    public async Task Savasta_yenilen_tarafin_askerleri_yaralanir_sifaci_iyilestirir()
+    {
+        var (a, aId, _) = await Kabile(); var (b, bId, _) = await Kabile();
+        var (asker, askerAd, _) = await Yardim.Uye(uyg);
+        await asker.Gonder("/api/oda/katil", new { kod = (await (await b.GetAsync("/api/oda")).Json()).GetProperty("davetKodu").GetString() });
+        await b.Gonder("/api/sef/meslek", new { hedef = askerAd, meslek = "asker" });
+        await Duzenle(aId, o => { o.OrduGucu = 80; o.DiplomasiPuani = 20; });
+        await Duzenle(bId, o => o.OrduGucu = 5);
+        uyg.Zar.Deger = 0.5;
+        try
+        {
+            Assert.Equal(HttpStatusCode.OK, (await a.Gonder("/api/diplomasi/savas", new { hedef = bId })).StatusCode);
+            var u = (await (await b.GetAsync("/api/koy")).Json()).GetProperty("uyeler").EnumerateArray().Single(x => x.GetProperty("ad").GetString() == askerAd);
+            Assert.Equal("hasta", u.GetProperty("durum").GetString());                                           // yaralı asker göreve çıkamaz
+            Assert.Equal(HttpStatusCode.Conflict, (await asker.Gonder("/api/gorev/basla", new { kod = "talim" })).StatusCode);
+        }
+        finally { uyg.Zar.Deger = 0.9; }
+    }
+
+    [Fact]
+    public async Task Taktik_secimi_saldiri_gucunu_degistirir_gecersiz_taktik_reddedilir()
+    {
+        var (a, aId, _) = await Kabile(); var (b, bId, _) = await Kabile();
+        await Duzenle(aId, o => { o.OrduGucu = 10; o.DiplomasiPuani = 50; o.SonSaldiri = null; });
+        await Duzenle(bId, o => { o.OrduGucu = 10; o.Yiyecek = 100; });
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.Gonder("/api/diplomasi/savas", new { hedef = bId, taktik = "buyu" })).StatusCode);
+        uyg.Zar.Deger = 0.5;
+        try
+        {
+            // dengeli: 10 vs 11 → saldırgan yenilir; baskın: 12 vs 11 → saldırgan kazanır
+            Assert.Equal(HttpStatusCode.OK, (await a.Gonder("/api/diplomasi/savas", new { hedef = bId, taktik = "baskin" })).StatusCode);
+            Assert.Equal(80, Say(await Oda(b), "yiyecek"));                                                      // B yiyeceğinin %20'sini kaptırdı
+        }
+        finally { uyg.Zar.Deger = 0.9; }
+    }
 }
