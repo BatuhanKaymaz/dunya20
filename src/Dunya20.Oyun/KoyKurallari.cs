@@ -187,10 +187,9 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             {
                 var iscilar = yasayan.Where(x => x.Id != oda.SefId).Select(x => x.YilGorev).ToList();
                 var eksik = CagEksikleri(oda, sonraki, iscilar, YilSuresi, simdi, await db.Odalar.AnyAsync(x => x.Id != odaId), await db.Ittifaklar.AnyAsync(x => x.Durum == "aktif" && (x.OdaA == odaId || x.OdaB == odaId)));
-                if (eksik.Count == 0) { oda.Cag = sonraki.Kod; oda.SonCagGecisi = simdi; oda.CagYili = -1; Yaz(odaId, $"Kabile yeni bir çağa geçti: {sonraki.Ad}! Köy dönüşüyor, yeni meslekler açıldı."); }
+                if (eksik.Count == 0) { oda.Cag = sonraki.Kod; oda.SonCagGecisi = simdi; Yaz(odaId, $"Kabile yeni bir çağa geçti: {sonraki.Ad}! Köy dönüşüyor, yeni meslekler açıldı."); }
                 else if (oda.GelisimPuani >= sonraki.Esik) Yaz(odaId, $"{sonraki.Ad} için çağ atlamak için eksik: {string.Join(", ", eksik)}.");
             }
-            oda.CagYili++;                                                                  // çağ atlandıysa -1+1 = 0'dan sayılır
             oda.YilUretimi = 0; oda.YilSavasKaybi = 0; oda.YilGelisimEylemi = 0; oda.YilTakas = 0; oda.YilSavasi = 0;
             foreach (var u in uyeler) u.YilGorev = 0;
             oda.Yil++;
@@ -298,6 +297,27 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         return Sonuc.Ok;
     }
 
+    /// <summary>Çağ atlama koşulları sağlandığı anda (tarih ya da yıl sonu beklemeden) odanın çağını ilerletir. Her köy bakışında ucuz bir ön elemeyle denenir.</summary>
+    public async Task CagKontrolAsync(int odaId)
+    {
+        var o0 = await db.Odalar.AsNoTracking().SingleOrDefaultAsync(x => x.Id == odaId);
+        if (o0 is null || SonrakiCag(o0) is not { } n0) return;
+        if (o0.GelisimPuani < n0.Esik || !n0.Kesifler.All(o0.Kesifler.Contains) || o0.Moral < EnAzMoral || o0.YilSavasKaybi > EnCokSavasKaybi) return;   // ucuz ön eleme
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await KilitleOda(odaId);
+        var oda = await db.Odalar.SingleAsync(x => x.Id == odaId);
+        if (SonrakiCag(oda) is not { } n) return;
+        var simdi = saat.GetUtcNow();
+        var iscilar = await db.Oyuncular.Where(x => x.OdaId == odaId && x.Id != oda.SefId && x.Durum != "ata").Select(x => x.YilGorev).ToListAsync();
+        var komsu = await db.Odalar.AnyAsync(x => x.Id != odaId);
+        var ittifak = await db.Ittifaklar.AnyAsync(x => x.Durum == "aktif" && (x.OdaA == odaId || x.OdaB == odaId));
+        if (CagEksikleri(oda, n, iscilar, YilSuresi, simdi, komsu, ittifak).Count > 0) return;
+        oda.Cag = n.Kod; oda.SonCagGecisi = simdi;
+        Yaz(odaId, $"Kabile yeni bir çağa geçti: {n.Ad}! Köy dönüşüyor, yeni meslekler açıldı.");
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
     object CagHedefiDto(Oda oda, List<int> iscilar, bool komsuVar, bool ittifakVar, DateTimeOffset simdi)
     {
         if (SonrakiCag(oda) is not { } n) return new { sonraki = (object?)null, hazir = false };
@@ -319,9 +339,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             savasOrdu = new { savas = oda.YilSavasi, ordu = oda.OrduGucu, orduHedef, gerekli = SavasOrduGerekli(sira) },
             savasKaybi = new { mevcut = oda.YilSavasKaybi, enCok = EnCokSavasKaybi },
             moral = new { mevcut = oda.Moral, enAz = EnAzMoral },
-            yil = new { mevcut = oda.CagYili + 1, hedef = EnAzCagYili },
-            bekleme = new { kalanSaat = bekle },
-            yilSonu = oda.YilBaslangic + YilSuresi,
+            bekleme = new { var = bekle > 0 },
             hazir = eksik.Count == 0,
         };
     }
@@ -341,7 +359,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
     ];
 
     /// <summary>Çağ atlama koşulları: yıl sonunda hepsi birden sağlanmalı. Topluluk üretmeli, çalışmalı, gelişmeli, ticaret yapmalı ve (Demir Çağı'ndan sonra) savaşmalı ya da güçlü bir ordu kurmalıdır.</summary>
-    public const int EnCokSavasKaybi = 1, EnAzMoral = 40, UretimHedefiKisiGun = 12, EnAzCagYili = 2;
+    public const int EnCokSavasKaybi = 1, EnAzMoral = 40, UretimHedefiKisiGun = 12;
     public const double KatilimOrani = 0.6;
     public static readonly TimeSpan MinCagAraligi = TimeSpan.FromHours(24);
 
@@ -379,8 +397,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (SavasOrduGerekli(sira) && oda.YilSavasi < 1 && oda.OrduGucu < OrduHedefi(sira)) eksik.Add($"savaş ya da ordu (en az 1 savaş ya da ordu gücü {OrduHedefi(sira):0})");
         if (oda.YilSavasKaybi > EnCokSavasKaybi) eksik.Add($"savaş kaybı ({oda.YilSavasKaybi}; en çok {EnCokSavasKaybi})");
         if (oda.Moral < EnAzMoral) eksik.Add($"moral ({oda.Moral:0}/{EnAzMoral})");
-        if (oda.CagYili + 1 < EnAzCagYili) eksik.Add($"bu çağda en az {EnAzCagYili} yıl geçmeli (şu an {oda.CagYili + 1})");
-        if (oda.SonCagGecisi is { } g && simdi - g < MinCagAraligi) eksik.Add("bekleme (son çağ atlamadan en az 24 saat geçmeli)");
+        if (oda.SonCagGecisi is { } g && simdi - g < MinCagAraligi) eksik.Add("yeni çağa alışma (kısa bir bekleme)");
         return eksik;
     }
 
@@ -417,6 +434,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (o.OdaId is not { } odaId) return null;
         await binaOylama.SuresiDolanlariKapatAsync(odaId);
         await YilKapanisiAsync(odaId);
+        await CagKontrolAsync(odaId);
         await diplomasi.TakasSuresiAsync(odaId);
         var oda = await db.Odalar.AsNoTracking().SingleAsync(x => x.Id == odaId);
         var binalar = await db.Binalar.AsNoTracking().Where(b => b.OdaId == odaId).ToListAsync();

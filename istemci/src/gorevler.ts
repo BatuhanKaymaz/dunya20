@@ -11,8 +11,8 @@ export type Koy = {
   ben: { meslek: string; durum: string; ustalik: { puan: number; seviye: number; sonraki: number | null; onceki: number; unvan: string; minioyun: string | null } };
   cagHedefi: { sonraki: { kod: string; ad: string } | null; hazir: boolean; gelisim?: { mevcut: number; hedef: number }; kesifler?: { kod: string; ad: string; yapildi: boolean }[]; uretim?: { mevcut: number; hedef: number };
     katilim?: { mevcut: number; hedef: number; kisiBasiGorev: number }; gelisimEylemi?: { mevcut: number; hedef: number }; ticaret?: { mevcut: number; hedef: number; gerekli: boolean };
-    ittifak?: { var: boolean; gerekli: boolean }; savasOrdu?: { savas: number; ordu: number; orduHedef: number; gerekli: boolean }; yil?: { mevcut: number; hedef: number };
-    savasKaybi?: { mevcut: number; enCok: number }; moral?: { mevcut: number; enAz: number }; bekleme?: { kalanSaat: number }; yilSonu?: string | null };
+    ittifak?: { var: boolean; gerekli: boolean }; savasOrdu?: { savas: number; ordu: number; orduHedef: number; gerekli: boolean }
+    savasKaybi?: { mevcut: number; enCok: number }; moral?: { mevcut: number; enAz: number }; bekleme?: { var: boolean } };
   olasiliklar: { yil: number; ad: string; olasilik: number }[];
   cagrilar: { tur: string; mesaj: string }[];
   katki: { ad: string; sayi: number }[];
@@ -38,14 +38,13 @@ export const odulYaz = (g: { odul: string; miktar: number; bedel: string | null;
   `${g.miktar ? g.miktar + " " : ""}${ODUL[g.odul] ?? g.odul}${g.bedel ? ` · bedel: ${g.bedelMiktar} ${BEDEL[g.bedel] ?? g.bedel}` : ""}`;
 export const sure = (sn: number) => { const s = Math.max(0, Math.ceil(sn)); const sa = Math.floor(s / 3600), d = Math.floor((s % 3600) / 60); if (sa >= 24) return `${Math.floor(sa / 24)} gün ${sa % 24} sa`; return sa ? `${sa} sa ${d} dk` : d ? `${d} dk ${s % 60} sn` : `${s} sn`; };
 
-/** Sonraki çağın koşulları: hepsi tamamsa yıl sonunda çağ atlanır. */
+/** Sonraki çağın koşulları: hepsi sağlandığı anda çağ kendiliğinden atlanır. */
 export function cagHedefiKutusu(k: Koy): HTMLElement | null {
   const c = k.cagHedefi;
   if (!c?.sonraki) return null;
   const sat = (tamam: boolean, metin: string) => h("li", { sinif: tamam ? "bulundu" : "" }, h("span", { sinif: "kim" }, (tamam ? "✅ " : "⬜ ") + metin));
-  const fark = c.yilSonu ? new Date(k.sunucuSaati).getTime() - Date.now() : 0;
   return h("details", { sinif: "cag-hedef", open: !c.hazir },
-    h("summary", null, c.hazir ? `🏁 ${c.sonraki.ad}: koşullar tamam, yıl sonunda geçilecek` : `🏁 Sonraki çağ: ${c.sonraki.ad}`),
+    h("summary", null, c.hazir ? `🏁 ${c.sonraki.ad}: koşullar tamam` : `🏁 Sonraki çağ: ${c.sonraki.ad}`),
     h("ul", { sinif: "liste" },
       sat(c.gelisim!.mevcut >= c.gelisim!.hedef, `Gelişim: ${c.gelisim!.mevcut} / ${c.gelisim!.hedef}`),
       ...c.kesifler!.map((x) => sat(x.yapildi, `Keşif: ${x.ad}`)),
@@ -55,11 +54,10 @@ export function cagHedefiKutusu(k: Koy): HTMLElement | null {
       c.ticaret?.gerekli ? sat(c.ticaret.mevcut >= c.ticaret.hedef, `Ticaret: komşu kabileyle takas ${c.ticaret.mevcut} / ${c.ticaret.hedef}`) : null,
       c.ittifak?.gerekli ? sat(c.ittifak.var, "İttifak: bir komşu kabileyle aktif ittifak") : null,
       c.savasOrdu?.gerekli ? sat(c.savasOrdu.savas >= 1 || c.savasOrdu.ordu >= c.savasOrdu.orduHedef, `Savaş ya da ordu: ${c.savasOrdu.savas} savaş, ordu gücü ${Math.floor(c.savasOrdu.ordu)} / ${c.savasOrdu.orduHedef}`) : null,
-      sat(c.yil!.mevcut >= c.yil!.hedef, `Bu çağda geçen yıl: ${c.yil!.mevcut} / en az ${c.yil!.hedef}`),
       sat(c.savasKaybi!.mevcut <= c.savasKaybi!.enCok, `Savaş kaybı: ${c.savasKaybi!.mevcut} (en çok ${c.savasKaybi!.enCok})`),
       sat(c.moral!.mevcut >= c.moral!.enAz, `Moral: ${Math.round(c.moral!.mevcut)} (en az ${c.moral!.enAz})`),
-      c.bekleme!.kalanSaat > 0 ? sat(false, `Son çağ atlamadan sonra bekleme: ${c.bekleme!.kalanSaat} saat`) : null),
-    h("p", { sinif: "not" }, "Çağ yalnızca yıl sonunda değerlendirilir; hepsi tamamsa o gün geçilir.", c.yilSonu ? " Yıl sonuna: " : null, c.yilSonu ? h("b", { "data-bitis": c.yilSonu, "data-fark": String(fark) }, "") : null));
+      c.bekleme?.var ? sat(false, "Yeni çağa alışma: kısa bir bekleme") : null),
+    h("p", { sinif: "not" }, "Koşulların hepsi sağlandığı anda çağ kendiliğinden atlanır; belirli bir gün ya da saat yoktur."));
 }
 
 export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void): HTMLElement {
