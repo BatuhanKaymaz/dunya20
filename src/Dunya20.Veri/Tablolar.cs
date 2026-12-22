@@ -120,6 +120,11 @@ public class Oda
     /// <summary>Savaşta yenilince 24 saat saldırıdan korur.</summary>
     public DateTimeOffset? Kalkan { get; set; }
     public DateTimeOffset? SonSaldiri { get; set; }
+    /// <summary>Bu yıl tamamlanan görevlerin üretim değeri; çağ atlamak için yıl sonunda yeterli olmalı. Yıl kapanınca sıfırlanır.</summary>
+    public decimal YilUretimi { get; set; }
+    /// <summary>Bu yıl kaybedilen savaş sayısı (yıl kapanınca sıfırlanır).</summary>
+    public int YilSavasKaybi { get; set; }
+    public DateTimeOffset? SonCagGecisi { get; set; }
     /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
     public decimal UretimSayaci { get; set; }
     public List<string> Kesifler { get; set; } = [];

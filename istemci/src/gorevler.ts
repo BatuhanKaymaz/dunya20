@@ -9,6 +9,8 @@ export type Koy = {
   binalar: { tur: string; ad: string; seviye: number; maks: number }[];
   ekipSecenekleri: { meslek: string; kisi: number; gorevler: { kod: string; ad: string; saat: number; seviye: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null }[] }[];
   ben: { meslek: string; durum: string; ustalik: { puan: number; seviye: number; sonraki: number | null; onceki: number; unvan: string; minioyun: string | null } };
+  cagHedefi: { sonraki: { kod: string; ad: string } | null; hazir: boolean; gelisim?: { mevcut: number; hedef: number }; kesifler?: { kod: string; ad: string; yapildi: boolean }[]; uretim?: { mevcut: number; hedef: number };
+    savasKaybi?: { mevcut: number; enCok: number }; moral?: { mevcut: number; enAz: number }; bekleme?: { kalanSaat: number }; yilSonu?: string | null };
   olasiliklar: { yil: number; ad: string; olasilik: number }[];
   cagrilar: { tur: string; mesaj: string }[];
   katki: { ad: string; sayi: number }[];
@@ -34,11 +36,29 @@ export const odulYaz = (g: { odul: string; miktar: number; bedel: string | null;
   `${g.miktar ? g.miktar + " " : ""}${ODUL[g.odul] ?? g.odul}${g.bedel ? ` · bedel: ${g.bedelMiktar} ${BEDEL[g.bedel] ?? g.bedel}` : ""}`;
 export const sure = (sn: number) => { const s = Math.max(0, Math.ceil(sn)); const sa = Math.floor(s / 3600), d = Math.floor((s % 3600) / 60); if (sa >= 24) return `${Math.floor(sa / 24)} gün ${sa % 24} sa`; return sa ? `${sa} sa ${d} dk` : d ? `${d} dk ${s % 60} sn` : `${s} sn`; };
 
+/** Sonraki çağın koşulları: hepsi tamamsa yıl sonunda çağ atlanır. */
+export function cagHedefiKutusu(k: Koy): HTMLElement | null {
+  const c = k.cagHedefi;
+  if (!c?.sonraki) return null;
+  const sat = (tamam: boolean, metin: string) => h("li", { sinif: tamam ? "bulundu" : "" }, h("span", { sinif: "kim" }, (tamam ? "✅ " : "⬜ ") + metin));
+  const fark = c.yilSonu ? new Date(k.sunucuSaati).getTime() - Date.now() : 0;
+  return h("details", { sinif: "cag-hedef", open: !c.hazir },
+    h("summary", null, c.hazir ? `🏁 ${c.sonraki.ad}: koşullar tamam, yıl sonunda geçilecek` : `🏁 Sonraki çağ: ${c.sonraki.ad}`),
+    h("ul", { sinif: "liste" },
+      sat(c.gelisim!.mevcut >= c.gelisim!.hedef, `Gelişim: ${c.gelisim!.mevcut} / ${c.gelisim!.hedef}`),
+      ...c.kesifler!.map((x) => sat(x.yapildi, `Keşif: ${x.ad}`)),
+      sat(c.uretim!.mevcut >= c.uretim!.hedef, `Bu yılki üretim: ${Math.floor(c.uretim!.mevcut)} / ${Math.floor(c.uretim!.hedef)} (görev yaptıkça artar)`),
+      sat(c.savasKaybi!.mevcut <= c.savasKaybi!.enCok, `Savaş kaybı: ${c.savasKaybi!.mevcut} (en çok ${c.savasKaybi!.enCok})`),
+      sat(c.moral!.mevcut >= c.moral!.enAz, `Moral: ${Math.round(c.moral!.mevcut)} (en az ${c.moral!.enAz})`),
+      c.bekleme!.kalanSaat > 0 ? sat(false, `Son çağ atlamadan sonra bekleme: ${c.bekleme!.kalanSaat} saat`) : null),
+    h("p", { sinif: "not" }, "Çağ yalnızca yıl sonunda değerlendirilir; hepsi tamamsa o gün geçilir.", c.yilSonu ? " Yıl sonuna: " : null, c.yilSonu ? h("b", { "data-bitis": c.yilSonu, "data-fark": String(fark) }, "") : null));
+}
+
 export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void): HTMLElement {
   const fark = new Date(k.sunucuSaati).getTime() - Date.now();          // sunucu saati ile bu cihazın farkı
   const git = (yol: string, govde?: unknown) => async () => { const r = await gonder(yol, govde); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yenile(); };
   if (k.oda.benSef) {
-    return h("section", { sinif: "panel" }, h("h2", null, "Şefin işi: diplomasi"),
+    return h("section", { sinif: "panel" }, h("h2", null, "Şefin işi: diplomasi"), cagHedefiKutusu(k),
       h("p", { sinif: "not" }, "Şefin görev çubuğu yoktur. Diplomasi puanı iki yoldan kendiliğinden işlenir:"),
       h("ul", { sinif: "liste" }, h("li", null, "🗳 Bina oylaması açmak: danışma kurulu sayılır (+2)"), h("li", null, "🕊 Müzakere toplantısı yapmak (+6, 7 saatte bir)")),
       h("p", { sinif: "bilgi" }, `Diplomasi puanı: ${Math.floor(k.oda.diplomasi)}`),
@@ -51,7 +71,7 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
   const mini = acik && !acik.hazir && u.minioyun && !acik.miniOynandi && miniAc
     ? h("button", { sinif: "kucuk", onclick: () => miniAc(u.minioyun!) }, "🎮 Mini oyun oyna (+%25'e kadar bonus)") : null;
   const ust = acik
-    ? h("div", { sinif: "acikgorev" }, h("div", null, h("b", null, acik.ad), acik.sefVerdi ? h("span", { sinif: "rozet" }, "📣 Şef verdi") : null, h("p", { sinif: "not" }, acik.hazir ? "Görev bitti, ödülünü topla." : "Devam ediyor: ", kalan, acik.bonus > 0 ? ` · bonus +%${Math.round(acik.bonus * 100)}` : ""), mini),
+    ? h("div", { sinif: "acikgorev" }, h("div", null, h("b", null, acik.ad), acik.sefVerdi ? h("span", { sinif: "rozet" }, "📣 Şef verdi") : null, h("p", { sinif: "not" }, acik.hazir ? "Görev bitti, ödülünü topla." : "Devam ediyor: ", acik.hazir ? null : kalan, acik.bonus > 0 ? ` · bonus +%${Math.round(acik.bonus * 100)}` : ""), mini),
         h("button", { disabled: !acik.hazir, onclick: git("/api/gorev/topla") }, "Topla"))
     : h("p", { sinif: "not" }, "Şu an açık görevin yok.");
   const yuzde = u.sonraki ? Math.min(100, Math.round(((u.puan - u.onceki) / (u.sonraki - u.onceki)) * 100)) : 100;
@@ -64,7 +84,7 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
   const durum = k.ben.durum === "ata" ? h("div", { sinif: "cagri", role: "status" }, "👻 Ata ruhusun: görev yapamaz, oy veremezsin ama sohbet edebilirsin. Ertesi yıl yeni doğan olarak döneceksin.")
     : k.ben.durum === "hasta" ? h("div", { sinif: "cagri", role: "status" }, "🤒 Hastasın: bir şifacının tedavisini bekle. Tedavi edilmezsen bir sonraki yıl sonunda ölürsün.") : null;
   const tehlike = k.olasiliklar.length ? h("div", null, h("h3", null, "Yaklaşan tehlikeler"), h("ul", { sinif: "liste" }, ...k.olasiliklar.map((o) => h("li", null, h("span", { sinif: "kim" }, `${o.yil}. yıl · ${o.ad}`), h("small", { sinif: "not" }, `ihtimal %${o.olasilik}`))))) : null;
-  return h("section", { sinif: "panel" }, h("h2", null, "Görevim"), durum, ustalik,
+  return h("section", { sinif: "panel" }, h("h2", null, "Görevim"), durum, cagHedefiKutusu(k), ustalik,
     ...k.cagrilar.map((c) => h("div", { sinif: "cagri", role: "status" }, "⚡ " + c.mesaj)),
     h("p", { sinif: "not" }, "Kalan hakkın: ", h("b", null, "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))), " (günde 2 görev)"), ust, liste,
     k.katki.length ? h("div", null, h("h3", null, "Bu haftanın emektarları"), h("ul", { sinif: "liste" }, ...k.katki.map((x, i) => h("li", null, h("span", { sinif: "kim" }, `${["🥇", "🥈", "🥉"][i] ?? "•"} @${x.ad}`), h("small", { sinif: "not" }, `${x.sayi} görev`))))) : null, tehlike);

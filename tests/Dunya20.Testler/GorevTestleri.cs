@@ -181,14 +181,19 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
-    public async Task Tarim_ve_evcillestirme_ile_300_puan_Cilali_Tas_Cagini_acar()
+    public async Task Tarim_ve_evcillestirme_ile_300_puan_ve_uretimle_yil_sonunda_Cilali_Tas_Cagini_acar()
     {
         var (c, _, odaId, sef) = await Koy("oduncu");
         await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 299; o.UretimSayaci = 0; });
+        await Koyum(c);                                                              // yıl sayacı başlar
         await c.Gonder("/api/gorev/basla", new { kod = "odun_topla" });
-        uyg.Saat.Advance(TimeSpan.FromHours(1)); await c.Gonder("/api/gorev/topla");   // üretim + görev katkısı 100'ü aşar → +1 puan → 300
+        uyg.Saat.Advance(TimeSpan.FromHours(1)); await c.Gonder("/api/gorev/topla");   // üretim + görev katkısı → 300 puan
         var k = await Koyum(c);
         Assert.Equal(300, k.GetProperty("gelisim").GetInt32());
+        Assert.Equal("cag1", k.GetProperty("cag").GetString());                       // görev yapmak çağı hemen atlatmaz: çağ yalnızca yıl sonunda değerlendirilir
+        await Duzenle(odaId, o => o.YilUretimi = 1000);
+        uyg.Saat.Advance(TimeSpan.FromHours(170));
+        k = await Koyum(c);
         Assert.Equal("cag2", k.GetProperty("cag").GetString());
     }
 
@@ -618,9 +623,8 @@ public class GorevTestleri(Uygulama uyg)
         await Duzenle(odaId, o => { o.Cag = "cag2"; o.GelisimPuani = 650; o.Kesifler = ["tarim", "evcil", "comlek", "mizrak", "kerpic", "maden"]; });
         var once = await sef.Gonder("/api/sef/meslek", new { hedef = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("uyeler").EnumerateArray().Single(u => !u.GetProperty("sef").GetBoolean()).GetProperty("ad").GetString(), meslek = "madenci" });
         Assert.Equal(HttpStatusCode.Conflict, once.StatusCode); Assert.Contains("henüz açılmadı", (await once.Json()).GetProperty("hata").GetString());
-        await Duzenle(odaId, o => { o.GelisimPuani = 700; o.Kesifler = [.. o.Kesifler, "tunc"]; });
-        await c.Gonder("/api/gorev/basla", new { kod = "meyve" });
-        uyg.Saat.Advance(TimeSpan.FromHours(1.1)); await c.Gonder("/api/gorev/topla");
+        await Duzenle(odaId, o => { o.GelisimPuani = 700; o.Kesifler = [.. o.Kesifler, "tunc"]; o.YilUretimi = 1000; });
+        await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));                    // çağ yıl sonunda değerlendirilir
         var k = await Koyum(c);
         Assert.Equal("cag3", k.GetProperty("cag").GetString());
         Assert.Equal("Tunç Çağı", k.GetProperty("cagAdi").GetString());
@@ -638,8 +642,8 @@ public class GorevTestleri(Uygulama uyg)
     {
         var (c, _, odaId, _) = await Koy("avci");
         await Duzenle(odaId, o => { o.Cag = "cag2"; o.GelisimPuani = 900; o.Kesifler = ["tarim", "evcil"]; });   // tunç keşfi yok
-        await c.Gonder("/api/gorev/basla", new { kod = "kucuk_av" });
-        uyg.Saat.Advance(TimeSpan.FromHours(1.1)); await c.Gonder("/api/gorev/topla");
+        await Duzenle(odaId, o => o.YilUretimi = 1000);
+        await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));
         Assert.Equal("cag2", (await Koyum(c)).GetProperty("cag").GetString());
     }
 
@@ -676,6 +680,61 @@ public class GorevTestleri(Uygulama uyg)
         await sef.Gonder("/api/bina-oylama/ac");
         var sonra = (await (await sef.GetAsync("/api/koy")).Json()).GetProperty("binaOylamasi").GetProperty("secenekler").EnumerateArray().Select(x => x.GetProperty("tur").GetString()).ToArray();
         Assert.Contains("sur", sonra);
+    }
+
+    // ---------- çağ atlama koşulları ----------
+    [Fact]
+    public async Task Cag_atlamak_icin_yillik_uretim_gerekir_eksikse_kronikte_sebep_yazar()
+    {
+        var (c, _, odaId, sef) = await Koy("oduncu");
+        await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 400; o.YilUretimi = 0; });
+        await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));
+        var k = await Koyum(c);
+        Assert.Equal("cag1", k.GetProperty("cag").GetString());                      // gelişim ve keşif tamam ama o yıl hiç üretim yok
+        var kronik = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("kronik").EnumerateArray().Select(x => x.GetProperty("metin").GetString()).ToArray();
+        Assert.Contains(kronik, m => m!.Contains("çağ atlamak için") && m.Contains("üretim"));
+        await Duzenle(odaId, o => o.YilUretimi = 1000); uyg.Saat.Advance(TimeSpan.FromHours(170));
+        Assert.Equal("cag2", (await Koyum(c)).GetProperty("cag").GetString());      // ertesi yıl yeterli üretimle geçti
+    }
+
+    [Fact]
+    public async Task Cok_savas_kaybeden_ya_da_morali_dusuk_topluluk_cag_atlamaz()
+    {
+        var (c, _, odaId, _) = await Koy("oduncu");
+        await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 400; o.YilUretimi = 1000; o.YilSavasKaybi = 2; });
+        await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));
+        Assert.Equal("cag1", (await Koyum(c)).GetProperty("cag").GetString());      // o yıl 2 savaş kaybı
+        await Duzenle(odaId, o => { o.YilUretimi = 1000; o.YilSavasKaybi = 1; o.Moral = 30; o.Yiyecek = 500; o.Odun = 500; }); uyg.Saat.Advance(TimeSpan.FromHours(170));
+        Assert.Equal("cag1", (await Koyum(c)).GetProperty("cag").GetString());      // moral 30 (+ yıl sonu etkisi) hâlâ 40'ın altında
+        await Duzenle(odaId, o => { o.YilUretimi = 1000; o.YilSavasKaybi = 0; o.Moral = 90; o.Yiyecek = 500; o.Odun = 500; }); uyg.Saat.Advance(TimeSpan.FromHours(170));
+        Assert.Equal("cag2", (await Koyum(c)).GetProperty("cag").GetString());
+    }
+
+    [Fact]
+    public async Task Bir_cag_atlandiktan_sonra_24_saat_gecmeden_bir_sonrakine_gecilmez()
+    {
+        var (c, _, odaId, _) = await Koy("oduncu");
+        var simdi = uyg.Saat.GetUtcNow();
+        await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 400; o.YilUretimi = 1000; o.SonCagGecisi = simdi.AddHours(200); });   // yeni çağ atlanmış sayılır
+        await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));
+        Assert.Equal("cag1", (await Koyum(c)).GetProperty("cag").GetString());      // son geçişten 24 saat dolmadı
+        await Duzenle(odaId, o => o.YilUretimi = 1000); uyg.Saat.Advance(TimeSpan.FromHours(170));
+        Assert.Equal("cag2", (await Koyum(c)).GetProperty("cag").GetString());
+    }
+
+    [Fact]
+    public async Task Koy_ekrani_sonraki_cag_icin_kosul_durumunu_gosterir()
+    {
+        var (c, _, odaId, _) = await Koy("oduncu");
+        await Duzenle(odaId, o => { o.GelisimPuani = 120; o.YilUretimi = 30; o.Kesifler = ["tarim"]; });
+        var h = (await (await c.GetAsync("/api/koy")).Json()).GetProperty("cagHedefi");
+        Assert.Equal("Cilalı Taş Çağı", h.GetProperty("sonraki").GetProperty("ad").GetString());
+        Assert.Equal(120, h.GetProperty("gelisim").GetProperty("mevcut").GetInt32()); Assert.Equal(300, h.GetProperty("gelisim").GetProperty("hedef").GetInt32());
+        Assert.Equal(30, h.GetProperty("uretim").GetProperty("mevcut").GetDecimal()); Assert.True(h.GetProperty("uretim").GetProperty("hedef").GetDecimal() > 30);
+        Assert.Equal(1, h.GetProperty("savasKaybi").GetProperty("enCok").GetInt32());
+        var kesifler = h.GetProperty("kesifler").EnumerateArray().ToDictionary(x => x.GetProperty("kod").GetString()!, x => x.GetProperty("yapildi").GetBoolean());
+        Assert.True(kesifler["tarim"]); Assert.False(kesifler["evcil"]);
+        Assert.False(h.GetProperty("hazir").GetBoolean());
     }
 
     [Fact]

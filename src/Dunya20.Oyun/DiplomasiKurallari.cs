@@ -186,6 +186,7 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         yenilen.Yiyecek -= yiyecek; yenilen.Odun -= odun; kazanan.Yiyecek += yiyecek; kazanan.Odun += odun;
         yenilen.Kalkan = simdi + KalkanSuresi; yenilen.OrduGucu *= 0.7m; kazanan.OrduGucu *= kazanan == a ? 1m - 0.15m * tk.Kayip : 0.85m;
         if (a != kazanan) a.OrduGucu *= Math.Min(1m, 1m - 0.3m * (tk.Kayip - 1m));          // baskın saldırıda yenilen saldırgan ek kayıp verir
+        yenilen.YilSavasKaybi++; yenilen.GelisimPuani = Math.Max(0, yenilen.GelisimPuani - 25);     // yenilgi gelişimi geriletir ve yıllık karneye yazılır
         await Yarala(yenilen, 0.3m);                                                    // yenilenin askerlerinin %30'u yaralanır
         await Yarala(a, tk.Yarali);                                                     // baskın saldırıda saldıranın askerleri de yaralanabilir
         yenilen.Moral = Math.Max(0, yenilen.Moral - 10); kazanan.Moral = Math.Min(100, kazanan.Moral + 5);

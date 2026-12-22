@@ -56,7 +56,6 @@ public sealed class BinaOylamaKurallari(DunyaDb db, TimeProvider saat)
         { db.Kronikler.Add(new Kronik { OdaId = v.OdaId, Metin = $"Halk {k.Ad} keşfini seçti ama koşullar yetmedi; keşif yapılmadı.", Zaman = zaman }); return; }
         oda.KesifPuani -= k.Bedel; oda.Kesifler = [.. oda.Kesifler, k.Kod]; oda.GelisimPuani += 15;
         db.Kronikler.Add(new Kronik { OdaId = v.OdaId, Metin = $"Halk oyladı, keşif yapıldı: {k.Ad} ({kazanan.Oy} oy).", Zaman = zaman });
-        if (KoyKurallari.CagKontrolu(oda) is { } m) db.Kronikler.Add(new Kronik { OdaId = v.OdaId, Metin = m, Zaman = zaman });
     }
 
     async Task<(Sonuc? hata, Oyuncu? oyuncu, Oda? oda)> Uye(Guid kim)

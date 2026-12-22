@@ -182,6 +182,14 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             oda.Moral = Math.Clamp(oda.Moral + moral, 0, 100);
             oda.Suru = Math.Min(1m, oda.Suru + 0.08m);                                  // sürü yılda biraz toparlanır
             Yaz(odaId, $"{oda.Yil}. yıl kapandı: {(aclik ? "KITLIK! " : "")}{(soguk ? "Odun yetmedi. " : "")}yiyecek {oda.Yiyecek:0}, odun {oda.Odun:0}, moral {oda.Moral:0}.");
+            // çağ değerlendirmesi: yalnızca yıl sonunda; üretim, savaş kaybı, moral, gelişim, keşif ve bekleme birlikte aranır
+            if (SonrakiCag(oda) is { } sonraki)
+            {
+                var eksik = CagEksikleri(oda, sonraki, halk, YilSuresi, simdi);
+                if (eksik.Count == 0) { oda.Cag = sonraki.Kod; oda.SonCagGecisi = simdi; Yaz(odaId, $"Kabile yeni bir çağa geçti: {sonraki.Ad}! Köy dönüşüyor, yeni meslekler açıldı."); }
+                else if (oda.GelisimPuani >= sonraki.Esik) Yaz(odaId, $"{sonraki.Ad} için çağ atlamak için eksik: {string.Join(", ", eksik)}.");
+            }
+            oda.YilUretimi = 0; oda.YilSavasKaybi = 0;
             oda.Yil++;
         }
         oda.YilBaslangic = simdi - baslangic >= YilSuresi ? simdi : baslangic;           // çok eski kabilede birikmiş yıllar silinir
@@ -266,12 +274,12 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 Yaz(oda.Id, $"{BinaAdi(b.Tur)} {b.Seviye}. seviyeye çıktı.");
                 break;
         }
+        oda.YilUretimi += uretim > 0 ? uretim : 6m * (decimal)t.Saat;                   // çağ atlama için yıllık üretim değeri (kaynak yoksa hizmet değeri)
         uretim += GorevGelisimi + GorevGelisimiSaat * (decimal)t.Saat;                  // her tamamlanan görev, mesleği ne olursa olsun gelişime katkı verir
         oda.UretimSayaci += uretim;
         var yeni = (int)(oda.UretimSayaci / 100);
         oda.GelisimPuani += yeni; oda.UretimSayaci -= yeni * 100;
         if (g.Kod == "bina_yukselt") oda.YukseltHedefi = null;     // emir yerine getirildi; sıradaki bina için yeni oylama gerekir
-        CagKontrol(oda);
         g.Toplandi = true;
         if (t.Kod is "yara_sar" or "ilac_kaynat" or "hasta_bak" or "ameliyat")                                      // şifacı hastaları iyileştirir
         {
@@ -287,13 +295,31 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         return Sonuc.Ok;
     }
 
+    object CagHedefiDto(Oda oda, int yasayan, DateTimeOffset simdi)
+    {
+        if (SonrakiCag(oda) is not { } n) return new { sonraki = (object?)null, hazir = false };
+        var hedef = UretimHedefi(yasayan, YilSuresi);
+        var eksik = CagEksikleri(oda, n, yasayan, YilSuresi, simdi);
+        var bekle = oda.SonCagGecisi is { } g && simdi - g < MinCagAraligi ? Math.Ceiling((MinCagAraligi - (simdi - g)).TotalHours) : 0;
+        return new
+        {
+            sonraki = new { kod = n.Kod, ad = n.Ad },
+            gelisim = new { mevcut = oda.GelisimPuani, hedef = n.Esik },
+            kesifler = n.Kesifler.Select(k => new { kod = k, ad = Kesifler.Bul(k)?.Ad ?? k, yapildi = oda.Kesifler.Contains(k) }),
+            uretim = new { mevcut = oda.YilUretimi, hedef },
+            savasKaybi = new { mevcut = oda.YilSavasKaybi, enCok = EnCokSavasKaybi },
+            moral = new { mevcut = oda.Moral, enAz = EnAzMoral },
+            bekleme = new { kalanSaat = bekle },
+            yilSonu = oda.YilBaslangic + YilSuresi,
+            hazir = eksik.Count == 0,
+        };
+    }
+
     public static string BinaAdi(string tur) => tur switch
     {
         "ambar" => "Ambar", "av_kulubesi" => "Av kulübesi", "odunluk" => "Odunluk", "sifaci_cadiri" => "Şifacı çadırı",
         "tas_atolyesi" => "Taş atölyesi", "gozcu_kulesi" => "Gözcü kulesi", "kisla" => "Kışla", "elcilik" => "Elçilik çadırı", "sur" => "Sur", _ => tur,
     };
-
-    void CagKontrol(Oda oda) { if (CagKontrolu(oda) is { } m) Yaz(oda.Id, m); }
 
     /// <summary>Çağlar: bir çağa geçmek için gelişim puanı eşiği ve gereken keşifler.</summary>
     public static readonly (string Kod, string Ad, int Esik, string[] Kesifler)[] Caglar =
@@ -303,17 +329,27 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         ("cag7", "Sanayi Çağı", 2800, ["fabrika"]), ("cag8", "Günümüz", 3600, ["elektrik"]),
     ];
 
-    /// <summary>Eşik ve keşifler tamsa odanın çağını ilerletir (art arda atlayabilir) ve kronik metnini döndürür.</summary>
-    public static string? CagKontrolu(Oda oda)
+    /// <summary>Çağ atlama koşulları: yıl sonunda hepsi birden sağlanmalı.</summary>
+    public const int EnCokSavasKaybi = 1, EnAzMoral = 40, UretimHedefiKisiGun = 6;
+    public static readonly TimeSpan MinCagAraligi = TimeSpan.FromHours(24);
+
+    public static (string Kod, string Ad, int Esik, string[] Kesifler)? SonrakiCag(Oda oda) =>
+        Caglar.Where(c => Meslekler.CagSirasi(c.Kod) == Meslekler.CagSirasi(oda.Cag) + 1).Select(c => ((string, string, int, string[])?)c).FirstOrDefault();
+
+    public static decimal UretimHedefi(int yasayan, TimeSpan yilSuresi) => yasayan * UretimHedefiKisiGun * (decimal)Math.Max(1, yilSuresi.TotalDays);
+
+    /// <summary>Eksik kalan çağ koşullarını (boşsa hepsi tamam) metin olarak döndürür.</summary>
+    public static List<string> CagEksikleri(Oda oda, (string Kod, string Ad, int Esik, string[] Kesifler) n, int yasayan, TimeSpan yilSuresi, DateTimeOffset simdi)
     {
-        string? mesaj = null;
-        while (Caglar.FirstOrDefault(c => Meslekler.CagSirasi(c.Kod) == Meslekler.CagSirasi(oda.Cag) + 1) is { Kod: not null } sonraki
-               && oda.GelisimPuani >= sonraki.Esik && sonraki.Kesifler.All(oda.Kesifler.Contains))
-        {
-            oda.Cag = sonraki.Kod;
-            mesaj = $"Kabile yeni bir çağa geçti: {sonraki.Ad}! Köy dönüşüyor, yeni meslekler açıldı.";
-        }
-        return mesaj;
+        var eksik = new List<string>();
+        if (oda.GelisimPuani < n.Esik) eksik.Add($"gelişim ({oda.GelisimPuani}/{n.Esik})");
+        foreach (var k in n.Kesifler.Where(k => !oda.Kesifler.Contains(k))) eksik.Add($"keşif: {Kesifler.Bul(k)?.Ad ?? k}");
+        var hedef = UretimHedefi(yasayan, yilSuresi);
+        if (oda.YilUretimi < hedef) eksik.Add($"üretim ({oda.YilUretimi:0}/{hedef:0})");
+        if (oda.YilSavasKaybi > EnCokSavasKaybi) eksik.Add($"savaş kaybı ({oda.YilSavasKaybi}; en çok {EnCokSavasKaybi})");
+        if (oda.Moral < EnAzMoral) eksik.Add($"moral ({oda.Moral:0}/{EnAzMoral})");
+        if (oda.SonCagGecisi is { } g && simdi - g < MinCagAraligi) eksik.Add("bekleme (son çağ atlamadan en az 24 saat geçmeli)");
+        return eksik;
     }
 
     // ---------- şef: keşif ve yükseltme hedefi (halk oylaması gelene kadar şef seçer) ----------
@@ -371,12 +407,13 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         {
             oda = new
             {
-                yil = oda.Yil, yilBitis = oda.YilBaslangic + YilSuresi, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = Caglar.FirstOrDefault(c => Meslekler.CagSirasi(c.Kod) == Meslekler.CagSirasi(oda.Cag) + 1).Esik is var e and > 0 ? e : oda.GelisimPuani, cagAdi = Caglar.First(c => c.Kod == oda.Cag).Ad, hazine = oda.Hazine,
+                yil = oda.Yil, yilBitis = oda.YilBaslangic + YilSuresi, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = SonrakiCag(oda)?.Esik ?? oda.GelisimPuani, cagAdi = Caglar.First(c => c.Kod == oda.Cag).Ad, hazine = oda.Hazine,
                 yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
                 barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
                 orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
+            cagHedefi = CagHedefiDto(oda, uyeler.Count(u => u.Durum != "ata"), simdi),
             olasiliklar = OlayTablosu.Where(x => x.Yil >= SezonYili(oda.Yil)).Select(x => new { yil = x.Yil, ad = x.Ad, olasilik = (int)(x.Ihtimal * 100) }),
             diplomasi = oda.SefId == kim ? await diplomasi.DurumAsync(oda) : DiplomasiKurallari.Bos(),
             ben = new

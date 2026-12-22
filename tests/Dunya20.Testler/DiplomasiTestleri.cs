@@ -141,7 +141,7 @@ public class DiplomasiTestleri(Uygulama uyg)
     public async Task Savas_zayif_saldirgan_yenilirse_kendisi_kaybeder()
     {
         var (a, aId, _) = await Kabile(); var (b, bId, _) = await Kabile();
-        await Duzenle(aId, o => { o.OrduGucu = 2; o.DiplomasiPuani = 20; o.Yiyecek = 100; });
+        await Duzenle(aId, o => { o.OrduGucu = 2; o.DiplomasiPuani = 20; o.Yiyecek = 100; o.GelisimPuani = 100; });
         await Duzenle(bId, o => { o.OrduGucu = 80; o.Yiyecek = 10; });
         uyg.Zar.Deger = 0.5;
         try
@@ -150,6 +150,9 @@ public class DiplomasiTestleri(Uygulama uyg)
             Assert.Equal(80, Say(await Oda(a), "yiyecek"));                                                      // saldırgan %20 yiyecek kaybetti
             Assert.Equal(30, Say(await Oda(b), "yiyecek"));
             Assert.True((await Dip(a)).GetProperty("kalkanBitis").ValueKind != JsonValueKind.Null);             // yenilen saldırgan da kalkan alır
+            var h = (await (await a.GetAsync("/api/koy")).Json());
+            Assert.Equal(1, h.GetProperty("cagHedefi").GetProperty("savasKaybi").GetProperty("mevcut").GetInt32());     // kayıp yıllık karneye yazıldı
+            Assert.Equal(75, h.GetProperty("oda").GetProperty("gelisim").GetInt32());                                   // yenilgi gelişimi 25 puan düşürdü
         }
         finally { uyg.Zar.Deger = 0.9; }
     }

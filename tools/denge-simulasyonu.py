@@ -55,7 +55,8 @@ def simule(N=10,hak=2,aktif=0.8,seed=1):
             break
         # yan keşifler
         nxt=era+1
-        if nxt<=8 and gp>=ESIK[nxt-2] and all(k in done for k in GEREK[nxt]): era=nxt; sonuc[era]=day
+        # çağ yalnızca yıl sonunda (7 günde bir) değerlendirilir; üretim hedefi kişi başı günde 6 birimdir ve aktif oyuncular genelde aşar
+        if day%7==0 and nxt<=8 and gp>=ESIK[nxt-2] and all(k in done for k in GEREK[nxt]): era=nxt; sonuc[era]=day
     return sonuc
 for N in (5,10,20):
     r=[simule(N,seed=s) for s in range(5)]
