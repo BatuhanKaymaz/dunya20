@@ -73,8 +73,8 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         return Sonuc.Ok;
     }
 
-    /// <summary>Şef tek hamlede, açık görevi olmayan her üyeye mesleğinin ilk uygun görevini verir; 7 saatte bir.</summary>
-    public async Task<Sonuc> EkipGoreviAsync(Guid kim)
+    /// <summary>Şef tek hamlede, açık görevi olmayan her üyeye görev verir (meslek başına seçtiği, yoksa ilk uygun görev); 7 saatte bir.</summary>
+    public async Task<Sonuc> EkipGoreviAsync(Guid kim, Dictionary<string, string>? secimler = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         var (hata, oda) = await Sef(kim);
@@ -87,9 +87,12 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         var verilen = 0;
         foreach (var u in uyeler)
         {
-            foreach (var g in GorevTanimlari.Mesleginki(u.Meslek))
+            // şef bu mesleğe görev seçtiyse yalnız o denenir; seçmediyse mesleğin ilk uygun görevi verilir
+            var adaylar = secimler is not null && secimler.TryGetValue(u.Meslek, out var secilen) && !string.IsNullOrEmpty(secilen)
+                ? [secilen] : GorevTanimlari.Mesleginki(u.Meslek).Select(g => g.Kod).ToList();
+            foreach (var kod in adaylar)
             {
-                var r = await GorevBaslat(u, oda, g.Kod);
+                var r = await GorevBaslat(u, oda, kod);
                 if (r.Tamam) { verilen++; break; }
             }
         }
@@ -247,6 +250,11 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             },
             uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek }),
             meslekler = Meslekler.Katalog.Where(m => m.Cag <= Meslekler.CagSirasi(oda.Cag)).Select(m => new { kod = m.Kod, ad = m.Ad, cag = m.Cag }),
+            ekipSecenekleri = oda.SefId != kim ? [] : uyeler.Where(u => u.Meslek != Meslekler.Sef).GroupBy(u => u.Meslek).Select(gr => new
+            {
+                meslek = gr.Key, kisi = gr.Count(),
+                gorevler = GorevTanimlari.Mesleginki(gr.Key).Select(g => new { kod = g.Kod, ad = g.Ad, saat = g.Saat, kilit = g.Kesif is { } kk && !oda.Kesifler.Contains(kk) }),
+            }).ToList<object>(),
             binaOylamasi = await binaOylama.DurumAsync(odaId, kim),
             binalar = GorevTanimlari.BinaTurleri.Select(t => new { tur = t, ad = BinaAdi(t), seviye = Seviye(binalar, t), maks = MaxSeviye }),
             kesifAgaci = Kesifler.Hepsi.Select(k => new { k.Kod, k.Ad, k.Bedel, k.OnKosul, k.Etki, yapildi = oda.Kesifler.Contains(k.Kod) }),

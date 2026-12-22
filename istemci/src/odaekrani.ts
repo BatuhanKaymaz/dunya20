@@ -12,7 +12,7 @@ const ETKI: Record<string, string> = {
   odunluk: "Odun görevlerinin ödülü her seviyede +%10.", sifaci_cadiri: "Şifacıların çadırı; yaralıların iyileşmesi hızlanır.",
   tas_atolyesi: "Alet yapımının keşif puanı her seviyede +%10.", gozcu_kulesi: "Seferlerin riskini azaltır, baskında savunma sağlar.", elcilik: "Şef ve elçilerin çalıştığı çadır; diplomasi görevlerinin ödülü her seviyede +%10.", kisla: "Askerlerin talim yeri; talim ve devriye ödülü her seviyede +%10. Savaş gücünü belirler.",
 };
-type Cekmece = "gorev" | "bina" | "sohbet" | "ses" | "kabile" | "kesif" | "sef";
+type Cekmece = "gorev" | "bina" | "sohbet" | "ses" | "kabile" | "kesif" | "sef" | "ekip";
 const RAY: [Cekmece, string, string][] = [["gorev", "📋", "Görevler"], ["bina", "🏗", "Binalar"], ["sohbet", "💬", "Sohbet"], ["ses", "🎙", "Ses"], ["kabile", "👥", "Kabile"], ["kesif", "✨", "Keşif"], ["sef", "⚙", "Şef"]];
 
 /** Kaydırmasız, tam ekran oyun: 3D köy sahnesi ve üzerinde yüzen paneller. Bir kez kurulur, durum geldikçe güncellenir. */
@@ -27,6 +27,7 @@ export class OdaEkrani {
   private rayDugme = new Map<Cekmece, HTMLButtonElement>();
   private hata = h("p", { sinif: "hata", role: "alert" });
   private acik: Cekmece | null = null;
+  private ekipSecim: Record<string, string> = {};
   private secili: string | null = null;
   private o: Oda | null = null;
   private k: Koy | null = null;
@@ -59,6 +60,7 @@ export class OdaEkrani {
     else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "bina") this.icerik.replaceChildren(k ? this.binalar(k) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "kabile") this.icerik.replaceChildren(...this.kabile(o), this.hata);
+    else if (this.acik === "ekip") this.icerik.replaceChildren(k ? this.ekip(k) : h("p"), this.hata);
     else if (this.acik === "kesif") this.icerik.replaceChildren(k ? this.kesif(k) : h("p"), this.hata);
     else this.icerik.replaceChildren(...this.sef(o), this.hata);
   }
@@ -120,6 +122,25 @@ export class OdaEkrani {
       h("h2", null, "Kronik"), h("ul", { sinif: "liste" }, ...o.kronik.map((kr) => h("li", null, kr.metin)))];
   }
 
+  /// <summary>Şef her meslek için görev seçer; "Dağıt" ile açık görevi olmayan herkese başlatılır.</summary>
+  private ekip(k: Koy): HTMLElement {
+    const secenekler = k.ekipSecenekleri ?? [];
+    const satirlar = secenekler.map((e) => {
+      const sec = h("select", { "aria-label": (MESLEKLER[e.meslek] ?? e.meslek) + " görevi", onchange: () => { this.ekipSecim[e.meslek] = (sec as HTMLSelectElement).value; } },
+        ...e.gorevler.map((g) => h("option", { value: g.kod, disabled: g.kilit, selected: g.kod === (this.ekipSecim[e.meslek] ?? e.gorevler.find((x) => !x.kilit)?.kod) }, `${g.ad} · ${g.saat} sa${g.kilit ? " (kilitli)" : ""}`)));
+      return h("li", null, h("span", { sinif: "kim" }, `${MESLEKLER[e.meslek] ?? e.meslek} (${e.kisi})`), sec);
+    });
+    return h("div", { style: "display:grid;gap:12px" }, h("h2", null, "Ekibe görev ver"),
+      h("p", { sinif: "not" }, "Her meslek için görevi sen seç. Açık görevi olmayan herkese başlatılır; günlük hakkı bitenler ve ambarı yetmeyen görevler atlanır. 7 saatte bir verilebilir."),
+      satirlar.length ? h("ul", { sinif: "liste" }, ...satirlar) : h("p", { sinif: "not" }, "Ekipte henüz görev alacak üye yok."),
+      h("button", { disabled: !k.oda.ekipEmriHazir || !satirlar.length, onclick: () => {
+        const secimler: Record<string, string> = {};
+        for (const e of secenekler) secimler[e.meslek] = this.ekipSecim[e.meslek] ?? e.gorevler.find((x) => !x.kilit)?.kod ?? "";
+        void this.islem("/api/sef/ekip-gorevi", { secimler });
+      } }, k.oda.ekipEmriHazir ? "📣 Dağıt" : "Ekip emri bekleniyor"),
+      !k.oda.ekipEmriHazir && h("small", { sinif: "not" }, "Sonraki ekip emri: ", h("b", { "data-bitis": k.oda.ekipEmriBitis ?? "", "data-fark": String(new Date(k.sunucuSaati).getTime() - Date.now()) }, "")));
+  }
+
   private kesif(k: Koy): HTMLElement {
     return h("div", null, h("h2", null, "Keşif ağacı"), h("p", { sinif: "not" }, k.oda.benSef ? "Puan yetince keşfi şef seçer (halk oylaması sonraki aşamada)." : "Keşfi şef seçer. Alet yapımıyla puan birikir."),
       h("ul", { sinif: "liste" }, ...k.kesifAgaci.map((x) => {
@@ -163,7 +184,7 @@ export class OdaEkrani {
           oy ? h("button", { sinif: "kucuk", onclick: () => this.ac("bina") }, "🗳 Anketi gör / oy ver")
             : h("button", { sinif: "kucuk", disabled: !!k.oda.yukseltHedefi, onclick: () => this.islem("/api/bina-oylama/ac") }, k.oda.yukseltHedefi ? "🗳 Emir bekliyor" : "🗳 Bina anketi aç"),
           h("button", { sinif: "kucuk", disabled: !k.oda.toplantiHazir, onclick: () => this.islem("/api/sef/toplanti") }, k.oda.toplantiHazir ? "🕊 Toplantı yap" : "🕊 Toplantı: bekle"),
-          h("button", { sinif: "kucuk", disabled: !k.oda.ekipEmriHazir, onclick: () => this.islem("/api/sef/ekip-gorevi") }, k.oda.ekipEmriHazir ? "📣 Tüm ekibe görev ver" : "📣 Ekip emri: bekle"),
+          h("button", { sinif: "kucuk", onclick: () => this.ac("ekip") }, "📣 Ekibe görev ver"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kesif") }, "✨ Keşif seç"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kabile") }, "👥 Meslek ver")),
         h("small", { sinif: "not", hidden: k.oda.toplantiHazir }, "Sonraki toplantı: ", h("b", { "data-bitis": k.oda.toplantiBitis ?? "", "data-fark": String(fark) }, "")),

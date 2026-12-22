@@ -294,6 +294,20 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Sef_ekip_gorevinde_meslek_icin_gorev_secebilir_yanlis_secim_uygulanmaz()
+    {
+        var (oduncu, _, _, sef) = await Koy("oduncu");
+        var sec = (await (await sef.GetAsync("/api/koy")).Json()).GetProperty("ekipSecenekleri").EnumerateArray().Single();
+        Assert.Equal("oduncu", sec.GetProperty("meslek").GetString());
+        Assert.Contains(sec.GetProperty("gorevler").EnumerateArray(), g => g.GetProperty("kod").GetString() == "ates_nobeti");
+        Assert.Equal(0, (await (await oduncu.GetAsync("/api/koy")).Json()).GetProperty("ekipSecenekleri").GetArrayLength());   // yalnız şefe görünür
+        var yanlis = await sef.Gonder("/api/sef/ekip-gorevi", new { secimler = new Dictionary<string, string> { ["oduncu"] = "kucuk_av" } });   // avcı görevi oduncuya verilemez
+        Assert.Equal(HttpStatusCode.Conflict, yanlis.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi", new { secimler = new Dictionary<string, string> { ["oduncu"] = "ates_nobeti" } })).StatusCode);
+        Assert.Equal("ates_nobeti", (await (await oduncu.GetAsync("/api/koy")).Json()).GetProperty("acikGorev").GetProperty("kod").GetString());
+    }
+
+    [Fact]
     public async Task Ekip_gorevi_kimse_baslayamiyorsa_bekleme_baslatmaz()
     {
         var (avci, _, _, sef) = await Koy("avci");
