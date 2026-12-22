@@ -91,6 +91,8 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar)
             case "kesif": oda.KesifPuani += t.Odul * carpan; break;
             case "barinak": oda.Barinak += 1; break;
             case "moral": oda.Moral = Math.Min(100, oda.Moral + t.Odul); break;
+            case "ordu": oda.OrduGucu += t.Odul * carpan; break;
+            case "devriye": oda.OrduGucu += t.Odul * carpan; oda.Moral = Math.Min(100, oda.Moral + 1); break;
             case "ipucu": oda.Ipucu = "Gözcüler ufku taradı: şimdilik yaklaşan bir tehlike görünmüyor."; break;
             case "sefer":
                 if (zar.Sonraki() < 0.2) Yaz(oda.Id, $"{ad} seferden eli boş döndü.");
@@ -117,7 +119,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar)
     public static string BinaAdi(string tur) => tur switch
     {
         "ambar" => "Ambar", "av_kulubesi" => "Av kulübesi", "odunluk" => "Odunluk", "sifaci_cadiri" => "Şifacı çadırı",
-        "tas_atolyesi" => "Taş atölyesi", "gozcu_kulesi" => "Gözcü kulesi", _ => tur,
+        "tas_atolyesi" => "Taş atölyesi", "gozcu_kulesi" => "Gözcü kulesi", "kisla" => "Kışla", _ => tur,
     };
 
     void CagKontrol(Oda oda)
@@ -191,6 +193,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar)
                 yil = oda.Yil, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = CagPuani,
                 yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
                 barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
+                orduGucu = oda.OrduGucu, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
             binalar = GorevTanimlari.BinaTurleri.Select(t => new { tur = t, ad = BinaAdi(t), seviye = Seviye(binalar, t), maks = MaxSeviye }),

@@ -167,6 +167,41 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Asker_mesleginin_kendi_gorevleri_ve_kisla_vardir()
+    {
+        var (c, _, _) = await Koy("asker");
+        var koy = await (await c.GetAsync("/api/koy")).Json();
+        Assert.Equal(new[] { "talim", "devriye" }, koy.GetProperty("gorevler").EnumerateArray().Select(g => g.GetProperty("kod").GetString()).ToArray());
+        Assert.Contains(koy.GetProperty("binalar").EnumerateArray(), b => b.GetProperty("tur").GetString() == "kisla");
+        Assert.Equal(1, koy.GetProperty("oda").GetProperty("askerSayisi").GetInt32());
+        Assert.Equal(0, Say(koy.GetProperty("oda"), "orduGucu"));
+    }
+
+    [Fact]
+    public async Task Talim_orduyu_guclendirir_kisla_seviyesi_carpar_ve_yiyecek_harcar()
+    {
+        var (c, _, odaId) = await Koy("asker");
+        using (var k = uyg.Services.CreateScope())
+        {
+            var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+            db.Binalar.Add(new Bina { OdaId = odaId, Tur = "kisla", Seviye = 2 });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/gorev/basla", new { kod = "talim" })).StatusCode);
+        Assert.Equal(23, Say(await Koyum(c), "yiyecek"));                    // 25 - 2
+        uyg.Saat.Advance(TimeSpan.FromHours(4)); await c.Gonder("/api/gorev/topla");
+        Assert.Equal(3.6m, Say(await Koyum(c), "orduGucu"));                  // 3 × (1 + 2 × 0,10)
+    }
+
+    [Fact]
+    public async Task Askerlik_yalniz_asker_gorevlerini_acar_ve_kisla_hedef_olabilir()
+    {
+        var (c, _, _) = await Koy("avci");
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.Gonder("/api/gorev/basla", new { kod = "talim" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/sef/yukselt", new { tur = "kisla" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Koy_yalniz_oda_uyesine_gorunur_ve_gorev_listesi_mesleğe_ozeldir()
     {
         var (c, _, _) = await Yardim.Uye(uyg);

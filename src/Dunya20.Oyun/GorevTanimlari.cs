@@ -6,7 +6,7 @@ public record GorevTanimi(string Kod, string Meslek, string Ad, double Saat, str
 
 public static class GorevTanimlari
 {
-    public static readonly string[] BinaTurleri = ["ambar", "av_kulubesi", "odunluk", "sifaci_cadiri", "tas_atolyesi", "gozcu_kulesi"];
+    public static readonly string[] BinaTurleri = ["ambar", "av_kulubesi", "odunluk", "sifaci_cadiri", "tas_atolyesi", "gozcu_kulesi", "kisla"];
 
     public static readonly GorevTanimi[] Hepsi =
     [
@@ -21,6 +21,8 @@ public static class GorevTanimlari
         new("tas_kir", "tasusta", "Taş kır", 1, "tas", 6, Aciklama: "İnşaat ve aletler için taş."),
         new("alet_yap", "tasusta", "Alet yap", 4, "kesif", 2, "tas", 4, Bina: "tas_atolyesi", Aciklama: "Keşif puanı kazandırır."),
         new("gozculuk", "izci", "Gözcülük", 2, "ipucu", 0, Bina: "gozcu_kulesi", Aciklama: "Ufku tara; yaklaşan olaylar için ipucu al."),
+        new("talim", "asker", "Talim", 4, "ordu", 3, "yiyecek", 2, Bina: "kisla", Aciklama: "Kışlada silah ve savunma talimi yap. Ordunun gücü artar."),
+        new("devriye", "asker", "Devriye", 8, "devriye", 2, Bina: "kisla", Aciklama: "Köyün çevresinde nöbet tut: ordu güçlenir, kabilenin morali yükselir."),
         new("sefer", "izci", "Sefer", 8, "sefer", 0, Aciklama: "Yeni bölgeleri keşfet. %20 ihtimalle eli boş dönülür."),
     ];
 

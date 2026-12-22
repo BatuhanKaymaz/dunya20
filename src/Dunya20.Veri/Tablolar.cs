@@ -13,7 +13,7 @@ public class Kullanici : IdentityUser<Guid>
 public static class Meslekler
 {
     public const string Cirak = "cirak";
-    public static readonly string[] Hepsi = ["avci", "toplayici", "oduncu", "insaatci", "sifaci", "tasusta", "izci"];
+    public static readonly string[] Hepsi = ["avci", "toplayici", "oduncu", "insaatci", "sifaci", "tasusta", "izci", "asker"];
     public static bool Gecerli(string m) => Hepsi.Contains(m);
 }
 
@@ -53,6 +53,8 @@ public class Oda
     public decimal Moral { get; set; } = 70;
     public decimal Suru { get; set; } = 1;
     public int GelisimPuani { get; set; }
+    /// <summary>Askerlerin talim ve devriyeleriyle biriken savunma/saldırı gücü (savaşta kullanılacak).</summary>
+    public decimal OrduGucu { get; set; }
     /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
     public decimal UretimSayaci { get; set; }
     public List<string> Kesifler { get; set; } = [];
