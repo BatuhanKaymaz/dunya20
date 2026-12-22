@@ -214,7 +214,7 @@ export class OdaEkrani {
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/sustur", { hedef: u.ad, sustur: !u.susturuldu }) }, u.susturuldu ? "Sesini aç" : "Sustur"),
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/cikar", { hedef: u.ad }) }, "Çıkar")));
     };
-    return [h("h2", null, `Kabile (${o.uyeler.length}/${o.sinir})`), h("ul", { sinif: "liste" }, ...o.uyeler.map(uye)),
+    return [h("h2", null, `Kabile (${o.uyeler.length}/${o.sinir})`), h("ul", { sinif: "liste" }, ...o.uyeler.map(uye)), this.secimKutusu(),
       h("h2", null, "Kronik"), h("ul", { sinif: "liste" }, ...o.kronik.map((kr) => h("li", null, kr.metin)))];
   }
 
@@ -298,6 +298,25 @@ export class OdaEkrani {
       h("h3", null, "Komşu kabileler"), h("label", null, "Savaş taktiği", taktik), aramaKutusu, sonuclar,
       d.komsular.length ? h("div", { sinif: "ekip-meslek" }, h("h3", null, "Takas teklifi (1 puan)"), hedefSec, h("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:6px" }, verMik, verTur, isteMik, isteTur),
         h("button", { onclick: () => this.islem("/api/diplomasi/takas", { hedef: Number((hedefSec as HTMLSelectElement).value), verTur: (verTur as HTMLSelectElement).value, verMiktar: Number((verMik as HTMLInputElement).value), isteTur: (isteTur as HTMLSelectElement).value, isteMiktar: Number((isteMik as HTMLInputElement).value) }) }, "Takas teklif et")) : null);
+  }
+
+  /// <summary>Şef güvensizlik önergesi ve şef seçimi (kabile paneli).</summary>
+  private secimKutusu(): HTMLElement {
+    const k = this.k, s = k?.secim;
+    if (!k) return h("div");
+    const fark = new Date(k.sunucuSaati).getTime() - Date.now(), sefMi = k.oda.benSef;
+    if (s?.acik) {
+      const baslik = s.tip === "guven" ? "🗳 Güvensizlik önergesi: şef görevden alınsın mı?" : "🗳 Şef seçimi";
+      return h("div", { style: "display:grid;gap:8px" }, h("h2", null, baslik), h("p", { sinif: "bilgi" }, "Kalan: ", h("b", { "data-bitis": s.kapanis, "data-fark": String(fark) }, "")),
+        h("ul", { sinif: "liste" }, ...s.secenekler.map((x) => h("li", { sinif: s.benimOyum === x.id ? "bulundu" : "" }, h("span", { sinif: "kim" }, x.ad),
+          s.benimOyum ? h("small", { sinif: "not" }, `${x.oy ?? 0} oy${s.benimOyum === x.id ? " · senin oyun" : ""}`) : h("button", { sinif: "kucuk", onclick: () => this.islem("/api/secim/oy", { secim: x.id }) }, "Oy ver")))),
+        s.tip === "secim" && !s.adayim && !sefMi ? h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/secim/aday-ol") }, "Şef adayı ol") : null,
+        s.tip === "guven" ? h("small", { sinif: "not" }, "Katılımın en az yarısı oy verirse ve evet çoğunluktaysa şef seçimi açılır.") : null);
+    }
+    const son = s && !s.acik ? h("p", { sinif: "not" }, `Son oylama: ${s.tip === "guven" ? "güvensizlik önergesi" : "şef seçimi"} · ${({ kabul: "kabul edildi", reddedildi: "reddedildi", "katilim yetersiz": "katılım yetersiz", degismedi: "şef değişmedi" } as Record<string, string>)[s.sonuc ?? ""] ?? "yeni şef seçildi"}`) : null;
+    return h("div", { style: "display:grid;gap:6px" }, h("h2", null, "Şef güveni"), son,
+      sefMi ? h("p", { sinif: "not" }, "Kabile güvenini kaybederse üyeler önerge verebilir; ayrıca her 3 yılda bir dönem seçimi yapılır.")
+        : h("button", { sinif: "kucuk ikincil", onclick: () => { if (confirm("Şef için güvensizlik önergesi verilsin mi? Kabile 24 saat oylar.")) void this.islem("/api/secim/guven-ac"); } }, "Güvensizlik önergesi ver"));
   }
 
   /// <summary>Hesabım: e-posta adresi (doğrulama durumu), e-posta değiştirme ve şifre değiştirme.</summary>

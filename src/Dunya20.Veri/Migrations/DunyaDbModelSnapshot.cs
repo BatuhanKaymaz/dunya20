@@ -476,6 +476,9 @@ namespace Dunya20.Veri.Migrations
                     b.Property<DateTimeOffset?>("SonEkipEmri")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("SonGuven")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("SonSaldiri")
                         .HasColumnType("timestamp with time zone");
 
@@ -569,6 +572,78 @@ namespace Dunya20.Veri.Migrations
                     b.HasIndex("OdaId");
 
                     b.ToTable("Oyuncular");
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.Secim", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid?>("Acan")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Acik")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("Acilis")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("Kapanis")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OdaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sonuc")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Tip")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OdaId")
+                        .IsUnique()
+                        .HasFilter("\"Acik\" = true");
+
+                    b.ToTable("Secimler");
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.SecimAday", b =>
+                {
+                    b.Property<int>("SecimId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OyuncuId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("SecimId", "OyuncuId");
+
+                    b.ToTable("SecimAdaylari");
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.SecimOyu", b =>
+                {
+                    b.Property<int>("SecimId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OyuncuId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Secilen")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("SecimId", "OyuncuId");
+
+                    b.ToTable("SecimOylari");
                 });
 
             modelBuilder.Entity("Dunya20.Veri.Sikayet", b =>
@@ -947,6 +1022,33 @@ namespace Dunya20.Veri.Migrations
                     b.Navigation("Kullanici");
 
                     b.Navigation("Oda");
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.Secim", b =>
+                {
+                    b.HasOne("Dunya20.Veri.Oda", null)
+                        .WithMany()
+                        .HasForeignKey("OdaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.SecimAday", b =>
+                {
+                    b.HasOne("Dunya20.Veri.Secim", null)
+                        .WithMany()
+                        .HasForeignKey("SecimId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.SecimOyu", b =>
+                {
+                    b.HasOne("Dunya20.Veri.Secim", null)
+                        .WithMany()
+                        .HasForeignKey("SecimId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Dunya20.Veri.Takas", b =>

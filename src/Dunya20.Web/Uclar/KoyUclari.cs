@@ -11,6 +11,7 @@ public record MiniIstegi(int Skor);
 public record HedefOdaIstegi(int Hedef);
 public record SavasIstegi(int Hedef, string? Taktik);
 public record VitrinIstegi(string? Aciklama, bool IttifagaAcik);
+public record SecimOyIstegi(string? Secim);
 public record KimlikIstegi(int Id);
 public record TakasIstegi(int Hedef, string? VerTur, decimal VerMiktar, string? IsteTur, decimal IsteMiktar);
 public record EkipIstegi(Dictionary<string, string>? Secimler);
@@ -28,6 +29,9 @@ public static class KoyUclari
             await k.KoyAsync(Kim(h)) is { } d ? Results.Ok(d) : Results.Json(new { hata = "Bir odada değilsin." }, statusCode: 404));
         g.MapPost("/gorev/basla", async (GorevIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.BaslatAsync(Kim(h), i.Kod)));
         g.MapPost("/gorev/topla", async (HttpContext h, KoyKurallari k) => Cevap(await k.ToplaAsync(Kim(h))));
+        g.MapPost("/secim/guven-ac", async (HttpContext h, SecimKurallari s) => Cevap(await s.GuvenAcAsync(Kim(h))));
+        g.MapPost("/secim/aday-ol", async (HttpContext h, SecimKurallari s) => Cevap(await s.AdayOlAsync(Kim(h))));
+        g.MapPost("/secim/oy", async (SecimOyIstegi i, HttpContext h, SecimKurallari s) => Cevap(await s.OyAsync(Kim(h), i.Secim)));
         g.MapGet("/yil-raporu", async (HttpContext h, DunyaDb db) =>
         {
             var kim = Kim(h);

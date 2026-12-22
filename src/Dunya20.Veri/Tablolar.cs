@@ -14,6 +14,23 @@ public class Kullanici : IdentityUser<Guid>
     public string? EngelSebebi { get; set; }
 }
 
+/// <summary>Şef güvensizlik önergesi ("guven") ya da şef seçimi ("secim"); odada aynı anda tek açık oylama olur.</summary>
+public class Secim
+{
+    public int Id { get; set; }
+    public int OdaId { get; set; }
+    public string Tip { get; set; } = "guven";
+    public bool Acik { get; set; } = true;
+    public Guid? Acan { get; set; }
+    public DateTimeOffset Acilis { get; set; }
+    public DateTimeOffset Kapanis { get; set; }
+    public string? Sonuc { get; set; }
+}
+
+public class SecimAday { public int SecimId { get; set; } public Guid OyuncuId { get; set; } }
+
+public class SecimOyu { public int SecimId { get; set; } public Guid OyuncuId { get; set; } public string Secilen { get; set; } = ""; }
+
 /// <summary>Bir oyun yılının kapanış raporu (yıl sonu ekranı için).</summary>
 public class YilRaporu
 {
@@ -169,6 +186,8 @@ public class Oda
     /// <summary>Kabile vitrini: komşuların gördüğü kısa tanıtım ve ittifaka açıklık.</summary>
     public string? Aciklama { get; set; }
     public bool IttifagaAcik { get; set; } = true;
+    /// <summary>Son güvensizlik önergesinin açıldığı an (7 günde bir önerge).</summary>
+    public DateTimeOffset? SonGuven { get; set; }
     /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
     public decimal UretimSayaci { get; set; }
     public List<string> Kesifler { get; set; } = [];
