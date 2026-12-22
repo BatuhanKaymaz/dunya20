@@ -5,7 +5,7 @@ export type Mod = "bekle" | "yuru" | "calis" | "talim";
 
 const TEN = [0xf0c9a0, 0xe0b48a, 0xd9a477, 0xc98b5e, 0xb97a4f, 0x8a5a3c];
 const SAC = [0x2b1a12, 0x3b2a20, 0x4a3a2a, 0x7a2e1a, 0xc2562e, 0xd8d2c8, 0x111111];
-const GOMLEK: Record<string, number> = { avci: 0x8a5a33, toplayici: 0x6f8f3f, oduncu: 0x9a4a2e, insaatci: 0xc79a3a, sifaci: 0x3f8f86, tasusta: 0x6e7480, izci: 0x6a4a8f, asker: 0x7a2c25, cirak: 0x8a7a63 };
+const GOMLEK: Record<string, number> = { avci: 0x8a5a33, toplayici: 0x6f8f3f, oduncu: 0x9a4a2e, insaatci: 0xc79a3a, sifaci: 0x3f8f86, tasusta: 0x6e7480, izci: 0x6a4a8f, asker: 0x7a2c25, cirak: 0x8a7a63, ciftci: 0x5f8a3a, comlekci: 0xa8583a, dokumaci: 0x8a6fb0 };
 const ozet = (s: string) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const mat = (c: number, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const golge = <T extends THREE.Object3D>(o: T): T => { o.traverse((x) => { if ((x as THREE.Mesh).isMesh) x.castShadow = true; }); return o; };
@@ -25,6 +25,9 @@ function alet(meslek: string, k2: boolean): THREE.Object3D {
     case "tasusta": { g.add(sap(1.05)); const b = kutu(0.6, 0.08, 0.08, tas); b.position.set(0, 0.84, 0); g.add(b); break; }
     case "sifaci": { g.add(sap(1.7)); const y = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mat(0x6fae4a)); y.position.y = 1.55; g.add(y); break; }
     case "izci": { g.add(sap(1.8)); break; }
+    case "ciftci": { g.add(sap(1.3)); const b = kutu(0.3, 0.07, 0.05, tas); b.position.set(0.1, 1.05, 0); b.rotation.z = -0.6; g.add(b); break; }
+    case "comlekci": { const k = silindir(0.14, 0.2, 0.34, mat(0xb4623f, 0.7), 12); k.position.y = 0.1; g.add(k); break; }
+    case "dokumaci": { g.add(sap(0.8)); const y = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.05, 8, 14), mat(0xd9c9a8)); y.position.y = 0.55; g.add(y); break; }
     case "toplayici": { const s = silindir(0.2, 0.15, 0.3, mat(0x9a7a45), 10); s.position.y = 0.05; g.add(s); break; }
     default: return g;
   }
@@ -115,7 +118,7 @@ export class Insan {
         const it = Math.max(0, vur);
         d.kolR.rotation.x = -1.3 - it * 0.6; d.kolRd.rotation.x = -0.2; d.kolS.rotation.x = -0.9; d.kolS.rotation.z = 0.2; d.govde.rotation.y = -0.25 + it * 0.4;
         d.bacS.rotation.x = 0.35 + it * 0.3; d.bacR.rotation.x = -0.45;
-      } else if (m === "sifaci" || m === "toplayici") {                           // eğilip toplama
+      } else if (m === "sifaci" || m === "toplayici" || m === "ciftci") {                           // eğilip toplama
         const e = 0.55 + Math.sin(t * 1.8 + this.faz) * 0.25;
         d.govde.rotation.x = e; d.kolR.rotation.x = -e - 0.4; d.kolS.rotation.x = -e - 0.2; d.kolRd.rotation.x = -0.4; d.bas.rotation.x = -e * 0.6;
       } else if (m === "izci") {                                                  // etrafı gözlemek

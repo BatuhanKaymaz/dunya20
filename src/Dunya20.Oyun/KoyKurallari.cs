@@ -198,6 +198,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar)
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
             uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek }),
+            meslekler = Meslekler.Katalog.Where(m => m.Cag <= Meslekler.CagSirasi(oda.Cag)).Select(m => new { kod = m.Kod, ad = m.Ad, cag = m.Cag }),
             binalar = GorevTanimlari.BinaTurleri.Select(t => new { tur = t, ad = BinaAdi(t), seviye = Seviye(binalar, t), maks = MaxSeviye }),
             kesifAgaci = Kesifler.Hepsi.Select(k => new { k.Kod, k.Ad, k.Bedel, k.OnKosul, k.Etki, yapildi = oda.Kesifler.Contains(k.Kod) }),
             gorevler = GorevTanimlari.Mesleginki(o.Meslek).Select(g => new

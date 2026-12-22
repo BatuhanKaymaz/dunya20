@@ -141,6 +141,7 @@ public sealed class OdaKurallari(DunyaDb db)
     public Task<Sonuc> MeslekVerAsync(Guid kim, string? hedefAd, string? meslek) => SefIslemi(kim, hedefAd, (oda, h, ad) =>
     {
         if (meslek is null || !Meslekler.Gecerli(meslek)) return Task.FromResult(Sonuc.Hatali(400, "Geçersiz meslek."));
+        if (!Meslekler.Acik(meslek, oda.Cag)) return Task.FromResult(Sonuc.Hatali(409, "Bu meslek bu çağda henüz açılmadı."));
         if (h!.MeslekDegisimi is { } son && DateTimeOffset.UtcNow - son < MeslekBekleme)
             return Task.FromResult(Sonuc.Hatali(409, "Bir oyuncunun mesleği haftada bir değiştirilebilir."));
         h.Meslek = meslek; h.MeslekDegisimi = DateTimeOffset.UtcNow;

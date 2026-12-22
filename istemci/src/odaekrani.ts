@@ -84,7 +84,7 @@ export class OdaEkrani {
   private kabile(o: Oda): HTMLElement[] {
     const sef = o.benSef;
     const uye = (u: Oda["uyeler"][number]) => {
-      const secim = h("select", { "aria-label": u.ad + " mesleği" }, ...Object.entries(MESLEKLER).filter(([kk]) => kk !== "cirak").map(([kk, t]) => h("option", { value: kk, selected: kk === (u.meslek === "cirak" ? u.tercih : u.meslek) }, t)));
+      const secim = h("select", { "aria-label": u.ad + " mesleği" }, ...(this.k?.meslekler ?? Object.keys(MESLEKLER).filter((kk) => kk !== "cirak").map((kod) => ({ kod, ad: MESLEKLER[kod]! }))).map((m) => h("option", { value: m.kod, selected: m.kod === (u.meslek === "cirak" ? u.tercih : u.meslek) }, m.ad)));
       return h("li", null, h("span", { sinif: "kim" }, avatar(u.ad), "@" + u.ad, h("small", { sinif: "not" }, u.sef ? "⭐ şef · " : "", MESLEKLER[u.meslek] ?? u.meslek, u.susturuldu ? " · susturuldu" : "", u.tercih && u.meslek === "cirak" ? ` · tercih: ${MESLEKLER[u.tercih]}` : "")),
         sef && h("span", { sinif: "sefsatir" }, secim, h("button", { sinif: "kucuk", onclick: () => this.islem("/api/sef/meslek", { hedef: u.ad, meslek: (secim as HTMLSelectElement).value }) }, "Ver"),
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/sustur", { hedef: u.ad, sustur: !u.susturuldu }) }, u.susturuldu ? "Sesini aç" : "Sustur"),

@@ -11,7 +11,9 @@ export const gonder = <T = any>(yol: string, govde: unknown = {}) =>
   iste<T>(yol, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) });
 
 export const MESLEKLER: Record<string, string> = {
-  cirak: "Çırak", avci: "Avcı", toplayici: "Toplayıcı", oduncu: "Oduncu", insaatci: "İnşaatçı", sifaci: "Şifacı", tasusta: "Taş ustası", izci: "İzci", asker: "Asker",
+  cirak: "Çırak", avci: "Avcı", toplayici: "Toplayıcı", oduncu: "Oduncu", insaatci: "İnşaatçı", sifaci: "Şifacı", tasusta: "Taş ustası", izci: "İzci", asker: "Asker", ciftci: "Çiftçi", comlekci: "Çömlekçi", dokumaci: "Dokumacı",
 };
+/** Kayıtta seçilebilen meslekler: herkes İlk Çağ'da başlar. */
+export const ILK_CAG_MESLEKLERI = ["avci", "toplayici", "oduncu", "insaatci", "sifaci", "tasusta", "izci", "asker"];
 export type Uye = { ad: string; meslek: string; tercih: string | null; susturuldu: boolean; durum: string; sef: boolean };
 export type Oda = { id: number; ad: string; sef: string; benSef: boolean; davetKodu: string | null; sinir: number; uyeler: Uye[]; kronik: { metin: string; zaman: string }[] };

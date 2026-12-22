@@ -1,5 +1,5 @@
 import "./stil.css";
-import { al, gonder, MESLEKLER, type Oda } from "./api";
+import { al, gonder, ILK_CAG_MESLEKLERI, MESLEKLER, type Oda } from "./api";
 import { avatar } from "./gorunum";
 import { geriSayim, type Koy } from "./gorevler";
 import { h } from "./h";
@@ -62,7 +62,7 @@ function girisSayfasi() {
       await basla();
     }, kullanici, alan("Şifre (en az 10 karakter)", "sifre", "password", { autocomplete: "new-password", minlength: "10" }),
       h("label", null, "Mesleğin ne olsun? (tercih; mesleği odanın şefi verir)",
-        h("select", { name: "tercih" }, h("option", { value: "" }, "Henüz bilmiyorum"), ...Object.entries(MESLEKLER).filter(([k]) => k !== "cirak").map(([k, t]) => h("option", { value: k }, t)))),
+        h("select", { name: "tercih" }, h("option", { value: "" }, "Henüz bilmiyorum"), ...ILK_CAG_MESLEKLERI.map((k) => h("option", { value: k }, MESLEKLER[k])))),
       h("label", { sinif: "satir" }, h("input", { type: "checkbox", name: "yas", required: true }), "13 yaşından büyüğüm"), h("button", null, "Kayıt ol"));
   else
     form = guvenliForm(async (f) => {

@@ -6,7 +6,7 @@ export type Uye = { ad: string; meslek: string };
 export type Calisan = { ad: string; gorev: string; meslek: string };
 type Figur = { insan: Insan; meslek: string; hedef: THREE.Vector3 | null; bekle: number; mod: Mod; aci: number; baktigi: [number, number] | null };
 
-const MESLEK_BINA: Record<string, string> = { avci: "av_kulubesi", oduncu: "odunluk", sifaci: "sifaci_cadiri", tasusta: "tas_atolyesi", izci: "gozcu_kulesi", insaatci: "ambar", toplayici: "ambar", asker: "kisla" };
+const MESLEK_BINA: Record<string, string> = { avci: "av_kulubesi", oduncu: "odunluk", sifaci: "sifaci_cadiri", tasusta: "tas_atolyesi", izci: "gozcu_kulesi", insaatci: "ambar", toplayici: "ambar", asker: "kisla", ciftci: "ambar", comlekci: "ambar", dokumaci: "sifaci_cadiri" };
 const BOY = 1.5;
 
 /** Köydeki insanlar: her figür gerçek bir üyedir (NPC yok). Görevi olan kendi binasında çalışır, askerler devriye gezer, diğerleri meydanda dolaşır. */

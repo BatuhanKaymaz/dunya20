@@ -23,6 +23,10 @@ public static class GorevTanimlari
         new("gozculuk", "izci", "Gözcülük", 2, "ipucu", 0, Bina: "gozcu_kulesi", Aciklama: "Ufku tara; yaklaşan olaylar için ipucu al."),
         new("talim", "asker", "Talim", 4, "ordu", 3, "yiyecek", 2, Bina: "kisla", Aciklama: "Kışlada silah ve savunma talimi yap. Ordunun gücü artar."),
         new("devriye", "asker", "Devriye", 8, "devriye", 2, Bina: "kisla", Aciklama: "Köyün çevresinde nöbet tut: ordu güçlenir, kabilenin morali yükselir."),
+        new("tarla_sur", "ciftci", "Tarla sür", 2, "yiyecek", 10, Aciklama: "Tarlayı sür ve tohumu hazırla."),
+        new("hasat", "ciftci", "Hasat", 8, "yiyecek", 30, Aciklama: "Olgunlaşan ürünü topla. Tarımın en verimli işi."),
+        new("kup_yap", "comlekci", "Küp yap", 4, "yiyecek", 14, "odun", 6, Aciklama: "Pişmiş kil küpler yiyeceği saklar; fırında odun yanar."),
+        new("kumas_dokut", "dokumaci", "Kumaş dokut", 4, "moral", 1.5m, "ot", 1, Aciklama: "Giysi ve örtü dokur; kabilenin morali yükselir."),
         new("sefer", "izci", "Sefer", 8, "sefer", 0, Aciklama: "Yeni bölgeleri keşfet. %20 ihtimalle eli boş dönülür."),
     ];
 

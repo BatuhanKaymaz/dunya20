@@ -10,11 +10,25 @@ public class Kullanici : IdentityUser<Guid>
     public DateTimeOffset Kayit { get; set; } = DateTimeOffset.UtcNow;
 }
 
+public record MeslekTanimi(string Kod, string Ad, int Cag);
+
+/// <summary>Meslekler çağlara bağlıdır: bir meslek, odanın çağı ona ulaşınca şef tarafından verilebilir.</summary>
 public static class Meslekler
 {
     public const string Cirak = "cirak";
-    public static readonly string[] Hepsi = ["avci", "toplayici", "oduncu", "insaatci", "sifaci", "tasusta", "izci", "asker"];
-    public static bool Gecerli(string m) => Hepsi.Contains(m);
+    public static readonly MeslekTanimi[] Katalog =
+    [
+        // 1. İlk Çağ (Yontma Taş)
+        new("avci", "Avcı", 1), new("toplayici", "Toplayıcı", 1), new("oduncu", "Oduncu", 1), new("insaatci", "İnşaatçı", 1),
+        new("sifaci", "Şifacı", 1), new("tasusta", "Taş ustası", 1), new("izci", "İzci", 1), new("asker", "Asker", 1),
+        // 2. Cilalı Taş
+        new("ciftci", "Çiftçi", 2), new("comlekci", "Çömlekçi", 2), new("dokumaci", "Dokumacı", 2),
+    ];
+    public static string[] Hepsi => Katalog.Select(m => m.Kod).ToArray();
+    public static bool Gecerli(string m) => Katalog.Any(x => x.Kod == m);
+    /// <summary>"cag2" gibi bir çağ kodunu sıraya çevirir.</summary>
+    public static int CagSirasi(string cag) => int.TryParse(cag.Replace("cag", ""), out var n) ? n : 1;
+    public static bool Acik(string meslek, string cag) => Katalog.Any(x => x.Kod == meslek && x.Cag <= CagSirasi(cag));
 }
 
 /// <summary>Kullanıcının oyundaki karakteri. Aynı anda en fazla bir odada bulunur.</summary>

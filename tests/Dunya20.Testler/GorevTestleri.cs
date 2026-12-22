@@ -167,6 +167,47 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Meslekler_cagla_acilir_sef_henuz_acilmamis_meslegi_veremez()
+    {
+        var (c, ad, odaId) = await Koy("avci");
+        var r = await c.Gonder("/api/sef/meslek", new { hedef = ad, meslek = "ciftci" });
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        Assert.Contains("çağ", (await r.Json()).GetProperty("hata").GetString());
+        var cag1 = (await (await c.GetAsync("/api/koy")).Json()).GetProperty("meslekler").EnumerateArray().Select(m => m.GetProperty("kod").GetString()).ToArray();
+        Assert.DoesNotContain("ciftci", cag1); Assert.Contains("asker", cag1);
+
+        await Duzenle(odaId, o => { o.Cag = "cag2"; });
+        using (var k = uyg.Services.CreateScope())   // meslek değişim beklemesini aş
+        {
+            var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+            foreach (var oy in db.Oyuncular.Where(x => x.OdaId == odaId)) oy.MeslekDegisimi = null;
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/sef/meslek", new { hedef = ad, meslek = "ciftci" })).StatusCode);
+        var cag2 = (await (await c.GetAsync("/api/koy")).Json()).GetProperty("meslekler").EnumerateArray().Select(m => m.GetProperty("kod").GetString()).ToArray();
+        Assert.Contains("ciftci", cag2); Assert.Contains("comlekci", cag2); Assert.Contains("dokumaci", cag2);
+    }
+
+    [Fact]
+    public async Task Yeni_cag_meslekleri_kendi_gorevlerine_sahiptir()
+    {
+        var (c, ad, odaId) = await Koy("avci");
+        await Duzenle(odaId, o => { o.Cag = "cag2"; o.Odun = 50; o.Ot = 5; o.Kesifler = ["comlek", "tarim", "mizrak", "evcil"]; });
+        using (var k = uyg.Services.CreateScope())
+        {
+            var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+            foreach (var oy in db.Oyuncular.Where(x => x.OdaId == odaId)) oy.MeslekDegisimi = null;
+            await db.SaveChangesAsync();
+        }
+        await c.Gonder("/api/sef/meslek", new { hedef = ad, meslek = "ciftci" });
+        var gorevler = (await (await c.GetAsync("/api/koy")).Json()).GetProperty("gorevler").EnumerateArray().Select(g => g.GetProperty("kod").GetString()).ToArray();
+        Assert.Equal(new[] { "tarla_sur", "hasat" }, gorevler);
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/gorev/basla", new { kod = "hasat" })).StatusCode);
+        uyg.Saat.Advance(TimeSpan.FromHours(8)); await c.Gonder("/api/gorev/topla");
+        Assert.Equal(55, Say(await Koyum(c), "yiyecek"));                        // 25 + 30
+    }
+
+    [Fact]
     public async Task Koy_uye_listesini_adi_ve_meslegiyle_verir()
     {
         var (c, ad, _) = await Koy("avci");

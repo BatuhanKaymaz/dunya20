@@ -10,6 +10,7 @@ export type Koy = {
   gorevler: Gorev[]; acikGorev: Acik; kalanHak: number; sunucuSaati: string;
   calisanlar: { ad: string; gorev: string; bitis: string; meslek: string }[];
   uyeler: { ad: string; meslek: string }[];
+  meslekler: { kod: string; ad: string; cag: number }[];
 };
 
 const ODUL: Record<string, string> = { yiyecek: "🍖 yiyecek", odun: "🪵 odun", tas: "🪨 taş", ot: "🌿 şifalı ot", kesif: "✨ keşif puanı", barinak: "🛖 barınak", moral: "🙂 moral", bina: "🏗 bina seviyesi", ipucu: "👁 ipucu", sefer: "🧭 keşif ve yiyecek", ordu: "⚔ ordu gücü", devriye: "⚔ ordu gücü ve moral" };
