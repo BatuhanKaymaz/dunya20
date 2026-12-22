@@ -340,6 +340,9 @@ namespace Dunya20.Veri.Migrations
                     b.Property<Guid>("SefId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("SonEkipEmri")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("SonToplanti")
                         .HasColumnType("timestamp with time zone");
 

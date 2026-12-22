@@ -163,9 +163,11 @@ export class OdaEkrani {
           oy ? h("button", { sinif: "kucuk", onclick: () => this.ac("bina") }, "🗳 Anketi gör / oy ver")
             : h("button", { sinif: "kucuk", disabled: !!k.oda.yukseltHedefi, onclick: () => this.islem("/api/bina-oylama/ac") }, k.oda.yukseltHedefi ? "🗳 Emir bekliyor" : "🗳 Bina anketi aç"),
           h("button", { sinif: "kucuk", disabled: !k.oda.toplantiHazir, onclick: () => this.islem("/api/sef/toplanti") }, k.oda.toplantiHazir ? "🕊 Toplantı yap" : "🕊 Toplantı: bekle"),
+          h("button", { sinif: "kucuk", disabled: !k.oda.ekipEmriHazir, onclick: () => this.islem("/api/sef/ekip-gorevi") }, k.oda.ekipEmriHazir ? "📣 Tüm ekibe görev ver" : "📣 Ekip emri: bekle"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kesif") }, "✨ Keşif seç"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kabile") }, "👥 Meslek ver")),
-        h("small", { sinif: "not", hidden: k.oda.toplantiHazir }, "Sonraki toplantı: ", h("b", { "data-bitis": k.oda.toplantiBitis ?? "", "data-fark": String(fark) }, "")));
+        h("small", { sinif: "not", hidden: k.oda.toplantiHazir }, "Sonraki toplantı: ", h("b", { "data-bitis": k.oda.toplantiBitis ?? "", "data-fark": String(fark) }, "")),
+        h("small", { sinif: "not", hidden: k.oda.ekipEmriHazir }, "Sonraki ekip emri: ", h("b", { "data-bitis": k.oda.ekipEmriBitis ?? "", "data-fark": String(fark) }, "")));
     } else if (k) {
       const fark = new Date(k.sunucuSaati).getTime() - Date.now(), a = k.acikGorev;
       this.kart.replaceChildren(h("b", null, "Görevim"), h("small", { sinif: "not" }, " ", "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))),

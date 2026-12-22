@@ -4,7 +4,7 @@ import { h } from "./h";
 export type Gorev = { kod: string; ad: string; saat: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null };
 export type Acik = { kod: string; ad: string; bitis: string; hazir: boolean } | null;
 export type Koy = {
-  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null };
+  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null; ekipEmriHazir: boolean; ekipEmriBitis: string | null };
   binalar: { tur: string; ad: string; seviye: number; maks: number }[];
   kesifAgaci: { kod: string; ad: string; bedel: number; onKosul: string | null; etki: string; yapildi: boolean }[];
   gorevler: Gorev[]; acikGorev: Acik; kalanHak: number; sunucuSaati: string;

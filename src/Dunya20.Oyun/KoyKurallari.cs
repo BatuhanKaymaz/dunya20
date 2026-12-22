@@ -8,7 +8,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
 {
     public const int GunlukHak = 2, MaxSeviye = 3, CagPuani = 300;
     public const decimal DanismaPuani = 2, ToplantiPuani = 6;
-    public static readonly TimeSpan ToplantiBekleme = TimeSpan.FromHours(8);
+    public static readonly TimeSpan ToplantiBekleme = TimeSpan.FromHours(7), EkipEmriBekleme = TimeSpan.FromHours(7);
     static readonly TimeSpan Gun = TimeSpan.FromHours(24);
 
     Task KilitleOyuncu(Guid id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Oyuncular" WHERE "Id" = {id} FOR UPDATE""");
@@ -32,14 +32,24 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (o.OdaId is not { } odaId) return Sonuc.Hatali(404, "Bir odada değilsin.");
         await KilitleOda(odaId);
         var oda = await db.Odalar.SingleAsync(x => x.Id == odaId);
+        var r = await GorevBaslat(o, oda, kod);
+        if (!r.Tamam) return r;
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    /// <summary>Görevi başlatır (kaydetmez); çağıran oda satırını kilitlemiş ve işlemi açmış olmalı.</summary>
+    async Task<Sonuc> GorevBaslat(Oyuncu o, Oda oda, string? kod)
+    {
         var t = GorevTanimlari.Bul(kod);
         if (t is null) return Sonuc.Hatali(404, "Böyle bir görev yok.");
         if (!GorevTanimlari.Mesleginki(o.Meslek).Any(g => g.Kod == t.Kod)) return Sonuc.Hatali(403, "Bu görev mesleğine ait değil.");
         if (t.Kesif is { } k && !oda.Kesifler.Contains(k)) return Sonuc.Hatali(409, $"Önce {Kesifler.Bul(k)!.Ad} keşfedilmeli.");
-        if (await db.Gorevler.AnyAsync(g => g.OyuncuId == kim && !g.Toplandi)) return Sonuc.Hatali(409, "Önce açık görevini topla.");
+        if (await db.Gorevler.AnyAsync(g => g.OyuncuId == o.Id && !g.Toplandi)) return Sonuc.Hatali(409, "Önce açık görevini topla.");
         var simdi = saat.GetUtcNow();
         var esik = simdi - Gun;
-        if (await db.Gorevler.CountAsync(g => g.OyuncuId == kim && g.Baslangic > esik) >= GunlukHak)
+        if (await db.Gorevler.CountAsync(g => g.OyuncuId == o.Id && g.Baslangic > esik) >= GunlukHak)
             return Sonuc.Hatali(409, $"Bugünlük görev hakkın bitti (günde en fazla {GunlukHak}).");
 
         string? hedef = null;
@@ -47,7 +57,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         {
             hedef = oda.YukseltHedefi;
             if (hedef is null) return Sonuc.Hatali(409, "Önce halk oylamasıyla bina seçilmeli.");
-            var seviye = Seviye(await db.Binalar.Where(b => b.OdaId == odaId).ToListAsync(), hedef);
+            var seviye = Seviye(await db.Binalar.Where(b => b.OdaId == oda.Id).ToListAsync(), hedef);
             if (seviye >= MaxSeviye) return Sonuc.Hatali(409, "Bu bina en üst seviyede.");
             var (odun, tas) = (20m * (seviye + 1), 10m * (seviye + 1));
             if (oda.Odun < odun) return Sonuc.Hatali(409, $"Odun yetmiyor ({odun} gerekir).");
@@ -59,7 +69,33 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             if (Mevcut(oda, bt) < t.Bedel) return Sonuc.Hatali(409, $"{Ad(bt)} yetmiyor ({t.Bedel} gerekir).");
             Dus(oda, bt, t.Bedel);
         }
-        db.Gorevler.Add(new Gorev { OyuncuId = kim, OdaId = odaId, Kod = t.Kod, Hedef = hedef, Baslangic = simdi, Bitis = simdi.AddHours(t.Saat) });
+        db.Gorevler.Add(new Gorev { OyuncuId = o.Id, OdaId = oda.Id, Kod = t.Kod, Hedef = hedef, Baslangic = simdi, Bitis = simdi.AddHours(t.Saat) });
+        return Sonuc.Ok;
+    }
+
+    /// <summary>Şef tek hamlede, açık görevi olmayan her üyeye mesleğinin ilk uygun görevini verir; 7 saatte bir.</summary>
+    public async Task<Sonuc> EkipGoreviAsync(Guid kim)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var (hata, oda) = await Sef(kim);
+        if (hata is not null) return hata;
+        await binaOylama.SuresiDolanlariKapatAsync(oda!.Id);
+        var simdi = saat.GetUtcNow();
+        if (oda.SonEkipEmri is { } son && simdi - son < EkipEmriBekleme)
+            return Sonuc.Hatali(409, $"Ekibe yeniden görev vermek için {Math.Ceiling((EkipEmriBekleme - (simdi - son)).TotalMinutes)} dakika beklenmeli.");
+        var uyeler = await db.Oyuncular.Where(x => x.OdaId == oda.Id && x.Id != kim).OrderBy(x => x.Id).ToListAsync();
+        var verilen = 0;
+        foreach (var u in uyeler)
+        {
+            foreach (var g in GorevTanimlari.Mesleginki(u.Meslek))
+            {
+                var r = await GorevBaslat(u, oda, g.Kod);
+                if (r.Tamam) { verilen++; break; }
+            }
+        }
+        if (verilen == 0) return Sonuc.Hatali(409, "Göreve başlayabilecek kimse yok (herkes görevde, hakkı bitmiş ya da ambar yetmiyor).");
+        oda.SonEkipEmri = simdi;
+        Yaz(oda.Id, $"Şef tüm ekibe görev dağıttı ({verilen} kişi).");
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Sonuc.Ok;
@@ -206,7 +242,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 yil = oda.Yil, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = CagPuani,
                 yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
                 barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
-                orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
+                orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
             uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek }),

@@ -275,6 +275,34 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Sef_tum_ekibe_gorev_verir_yedi_saat_arayla_ve_yalniz_sef()
+    {
+        var (avci, _, odaId, sef) = await Koy("avci");
+        Assert.Equal(HttpStatusCode.Forbidden, (await avci.Gonder("/api/sef/ekip-gorevi")).StatusCode);
+        var once = await Koyum(sef);
+        Assert.True(once.GetProperty("ekipEmriHazir").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi")).StatusCode);
+        var k = await (await avci.GetAsync("/api/koy")).Json();
+        Assert.Equal("kucuk_av", k.GetProperty("acikGorev").GetProperty("kod").GetString());   // mesleğinin ilk görevi başladı
+        Assert.False((await Koyum(sef)).GetProperty("ekipEmriHazir").GetBoolean());
+        var tekrar = await sef.Gonder("/api/sef/ekip-gorevi");
+        Assert.Equal(HttpStatusCode.Conflict, tekrar.StatusCode);
+        Assert.Contains("beklenmeli", (await tekrar.Json()).GetProperty("hata").GetString());
+        uyg.Saat.Advance(TimeSpan.FromHours(7).Add(TimeSpan.FromMinutes(1)));
+        await avci.Gonder("/api/gorev/topla");
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi")).StatusCode);   // 7 saat sonra yeniden
+    }
+
+    [Fact]
+    public async Task Ekip_gorevi_kimse_baslayamiyorsa_bekleme_baslatmaz()
+    {
+        var (avci, _, _, sef) = await Koy("avci");
+        await avci.Gonder("/api/gorev/basla", new { kod = "kucuk_av" });                       // zaten görevde
+        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/sef/ekip-gorevi")).StatusCode);
+        Assert.True((await Koyum(sef)).GetProperty("ekipEmriHazir").GetBoolean());
+    }
+
+    [Fact]
     public async Task Insaatcinin_actigi_oylama_diplomasi_puani_vermez()
     {
         var (insaatci, _, _, _) = await Koy("insaatci");

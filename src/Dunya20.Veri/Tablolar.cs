@@ -74,6 +74,7 @@ public class Oda
     /// <summary>Şef ve elçilerin görevleriyle biriken diplomasi puanı (ittifak, ticaret ve barış için).</summary>
     public decimal DiplomasiPuani { get; set; }
     public DateTimeOffset? SonToplanti { get; set; }
+    public DateTimeOffset? SonEkipEmri { get; set; }
     /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
     public decimal UretimSayaci { get; set; }
     public List<string> Kesifler { get; set; } = [];
