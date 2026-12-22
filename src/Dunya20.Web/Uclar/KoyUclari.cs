@@ -32,6 +32,23 @@ public static class KoyUclari
         g.MapPost("/secim/guven-ac", async (HttpContext h, SecimKurallari s) => Cevap(await s.GuvenAcAsync(Kim(h))));
         g.MapPost("/secim/aday-ol", async (HttpContext h, SecimKurallari s) => Cevap(await s.AdayOlAsync(Kim(h))));
         g.MapPost("/secim/oy", async (SecimOyIstegi i, HttpContext h, SecimKurallari s) => Cevap(await s.OyAsync(Kim(h), i.Secim)));
+        g.MapGet("/siralama", async (HttpContext h, DunyaDb db) =>
+        {
+            var kim = Kim(h);
+            var odaId = await db.Oyuncular.Where(x => x.Id == kim).Select(x => x.OdaId).SingleAsync();
+            var puanlar = await Siralama.PuanlarAsync(db);
+            var sirali = puanlar.OrderByDescending(x => x.Value).ThenBy(x => x.Key).ToList();
+            var ilk = sirali.Take(20).ToList();
+            var ad = await db.Odalar.AsNoTracking().Where(o => ilk.Select(x => x.Key).Contains(o.Id)).Select(o => new { o.Id, o.Ad, o.Cag, o.Sezon }).ToDictionaryAsync(o => o.Id);
+            object? ben = null;
+            if (odaId is { } id && puanlar.TryGetValue(id, out var p)) ben = new { sira = 1 + sirali.Count(x => x.Value > p), toplam = sirali.Count, puan = p, odaId = id };
+            return Results.Ok(new { liste = ilk.Select((x, i) => new { sira = i + 1, id = x.Key, ad = ad[x.Key].Ad, cag = ad[x.Key].Cag, puan = x.Value }), ben });
+        });
+        g.MapGet("/rozetlerim", async (HttpContext h, DunyaDb db) =>
+        {
+            var kim = Kim(h);
+            return Results.Ok(await db.Rozetler.AsNoTracking().Where(r => r.OyuncuId == kim).OrderByDescending(r => r.Sezon).Select(r => new { r.Sezon, r.Sira, r.Puan, r.Tur, kabile = r.KabileAdi }).ToListAsync());
+        });
         g.MapGet("/yil-raporu", async (HttpContext h, DunyaDb db) =>
         {
             var kim = Kim(h);

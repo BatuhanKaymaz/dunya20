@@ -214,7 +214,7 @@ export class OdaEkrani {
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/sustur", { hedef: u.ad, sustur: !u.susturuldu }) }, u.susturuldu ? "Sesini aç" : "Sustur"),
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/cikar", { hedef: u.ad }) }, "Çıkar")));
     };
-    return [h("h2", null, `Kabile (${o.uyeler.length}/${o.sinir})`), h("ul", { sinif: "liste" }, ...o.uyeler.map(uye)), this.secimKutusu(),
+    return [h("h2", null, `Kabile (${o.uyeler.length}/${o.sinir})`), h("ul", { sinif: "liste" }, ...o.uyeler.map(uye)), this.secimKutusu(), this.siralamaKutusu(),
       h("h2", null, "Kronik"), h("ul", { sinif: "liste" }, ...o.kronik.map((kr) => h("li", null, kr.metin)))];
   }
 
@@ -298,6 +298,34 @@ export class OdaEkrani {
       h("h3", null, "Komşu kabileler"), h("label", null, "Savaş taktiği", taktik), aramaKutusu, sonuclar,
       d.komsular.length ? h("div", { sinif: "ekip-meslek" }, h("h3", null, "Takas teklifi (1 puan)"), hedefSec, h("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:6px" }, verMik, verTur, isteMik, isteTur),
         h("button", { onclick: () => this.islem("/api/diplomasi/takas", { hedef: Number((hedefSec as HTMLSelectElement).value), verTur: (verTur as HTMLSelectElement).value, verMiktar: Number((verMik as HTMLInputElement).value), isteTur: (isteTur as HTMLSelectElement).value, isteMiktar: Number((isteMik as HTMLInputElement).value) }) }, "Takas teklif et")) : null);
+  }
+
+  /// <summary>En yüksek puanlı kabileler ve kendi sıran (açılınca yüklenir).</summary>
+  private siralamaKutusu(): HTMLElement {
+    const liste = h("div", { style: "display:grid;gap:6px" }, h("small", { sinif: "not" }, "Yükleniyor…"));
+    const d = h("details", { ontoggle: async () => {
+      if (!(d as HTMLDetailsElement).open) return;
+      const r = await al<{ liste: { sira: number; id: number; ad: string; cag: string; puan: number }[]; ben: { sira: number; toplam: number; puan: number; odaId: number } | null }>("/api/siralama");
+      if (!r.ok || !r.veri) { liste.replaceChildren(h("small", { sinif: "not" }, "Yüklenemedi.")); return; }
+      const ben = r.veri.ben;
+      liste.replaceChildren(ben ? h("p", { sinif: "bilgi" }, `Kabilen: ${ben.sira}. sırada (${ben.toplam} kabile) · ${ben.puan} puan`) : h("span"),
+        h("ul", { sinif: "liste" }, ...r.veri.liste.map((x) => h("li", { sinif: ben?.odaId === x.id ? "bulundu" : "" }, h("span", { sinif: "kim" }, `${["🥇", "🥈", "🥉"][x.sira - 1] ?? x.sira + "."} ${x.ad}`, h("small", { sinif: "not" }, ` ${CAG_ADI[x.cag] ?? x.cag}`)), h("b", null, x.puan)))),
+        h("small", { sinif: "not" }, "Puan: çağ, gelişim, nüfus, ordu, hazine ve bina seviyeleri. Her 10 oyun yılında sezon biter, üyelere rozet verilir."));
+    } }, h("summary", null, "🏆 Sıralama"), liste);
+    return d;
+  }
+
+  /// <summary>Sezon sonu rozetlerim (Ayarlar).</summary>
+  private rozetKutusu(): HTMLElement {
+    const liste = h("div", null, h("small", { sinif: "not" }, "Yükleniyor…"));
+    const SIMGE: Record<string, string> = { altin: "🥇", gumus: "🥈", bronz: "🥉", katilim: "🎖" };
+    const d = h("details", { ontoggle: async () => {
+      if (!(d as HTMLDetailsElement).open) return;
+      const r = await al<{ sezon: number; sira: number; puan: number; tur: string; kabile: string }[]>("/api/rozetlerim");
+      liste.replaceChildren(r.veri?.length ? h("ul", { sinif: "liste" }, ...r.veri.map((x) => h("li", null, h("span", { sinif: "kim" }, `${SIMGE[x.tur] ?? "🎖"} Sezon ${x.sezon}: ${x.sira}. sıra`, h("small", { sinif: "not" }, ` ${x.kabile} · ${x.puan} puan`)))))
+        : h("small", { sinif: "not" }, "Henüz rozetin yok. Sezon (10 oyun yılı) bitince kabilenin sırasına göre rozet alırsın."));
+    } }, h("summary", null, "🎖 Rozetlerim"), liste);
+    return d;
   }
 
   /// <summary>Şef güvensizlik önergesi ve şef seçimi (kabile paneli).</summary>
@@ -387,6 +415,7 @@ export class OdaEkrani {
       o.benSef && digerleri.length > 0 && h("details", null, h("summary", null, "Şefliği devret"), h("label", null, "Yeni şef", devret), h("label", { sinif: "satir" }, onay, "Şefliği bırakıyorum"),
         h("button", { sinif: "ikincil", onclick: () => { if ((onay as HTMLInputElement).checked) this.islem("/api/sef/devret", { hedef: (devret as HTMLSelectElement).value }); } }, "Devret")),
       h("button", { sinif: "ikincil", onclick: () => this.cikis() }, "Hesaptan çık"),
+      this.rozetKutusu(),
       this.hesapAyarlari(),
       this.hesapSil(),
       h("button", { sinif: "ikincil", onclick: async () => { const r = await gonder("/api/oda/ayril"); if (!r.ok) this.hata.textContent = r.veri?.hata ?? "Yapılamadı."; else this.odadanCik(); } }, o.benSef ? "Odadan ayrıl (yalnızsan oda kapanır)" : "Odadan ayrıl"),

@@ -31,6 +31,31 @@ public class SecimAday { public int SecimId { get; set; } public Guid OyuncuId {
 
 public class SecimOyu { public int SecimId { get; set; } public Guid OyuncuId { get; set; } public string Secilen { get; set; } = ""; }
 
+/// <summary>Sezon sonunda üyelere verilen rozet (altın/gümüş/bronz: ilk 1/3/10 kabile, katılım: diğerleri).</summary>
+public class Rozet
+{
+    public long Id { get; set; }
+    public Guid OyuncuId { get; set; }
+    public int Sezon { get; set; }
+    public int Sira { get; set; }
+    public int Puan { get; set; }
+    public string Tur { get; set; } = "katilim";
+    public string KabileAdi { get; set; } = "";
+    public DateTimeOffset Zaman { get; set; }
+}
+
+/// <summary>Bir kabilenin sezon sonu sonucu (geçmiş sezonlar için).</summary>
+public class SezonSonucu
+{
+    public long Id { get; set; }
+    public int OdaId { get; set; }
+    public int Sezon { get; set; }
+    public int Sira { get; set; }
+    public int ToplamKabile { get; set; }
+    public int Puan { get; set; }
+    public DateTimeOffset Zaman { get; set; }
+}
+
 /// <summary>Bir oyun yılının kapanış raporu (yıl sonu ekranı için).</summary>
 public class YilRaporu
 {
@@ -188,6 +213,8 @@ public class Oda
     public bool IttifagaAcik { get; set; } = true;
     /// <summary>Son güvensizlik önergesinin açıldığı an (7 günde bir önerge).</summary>
     public DateTimeOffset? SonGuven { get; set; }
+    /// <summary>Geçerli sezon (her 10 oyun yılında bir sezon biter).</summary>
+    public int Sezon { get; set; } = 1;
     /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
     public decimal UretimSayaci { get; set; }
     public List<string> Kesifler { get; set; } = [];

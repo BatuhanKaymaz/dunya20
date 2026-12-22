@@ -117,6 +117,10 @@ public sealed class YoneticiKurallari(DunyaDb db, TimeProvider saat)
         await db.Gorevler.Where(g => g.OyuncuId == kim).ExecuteDeleteAsync();
         await db.BinaOylari.Where(o => o.OyuncuId == kim).ExecuteDeleteAsync();
         await db.Sikayetler.Where(s => s.Kimden == kim || s.Hedef == kim).ExecuteDeleteAsync();
+        await db.Bildirimler.Where(b => b.OyuncuId == kim).ExecuteDeleteAsync();
+        await db.Rozetler.Where(r => r.OyuncuId == kim).ExecuteDeleteAsync();
+        await db.SecimOylari.Where(o => o.OyuncuId == kim).ExecuteDeleteAsync();
+        await db.SecimAdaylari.Where(a => a.OyuncuId == kim).ExecuteDeleteAsync();
         await db.Oyuncular.Where(o => o.Id == kim).ExecuteDeleteAsync();
         await tx.CommitAsync();
         db.ChangeTracker.Clear();                                                        // silinen satırlar takipte kalmasın (kimlik kaydı silinirken çakışır)

@@ -204,6 +204,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             foreach (var u in uyeler) u.YilGorev = 0;
             if (oda.Yil % 3 == 0 && yasayan.Count >= SecimKurallari.EnAzUye && !await db.Secimler.AnyAsync(x => x.OdaId == odaId && x.Acik)) SecimKurallari.DonemSecimiAc(db, oda, simdi);   // her 3 yılda bir dönem seçimi
             oda.Yil++;
+            if (oda.Yil > oda.Sezon * Siralama.SezonYili) await SezonuBitirAsync(oda, yasayan.Count, simdi);          // 10 yılda bir sezon biter
         }
         oda.YilBaslangic = simdi - baslangic >= YilSuresi ? simdi : baslangic;           // çok eski kabilede birikmiş yıllar silinir
         await db.SaveChangesAsync();
@@ -321,6 +322,24 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         }
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+    }
+
+    /// <summary>Sezon bitince kabilenin sırası belirlenir, üyelere rozet verilir, yeni sezon başlar.</summary>
+    async Task SezonuBitirAsync(Oda oda, int yasayan, DateTimeOffset simdi)
+    {
+        var puanlar = await Siralama.PuanlarAsync(db);
+        var bina = await db.Binalar.Where(b => b.OdaId == oda.Id).SumAsync(b => (int?)b.Seviye) ?? 0;
+        var benim = puanlar[oda.Id] = Siralama.Puan(oda.Cag, oda.GelisimPuani, yasayan, oda.OrduGucu, oda.Hazine, bina);   // bekleyen değişiklikleri içeren güncel puan
+        var sira = 1 + puanlar.Count(x => x.Key != oda.Id && x.Value > benim);
+        db.SezonSonuclari.Add(new SezonSonucu { OdaId = oda.Id, Sezon = oda.Sezon, Sira = sira, ToplamKabile = puanlar.Count, Puan = benim, Zaman = simdi });
+        var tur = Siralama.RozetTuru(sira);
+        foreach (var uid in await db.Oyuncular.Where(x => x.OdaId == oda.Id).Select(x => x.Id).ToListAsync())
+        {
+            db.Rozetler.Add(new Rozet { OyuncuId = uid, Sezon = oda.Sezon, Sira = sira, Puan = benim, Tur = tur, KabileAdi = oda.Ad.Length > 60 ? oda.Ad[..60] : oda.Ad, Zaman = simdi });
+            Bildirimler.Ekle(db, uid, "sezon", $"Sezon {oda.Sezon} bitti: kabilen {puanlar.Count} kabile arasında {sira}. oldu ({benim} puan). Rozetin hazır!", simdi);
+        }
+        Yaz(oda.Id, $"Sezon {oda.Sezon} bitti: kabile {puanlar.Count} kabile arasında {sira}. oldu ({benim} puan). Yeni sezon başlıyor.");
+        oda.Sezon++;
     }
 
     /// <summary>Çağ atlama koşulları sağlandığı anda (tarih ya da yıl sonu beklemeden) odanın çağını ilerletir. Her köy bakışında ucuz bir ön elemeyle denenir.</summary>
@@ -486,7 +505,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         {
             oda = new
             {
-                yil = oda.Yil, yilBitis = oda.YilBaslangic + YilSuresi, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = SonrakiCag(oda)?.Esik ?? oda.GelisimPuani, cagAdi = Caglar.First(c => c.Kod == oda.Cag).Ad, hazine = oda.Hazine,
+                yil = oda.Yil, sezon = oda.Sezon, yilBitis = oda.YilBaslangic + YilSuresi, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = SonrakiCag(oda)?.Esik ?? oda.GelisimPuani, cagAdi = Caglar.First(c => c.Kod == oda.Cag).Ad, hazine = oda.Hazine,
                 yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
                 barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
                 orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
