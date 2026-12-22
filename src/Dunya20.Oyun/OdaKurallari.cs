@@ -1,0 +1,178 @@
+using System.Security.Cryptography;
+using Dunya20.Veri;
+using Microsoft.EntityFrameworkCore;
+
+namespace Dunya20.Oyun;
+
+public record Sonuc(int Kod, string? Hata = null)
+{
+    public bool Tamam => Kod == 200;
+    public static Sonuc Ok { get; } = new(200);
+    public static Sonuc Hatali(int kod, string hata) => new(kod, hata);
+}
+
+/// <summary>Oda ve şef kuralları. Her işlem tek transaction'da, ilgili satırlar kilitlenerek yapılır.</summary>
+public sealed class OdaKurallari(DunyaDb db)
+{
+    public const int Sinir = 30;
+    public static readonly TimeSpan MeslekBekleme = TimeSpan.FromDays(7);
+    const string Harf = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    static string YeniKod() => new(Enumerable.Range(0, 8).Select(_ => Harf[RandomNumberGenerator.GetInt32(Harf.Length)]).ToArray());
+    static string KodDuzelt(string? k) => (k ?? "").Trim().ToUpperInvariant();
+
+    Task KilitleOyuncu(Guid id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Oyuncular" WHERE "Id" = {id} FOR UPDATE""");
+    Task KilitleOda(int id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Odalar" WHERE "Id" = {id} FOR UPDATE""");
+    Task<string> Ad(Guid id) => db.Users.Where(u => u.Id == id).Select(u => u.UserName!).SingleAsync();
+    void Yaz(int odaId, string metin) => db.Kronikler.Add(new Kronik { OdaId = odaId, Metin = metin });
+
+    public async Task<Sonuc> KurAsync(Guid kim, string? ad)
+    {
+        ad = (ad ?? "").Trim();
+        if (ad.Length is < 3 or > 40) return Sonuc.Hatali(400, "Oda adı 3 ile 40 karakter arasında olmalı.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await KilitleOyuncu(kim);
+        var o = await db.Oyuncular.SingleAsync(x => x.Id == kim);
+        if (o.OdaId is not null) return Sonuc.Hatali(409, "Zaten bir odadasın.");
+        var oda = new Oda { Ad = ad, SefId = kim, DavetKodu = YeniKod() };
+        for (var deneme = 0; deneme < 5 && await db.Odalar.AnyAsync(x => x.DavetKodu == oda.DavetKodu); deneme++) oda.DavetKodu = YeniKod();
+        db.Odalar.Add(oda);
+        await db.SaveChangesAsync();
+        o.OdaId = oda.Id; o.OdayaKatilma = DateTimeOffset.UtcNow;
+        Yaz(oda.Id, $"{await Ad(kim)} kabileyi kurdu.");
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    public async Task<Sonuc> KatilAsync(Guid kim, string? kod)
+    {
+        var oda = await db.Odalar.AsNoTracking().SingleOrDefaultAsync(x => x.DavetKodu == KodDuzelt(kod));
+        if (oda is null) return Sonuc.Hatali(404, "Davet kodu geçersiz.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await KilitleOyuncu(kim);
+        var o = await db.Oyuncular.SingleAsync(x => x.Id == kim);
+        if (o.OdaId is not null) return Sonuc.Hatali(409, "Zaten bir odadasın.");
+        await KilitleOda(oda.Id);
+        if (!await db.Odalar.AnyAsync(x => x.Id == oda.Id && x.DavetKodu == oda.DavetKodu)) return Sonuc.Hatali(404, "Davet kodu geçersiz.");
+        if (await db.Oyuncular.CountAsync(x => x.OdaId == oda.Id) >= Sinir) return Sonuc.Hatali(409, "Oda dolu.");
+        o.OdaId = oda.Id; o.OdayaKatilma = DateTimeOffset.UtcNow; o.Meslek = Meslekler.Cirak; o.Susturuldu = false;
+        Yaz(oda.Id, $"{await Ad(kim)} kabileye katıldı.");
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    public async Task<Sonuc> AyrilAsync(Guid kim)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await KilitleOyuncu(kim);
+        var o = await db.Oyuncular.SingleAsync(x => x.Id == kim);
+        if (o.OdaId is not { } odaId) return Sonuc.Hatali(404, "Bir odada değilsin.");
+        await KilitleOda(odaId);
+        var oda = await db.Odalar.SingleAsync(x => x.Id == odaId);
+        if (oda.SefId == kim)
+        {
+            if (await db.Oyuncular.AnyAsync(x => x.OdaId == odaId && x.Id != kim)) return Sonuc.Hatali(409, "Önce şefliği devret.");
+            db.Kronikler.RemoveRange(db.Kronikler.Where(k => k.OdaId == odaId));
+            db.Odalar.Remove(oda);
+        }
+        else Yaz(odaId, $"{await Ad(kim)} kabileden ayrıldı.");
+        o.OdaId = null; o.Meslek = Meslekler.Cirak; o.Susturuldu = false;
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    public async Task<object?> DurumAsync(Guid kim)
+    {
+        var odaId = await db.Oyuncular.Where(x => x.Id == kim).Select(x => x.OdaId).SingleAsync();
+        if (odaId is null) return null;
+        var oda = await db.Odalar.AsNoTracking().SingleAsync(x => x.Id == odaId);
+        var uyeler = await db.Oyuncular.Where(x => x.OdaId == odaId)
+            .Join(db.Users, o => o.Id, u => u.Id, (o, u) => new { o.Id, Ad = u.UserName!, o.Meslek, o.Tercih, o.Susturuldu, o.Durum, o.OdayaKatilma })
+            .OrderBy(x => x.OdayaKatilma).ToListAsync();
+        var kronik = await db.Kronikler.Where(k => k.OdaId == odaId).OrderByDescending(k => k.Id).Take(20)
+            .Select(k => new { k.Metin, k.Zaman }).ToListAsync();
+        var sef = oda.SefId == kim;
+        return new
+        {
+            id = oda.Id, ad = oda.Ad, sef = uyeler.Single(u => u.Id == oda.SefId).Ad, benSef = sef,
+            davetKodu = sef ? oda.DavetKodu : null, sinir = Sinir,
+            uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek, tercih = u.Tercih, susturuldu = u.Susturuldu, durum = u.Durum, sef = u.Id == oda.SefId }),
+            kronik,
+        };
+    }
+
+    // ---------- şef işlemleri: yalnızca kendi odasında ----------
+    async Task<(Sonuc? hata, Oda? oda)> SefDogrula(Guid kim)
+    {
+        var odaId = await db.Oyuncular.Where(x => x.Id == kim).Select(x => x.OdaId).SingleAsync();
+        if (odaId is null) return (Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın."), null);
+        await KilitleOda(odaId.Value);
+        var oda = await db.Odalar.SingleAsync(x => x.Id == odaId);
+        return oda.SefId == kim ? (null, oda) : (Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın."), null);
+    }
+
+    async Task<(Sonuc? hata, Oyuncu? hedef, string ad)> Hedef(Oda oda, string? adi)
+    {
+        var ad = (adi ?? "").Trim().TrimStart('@').ToLowerInvariant();
+        var h = await db.Oyuncular.Join(db.Users, o => o.Id, u => u.Id, (o, u) => new { o, u.UserName })
+            .Where(x => x.o.OdaId == oda.Id && x.UserName == ad).Select(x => x.o).SingleOrDefaultAsync();
+        return h is null ? (Sonuc.Hatali(404, "Oyuncu bu odada yok."), null, ad) : (null, h, ad);
+    }
+
+    async Task<Sonuc> SefIslemi(Guid kim, string? hedefAd, Func<Oda, Oyuncu?, string, Task<Sonuc>> yap, bool hedefGerekli = true)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var (hata, oda) = await SefDogrula(kim);
+        if (hata is not null) return hata;
+        Oyuncu? hedef = null; var ad = "";
+        if (hedefGerekli) { var (h, o, a) = await Hedef(oda!, hedefAd); if (h is not null) return h; hedef = o; ad = a; }
+        var s = await yap(oda!, hedef, ad);
+        if (!s.Tamam) return s;
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return s;
+    }
+
+    public Task<Sonuc> MeslekVerAsync(Guid kim, string? hedefAd, string? meslek) => SefIslemi(kim, hedefAd, (oda, h, ad) =>
+    {
+        if (meslek is null || !Meslekler.Gecerli(meslek)) return Task.FromResult(Sonuc.Hatali(400, "Geçersiz meslek."));
+        if (h!.MeslekDegisimi is { } son && DateTimeOffset.UtcNow - son < MeslekBekleme)
+            return Task.FromResult(Sonuc.Hatali(409, "Bir oyuncunun mesleği haftada bir değiştirilebilir."));
+        h.Meslek = meslek; h.MeslekDegisimi = DateTimeOffset.UtcNow;
+        Yaz(oda.Id, $"{ad} artık {meslek}.");
+        return Task.FromResult(Sonuc.Ok);
+    });
+
+    public Task<Sonuc> DavetYenileAsync(Guid kim) => SefIslemi(kim, null, async (oda, _, _) =>
+    {
+        do oda.DavetKodu = YeniKod(); while (await db.Odalar.AnyAsync(x => x.DavetKodu == oda.DavetKodu));
+        return Sonuc.Ok;
+    }, hedefGerekli: false);
+
+    public Task<Sonuc> SusturAsync(Guid kim, string? hedefAd, bool sustur) => SefIslemi(kim, hedefAd, (oda, h, ad) =>
+    {
+        if (h!.Id == oda.SefId) return Task.FromResult(Sonuc.Hatali(409, "Şefi susturamazsın."));
+        h.Susturuldu = sustur;
+        Yaz(oda.Id, sustur ? $"{ad} susturuldu." : $"{ad} yeniden konuşabilir.");
+        return Task.FromResult(Sonuc.Ok);
+    });
+
+    public Task<Sonuc> CikarAsync(Guid kim, string? hedefAd) => SefIslemi(kim, hedefAd, (oda, h, ad) =>
+    {
+        if (h!.Id == oda.SefId) return Task.FromResult(Sonuc.Hatali(409, "Şef kendini çıkaramaz; şefliği devret."));
+        h.OdaId = null; h.Meslek = Meslekler.Cirak; h.Susturuldu = false;
+        Yaz(oda.Id, $"{ad} kabileden çıkarıldı.");
+        return Task.FromResult(Sonuc.Ok);
+    });
+
+    public Task<Sonuc> DevretAsync(Guid kim, string? hedefAd) => SefIslemi(kim, hedefAd, (oda, h, ad) =>
+    {
+        if (h!.Id == oda.SefId) return Task.FromResult(Sonuc.Hatali(409, "Zaten şefsin."));
+        oda.SefId = h.Id; h.Susturuldu = false;
+        Yaz(oda.Id, $"Şeflik {ad} adlı oyuncuya devredildi.");
+        return Task.FromResult(Sonuc.Ok);
+    });
+}

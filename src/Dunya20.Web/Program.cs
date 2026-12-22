@@ -34,6 +34,7 @@ b.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCoo
 b.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
 b.Services.AddAuthorization();
 
+b.Services.AddScoped<Dunya20.Oyun.OdaKurallari>();
 b.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
@@ -72,6 +73,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 HesapUclari.Ekle(app);
+OdaUclari.Ekle(app);
 app.Run();
 
 public partial class Program { }

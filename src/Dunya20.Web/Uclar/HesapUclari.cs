@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dunya20.Web.Uclar;
 
-public record KayitIstegi(string? Kullanici, string? Sifre, bool Yas);
+public record KayitIstegi(string? Kullanici, string? Sifre, bool Yas, string? Tercih = null);
 public record GirisIstegi(string? Kullanici, string? Sifre);
 public record SifreIstegi(string? EskiSifre, string? YeniSifre);
 public record SifirlaIstegi(string? Kullanici, string? KurtarmaKodu, string? YeniSifre);
@@ -28,6 +28,7 @@ public static class HesapUclari
         if (ad is null) return Results.BadRequest(new { hata = "Kullanıcı adı 3–20 karakter olmalı: harf (Türkçe harfsiz), rakam, nokta, alt çizgi." });
         if (KimlikKurallari.Ayrilmis.Contains(ad)) return Results.BadRequest(new { hata = "Bu ad ayrılmıştır." });
         if ((i.Sifre ?? "").Length < 10) return Results.BadRequest(new { hata = "Şifre en az 10 karakter olmalı." });
+        if (i.Tercih is not null && !Meslekler.Gecerli(i.Tercih)) return Results.BadRequest(new { hata = "Geçersiz meslek tercihi." });
         if (!i.Yas) return Results.BadRequest(new { hata = "13 yaşından büyük olduğunu onaylamalısın." });
 
         var kod = KimlikKurallari.YeniKurtarmaKodu();
@@ -38,7 +39,7 @@ public static class HesapUclari
             return sonuc.Errors.Any(e => e.Code.StartsWith("DuplicateUserName"))
                 ? Results.Conflict(new { hata = "Bu kullanıcı adı alınmış." })
                 : Results.BadRequest(new { hata = sonuc.Errors.First().Description });
-        db.Oyuncular.Add(new Oyuncu { Id = k.Id });
+        db.Oyuncular.Add(new Oyuncu { Id = k.Id, Tercih = i.Tercih });
         await db.SaveChangesAsync();
         return Results.Ok(new { kurtarmaKodu = kod });
     }
@@ -88,7 +89,7 @@ public static class HesapUclari
     static async Task<IResult> Ben(HttpContext http, UserManager<Kullanici> um, DunyaDb db)
     {
         var id = Guid.Parse(um.GetUserId(http.User)!);
-        var o = await db.Oyuncular.Where(x => x.Id == id).Select(x => new { x.OdaId, x.Meslek, x.Durum }).SingleAsync();
-        return Results.Ok(new { kullanici = http.User.Identity!.Name, odaId = o.OdaId, o.Meslek, o.Durum });
+        var o = await db.Oyuncular.Where(x => x.Id == id).Select(x => new { x.OdaId, x.Meslek, x.Durum, x.Tercih }).SingleAsync();
+        return Results.Ok(new { kullanici = http.User.Identity!.Name, odaId = o.OdaId, o.Meslek, o.Durum, o.Tercih });
     }
 }
