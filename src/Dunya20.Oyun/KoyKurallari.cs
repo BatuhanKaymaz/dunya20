@@ -124,7 +124,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         switch (t.OdulTuru)
         {
             case "yiyecek":
-                var av = t.Kod == "kucuk_av";
+                var av = t.Meslek == "avci";
                 var ek = t.Odul * carpan * (av ? Math.Max(0.3m, oda.Suru) * (oda.Kesifler.Contains("mizrak") ? 1.3m : 1m) : 1m);
                 oda.Yiyecek += ek; uretim += ek;
                 if (av) oda.Suru = Math.Max(0.15m, oda.Suru - 0.003m);

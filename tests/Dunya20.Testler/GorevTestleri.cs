@@ -231,7 +231,8 @@ public class GorevTestleri(Uygulama uyg)
         }
         await sef.Gonder("/api/sef/meslek", new { hedef = ad, meslek = "ciftci" });
         var gorevler = (await (await c.GetAsync("/api/koy")).Json()).GetProperty("gorevler").EnumerateArray().Select(g => g.GetProperty("kod").GetString()).ToArray();
-        Assert.Equal(new[] { "tarla_sur", "hasat" }, gorevler);
+        Assert.Equal(new[] { "tarla_sur", "hasat" }, gorevler.Take(2));
+        Assert.DoesNotContain("kucuk_av", gorevler);
         Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/gorev/basla", new { kod = "hasat" })).StatusCode);
         uyg.Saat.Advance(TimeSpan.FromHours(8)); await c.Gonder("/api/gorev/topla");
         Assert.Equal(80, Say(await Koyum(c), "yiyecek"));                        // 50 + 30
@@ -257,7 +258,7 @@ public class GorevTestleri(Uygulama uyg)
     public async Task Sef_diplomasi_puanini_oylama_acinca_ve_toplanti_yapinca_otomatik_kazanir_elci_gorevle()
     {
         var (elci, _, odaId, sef) = await Koy("elci");
-        Assert.Equal(new[] { "elcilik", "elci_muzakere" }, (await (await elci.GetAsync("/api/koy")).Json()).GetProperty("gorevler").EnumerateArray().Select(g => g.GetProperty("kod").GetString()).ToArray());
+        Assert.Equal(new[] { "elcilik", "elci_muzakere" }, (await (await elci.GetAsync("/api/koy")).Json()).GetProperty("gorevler").EnumerateArray().Select(g => g.GetProperty("kod").GetString()).Take(2).ToArray());
         Assert.Equal(0, Say(await Koyum(sef), "diplomasi"));
         Assert.Equal(HttpStatusCode.Forbidden, (await elci.Gonder("/api/sef/toplanti")).StatusCode);
         await sef.Gonder("/api/bina-oylama/ac");                                    // oylamayı şef açınca danışma kurulu sayılır
@@ -291,6 +292,17 @@ public class GorevTestleri(Uygulama uyg)
         uyg.Saat.Advance(TimeSpan.FromHours(7).Add(TimeSpan.FromMinutes(1)));
         await avci.Gonder("/api/gorev/topla");
         Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi")).StatusCode);   // 7 saat sonra yeniden
+    }
+
+    [Fact]
+    public void Her_meslegin_en_az_uc_gecerli_gorevi_vardir_kodlar_benzersizdir()
+    {
+        var turler = new[] { "yiyecek", "odun", "tas", "ot", "kesif", "barinak", "moral", "ordu", "diplomasi", "devriye", "ipucu", "sefer", "bina" };
+        var hepsi = Dunya20.Oyun.GorevTanimlari.Hepsi;
+        Assert.Equal(hepsi.Length, hepsi.Select(g => g.Kod).Distinct().Count());
+        Assert.All(hepsi, g => Assert.Contains(g.OdulTuru, turler));
+        Assert.All(hepsi.Where(g => g.Kesif is not null), g => Assert.NotNull(Dunya20.Oyun.Kesifler.Bul(g.Kesif)));
+        foreach (var m in Meslekler.Katalog) Assert.True(hepsi.Count(g => g.Meslek == m.Kod) >= 3, m.Kod + " için en az 3 görev olmalı");
     }
 
     [Fact]
@@ -355,7 +367,7 @@ public class GorevTestleri(Uygulama uyg)
     {
         var (c, _, _, sef) = await Koy("asker");
         var koy = await (await c.GetAsync("/api/koy")).Json();
-        Assert.Equal(new[] { "talim", "devriye" }, koy.GetProperty("gorevler").EnumerateArray().Select(g => g.GetProperty("kod").GetString()).ToArray());
+        Assert.Equal(new[] { "talim", "devriye" }, koy.GetProperty("gorevler").EnumerateArray().Select(g => g.GetProperty("kod").GetString()).Take(2).ToArray());
         Assert.Contains(koy.GetProperty("binalar").EnumerateArray(), b => b.GetProperty("tur").GetString() == "kisla");
         Assert.Equal(1, koy.GetProperty("oda").GetProperty("askerSayisi").GetInt32());
         Assert.Equal(0, Say(koy.GetProperty("oda"), "orduGucu"));
@@ -391,6 +403,7 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/api/koy")).StatusCode);
         var (taş, _, _, _) = await Koy("tasusta");
         var gorevler = (await (await taş.GetAsync("/api/koy")).Json()).GetProperty("gorevler").EnumerateArray().Select(g => g.GetProperty("kod").GetString()).ToArray();
-        Assert.Equal(new[] { "tas_kir", "alet_yap" }, gorevler);
+        Assert.Equal(new[] { "tas_kir", "alet_yap" }, gorevler.Take(2));
+        Assert.DoesNotContain("kucuk_av", gorevler);
     }
 }
