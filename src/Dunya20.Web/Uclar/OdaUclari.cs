@@ -18,7 +18,7 @@ public static class OdaUclari
 
     public static void Ekle(WebApplication app)
     {
-        var g = app.MapGroup("/api").RequireAuthorization();
+        var g = app.MapGroup("/api").RequireAuthorization().RequireRateLimiting("api");
         Guid Kim(HttpContext h) => Guid.Parse(h.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
 
         g.MapPost("/oda", async (OdaKurIstegi i, HttpContext h, OdaKurallari o) => Cevap(await o.KurAsync(Kim(h), i.Ad)));

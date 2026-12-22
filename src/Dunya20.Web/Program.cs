@@ -54,10 +54,20 @@ b.Services.AddRateLimiter(o =>
     var kayit = b.Configuration.GetValue("HizSiniri:KayitSaatlik", 5);
     var kimlik = b.Configuration.GetValue("HizSiniri:KimlikDakika", 20);
     o.AddPolicy("kayit", c => RateLimitPartition.GetFixedWindowLimiter(Ip(c), _ => new() { PermitLimit = kayit, Window = TimeSpan.FromHours(1) }));
+    var api = b.Configuration.GetValue("HizSiniri:ApiDakika", 240);
+    o.AddPolicy("api", c => RateLimitPartition.GetFixedWindowLimiter(c.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? Ip(c), _ => new() { PermitLimit = api, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("kimlik", c => RateLimitPartition.GetFixedWindowLimiter(Ip(c), _ => new() { PermitLimit = kimlik, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = b.Build();
+
+// Proxy arkasında (Render) gerçek istemci IP'si için; yalnızca ayar açıkça açılırsa güvenilir.
+if (b.Configuration.GetValue("GuvenilirProxy", false))
+{
+    var fh = new ForwardedHeadersOptions { ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto, ForwardLimit = 1 };
+    fh.KnownNetworks.Clear(); fh.KnownProxies.Clear();
+    app.UseForwardedHeaders(fh);
+}
 
 // Tarayıcının bağlanabileceği yerler: kendimiz ve (varsa) ses sunucusu.
 var sesUrl = b.Configuration["LiveKit:Url"];
@@ -77,6 +87,16 @@ app.Use(async (ctx, next) =>
     h["X-Content-Type-Options"] = "nosniff";
     h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    h["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self)";
+    h["Cross-Origin-Opener-Policy"] = "same-origin";
+    await next();
+});
+
+// İstek gövdesi sınırı: bu oyunda hiçbir istek 64 KB'tan büyük olmaz.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.ContentLength > 64 * 1024) { ctx.Response.StatusCode = 413; return; }
+    if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } f) f.MaxRequestBodySize = 64 * 1024;
     await next();
 });
 

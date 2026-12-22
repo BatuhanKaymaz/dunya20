@@ -76,6 +76,11 @@ export class OdaEkrani {
     if (r.ok && yol === "/api/gorev/topla" && once && this.k) this.odulBildir(once, onceSeviye ?? 1);
   }
 
+  private bildir(metin: string) {
+    const t = h("div", { sinif: "toast", role: "status" }, metin);
+    this.kok.append(t); setTimeout(() => t.remove(), 4000);
+  }
+
   private async mini(tur: string) {
     const skor = await miniOyun(tur);
     if (skor !== null) await this.islem("/api/gorev/mini", { skor });
@@ -198,7 +203,9 @@ export class OdaEkrani {
 
   // ---------- durum geldikçe ----------
   guncelle(o: Oda, k: Koy | null) {
+    const eskiGorev = this.k?.acikGorev;
     this.o = o; this.k = k;
+    if (k?.acikGorev?.sefVerdi && eskiGorev?.kod !== k.acikGorev.kod && this.k) this.bildir(`📣 Şef sana görev verdi: ${k.acikGorev.ad}`);
     if (this.sefYazi) { const y = o.benSef ? "Şef" : "Ayarlar"; this.sefYazi.textContent = y; this.rayDugme.get("sef")?.setAttribute("aria-label", y); this.rayDugme.get("sef")?.setAttribute("title", y); }
     this.kok.dataset.cag = k?.oda.cag ?? "cag1";
     const kd = k?.oda;
@@ -227,7 +234,7 @@ export class OdaEkrani {
     } else if (k) {
       const fark = new Date(k.sunucuSaati).getTime() - Date.now(), a = k.acikGorev;
       this.kart.replaceChildren(h("b", null, "Görevim"), h("small", { sinif: "not" }, " ", "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))),
-        a ? h("div", { sinif: "kart-gorev" }, h("span", null, a.ad, " · ", h("b", { "data-bitis": a.bitis, "data-fark": String(fark) }, "")), h("button", { sinif: "kucuk", disabled: !a.hazir, onclick: () => this.islem("/api/gorev/topla") }, "Topla"))
+        a ? h("div", { sinif: "kart-gorev" }, h("span", null, a.sefVerdi ? "📣 " : "", a.ad, " · ", h("b", { "data-bitis": a.bitis, "data-fark": String(fark) }, "")), h("button", { sinif: "kucuk", disabled: !a.hazir, onclick: () => this.islem("/api/gorev/topla") }, "Topla"))
           : h("button", { sinif: "kucuk", onclick: () => this.ac("gorev") }, k.kalanHak ? "Görev seç" : "Bugünlük hakkın bitti"));
     } else this.kart.replaceChildren();
     if (k) {

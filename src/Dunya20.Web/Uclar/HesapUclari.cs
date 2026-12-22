@@ -17,7 +17,7 @@ public static class HesapUclari
         g.MapPost("/kayit", Kayit).RequireRateLimiting("kayit");
         g.MapPost("/giris", Giris).RequireRateLimiting("kimlik");
         g.MapPost("/cikis", Cikis);
-        g.MapPost("/sifre", SifreDegistir).RequireAuthorization();
+        g.MapPost("/sifre", SifreDegistir).RequireAuthorization().RequireRateLimiting("kimlik");
         g.MapPost("/sifre-sifirla", Sifirla).RequireRateLimiting("kimlik");
         g.MapGet("/ben", Ben).RequireAuthorization();
     }
@@ -27,7 +27,7 @@ public static class HesapUclari
         var ad = KimlikKurallari.Ad(i.Kullanici);
         if (ad is null) return Results.BadRequest(new { hata = "Kullanıcı adı 3–20 karakter olmalı: harf (Türkçe harfsiz), rakam, nokta, alt çizgi." });
         if (KimlikKurallari.Ayrilmis.Contains(ad)) return Results.BadRequest(new { hata = "Bu ad ayrılmıştır." });
-        if ((i.Sifre ?? "").Length < 10) return Results.BadRequest(new { hata = "Şifre en az 10 karakter olmalı." });
+        if ((i.Sifre ?? "").Length is < 10 or > 128) return Results.BadRequest(new { hata = "Şifre 10 ile 128 karakter arasında olmalı." });
         if (i.Tercih is not null && !Meslekler.Gecerli(i.Tercih)) return Results.BadRequest(new { hata = "Geçersiz meslek tercihi." });
         if (!i.Yas) return Results.BadRequest(new { hata = "13 yaşından büyük olduğunu onaylamalısın." });
 
@@ -47,7 +47,7 @@ public static class HesapUclari
     static async Task<IResult> Giris(GirisIstegi i, UserManager<Kullanici> um, SignInManager<Kullanici> sm)
     {
         var ad = KimlikKurallari.Ad(i.Kullanici);
-        var k = ad is null ? null : await um.FindByNameAsync(ad);
+        var k = ad is null || (i.Sifre ?? "").Length > 128 ? null : await um.FindByNameAsync(ad);
         if (k is null) return Results.Json(new { hata = "Kullanıcı adı ya da şifre yanlış." }, statusCode: 401);
         var r = await sm.PasswordSignInAsync(k, i.Sifre ?? "", isPersistent: true, lockoutOnFailure: true);
         if (r.IsLockedOut) return Results.Json(new { hata = "Çok fazla hatalı deneme. 15 dakika sonra yeniden dene." }, statusCode: 423);
@@ -58,7 +58,7 @@ public static class HesapUclari
 
     static async Task<IResult> SifreDegistir(SifreIstegi i, HttpContext http, UserManager<Kullanici> um)
     {
-        if ((i.YeniSifre ?? "").Length < 10) return Results.BadRequest(new { hata = "Şifre en az 10 karakter olmalı." });
+        if ((i.YeniSifre ?? "").Length is < 10 or > 128 || (i.EskiSifre ?? "").Length > 128) return Results.BadRequest(new { hata = "Şifre 10 ile 128 karakter arasında olmalı." });
         var k = await um.GetUserAsync(http.User);
         var r = k is null ? null : await um.ChangePasswordAsync(k, i.EskiSifre ?? "", i.YeniSifre!);
         return r is { Succeeded: true } ? Results.Ok() : Results.BadRequest(new { hata = "Eski şifre yanlış." });
@@ -72,7 +72,7 @@ public static class HesapUclari
         var dogru = k?.KurtarmaOzeti is not null
             && um.PasswordHasher.VerifyHashedPassword(k, k.KurtarmaOzeti, girdi) != PasswordVerificationResult.Failed;
         if (!dogru) return Results.Json(new { hata = "Kullanıcı adı ya da kurtarma kodu yanlış." }, statusCode: 401);
-        if ((i.YeniSifre ?? "").Length < 10) return Results.BadRequest(new { hata = "Şifre en az 10 karakter olmalı." });
+        if ((i.YeniSifre ?? "").Length is < 10 or > 128) return Results.BadRequest(new { hata = "Şifre 10 ile 128 karakter arasında olmalı." });
 
         var jeton = await um.GeneratePasswordResetTokenAsync(k!);
         var r = await um.ResetPasswordAsync(k!, jeton, i.YeniSifre!);

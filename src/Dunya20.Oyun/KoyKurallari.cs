@@ -9,7 +9,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
     public const int GunlukHak = 2, MaxSeviye = 3, CagPuani = 300;
     public const decimal DanismaPuani = 2, ToplantiPuani = 6;
     public static readonly TimeSpan ToplantiBekleme = TimeSpan.FromHours(7), EkipEmriBekleme = TimeSpan.FromHours(7);
-    static readonly TimeSpan Gun = TimeSpan.FromHours(24);
+    static readonly TimeSpan Gun = TimeSpan.FromHours(24), MiniEnAz = TimeSpan.FromSeconds(3);
 
     Task KilitleOyuncu(Guid id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Oyuncular" WHERE "Id" = {id} FOR UPDATE""");
     Task KilitleOda(int id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Odalar" WHERE "Id" = {id} FOR UPDATE""");
@@ -40,7 +40,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
     }
 
     /// <summary>Görevi başlatır (kaydetmez); çağıran oda satırını kilitlemiş ve işlemi açmış olmalı.</summary>
-    async Task<Sonuc> GorevBaslat(Oyuncu o, Oda oda, string? kod)
+    async Task<Sonuc> GorevBaslat(Oyuncu o, Oda oda, string? kod, bool sefVerdi = false)
     {
         var t = GorevTanimlari.Bul(kod);
         if (t is null) return Sonuc.Hatali(404, "Böyle bir görev yok.");
@@ -70,13 +70,14 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             if (Mevcut(oda, bt) < t.Bedel) return Sonuc.Hatali(409, $"{Ad(bt)} yetmiyor ({t.Bedel} gerekir).");
             Dus(oda, bt, t.Bedel);
         }
-        db.Gorevler.Add(new Gorev { OyuncuId = o.Id, OdaId = oda.Id, Kod = t.Kod, Hedef = hedef, Baslangic = simdi, Bitis = simdi.AddHours(t.Saat) });
+        db.Gorevler.Add(new Gorev { OyuncuId = o.Id, OdaId = oda.Id, Kod = t.Kod, Hedef = hedef, Baslangic = simdi, Bitis = simdi.AddHours(t.Saat), SefVerdi = sefVerdi });
         return Sonuc.Ok;
     }
 
     /// <summary>Şef tek hamlede, açık görevi olmayan her üyeye görev verir (meslek başına seçtiği, yoksa ilk uygun görev); 7 saatte bir.</summary>
     public async Task<Sonuc> EkipGoreviAsync(Guid kim, Dictionary<string, string>? secimler = null)
     {
+        if (secimler is { Count: > 30 } || (secimler?.Any(x => x.Key.Length > 40 || x.Value.Length > 40) ?? false)) return Sonuc.Hatali(400, "Geçersiz görev seçimi.");
         await using var tx = await db.Database.BeginTransactionAsync();
         var (hata, oda) = await Sef(kim);
         if (hata is not null) return hata;
@@ -94,7 +95,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 : [.. GorevTanimlari.Mesleginki(u.Meslek).Select(g => g.Kod)];
             foreach (var kod in adaylar)
             {
-                var r = await GorevBaslat(u, oda, kod);
+                var r = await GorevBaslat(u, oda, kod, sefVerdi: true);
                 if (r.Tamam) { verilen++; break; }
             }
         }
@@ -123,6 +124,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (g is null) return Sonuc.Hatali(409, "Açık görevin yok.");
         if (!MiniOyunlar.Turler.ContainsKey(GorevTanimlari.Bul(g.Kod)?.Meslek ?? "")) return Sonuc.Hatali(403, "Bu görevin mini oyunu yok.");
         if (g.MiniOynandi) return Sonuc.Hatali(409, "Bu görevin mini oyununu zaten oynadın.");
+        if (saat.GetUtcNow() - g.Baslangic < MiniEnAz) return Sonuc.Hatali(409, "Mini oyun bu kadar çabuk bitmez.");   // betikle anında bonus almayı zorlaştırır
         if (skor is < 0 or > 100) return Sonuc.Hatali(400, "Skor 0 ile 100 arasında olmalı.");
         g.MiniOynandi = true; g.Bonus = skor / 100m * MiniOyunlar.EnCokBonus;
         await db.SaveChangesAsync();
@@ -137,6 +139,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         await KilitleOyuncu(kim);
         var g = await db.Gorevler.SingleOrDefaultAsync(x => x.OyuncuId == kim && !x.Toplandi);
         if (g is null) return Sonuc.Hatali(409, "Toplanacak açık görevin yok.");
+        if (!await db.Oyuncular.AnyAsync(x => x.Id == kim && x.OdaId == g.OdaId)) return Sonuc.Hatali(403, "Bu görevin odasında artık değilsin.");   // üye olmayan ambara ödül yazamaz
         await KilitleOda(g.OdaId);
         if (saat.GetUtcNow() < g.Bitis) return Sonuc.Hatali(409, "Görev henüz bitmedi.");
         var oda = await db.Odalar.SingleAsync(x => x.Id == g.OdaId);
@@ -265,7 +268,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         var oda = await db.Odalar.AsNoTracking().SingleAsync(x => x.Id == odaId);
         var binalar = await db.Binalar.AsNoTracking().Where(b => b.OdaId == odaId).ToListAsync();
         var acik = await db.Gorevler.AsNoTracking().Where(g => g.OdaId == odaId && !g.Toplandi)
-            .Join(db.Users, g => g.OyuncuId, u => u.Id, (g, u) => new { g.OyuncuId, g.Kod, g.Bitis, g.Bonus, g.MiniOynandi, Ad = u.UserName! }).ToListAsync();
+            .Join(db.Users, g => g.OyuncuId, u => u.Id, (g, u) => new { g.OyuncuId, g.Kod, g.Bitis, g.Bonus, g.MiniOynandi, g.SefVerdi, Ad = u.UserName! }).ToListAsync();
         acik = [.. acik.Where(a => GorevTanimlari.Bul(a.Kod) is not null)];   // katalogdan kalkmış eski görevler ekranı bozmasın
         var uyeler = await db.Oyuncular.AsNoTracking().Where(x => x.OdaId == odaId)
             .Join(db.Users, x => x.Id, u => u.Id, (x, u) => new { x.Id, x.Meslek, x.Ustalik, Ad = u.UserName! }).ToListAsync();
@@ -316,7 +319,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 kilit = g.Kesif is { } kk && !oda.Kesifler.Contains(kk) ? $"{Kesifler.Bul(kk)!.Ad} keşfedilmeli" : g.Seviye > benimSeviye ? $"Ustalık {g.Seviye}. seviye gerekir" : g.Kod == "bina_yukselt" && oda.YukseltHedefi is null ? "Önce halk oylamasıyla bina seçilmeli" : null,
                 seviye = g.Seviye, cagri = Cagri(oda, uyeler.Count, g.OdulTuru),
             }),
-            acikGorev = benim is null ? null : new { benim.Kod, ad = GorevTanimlari.Bul(benim.Kod)!.Ad, bitis = benim.Bitis, hazir = simdi >= benim.Bitis, bonus = benim.Bonus, miniOynandi = benim.MiniOynandi },
+            acikGorev = benim is null ? null : new { benim.Kod, ad = GorevTanimlari.Bul(benim.Kod)!.Ad, bitis = benim.Bitis, hazir = simdi >= benim.Bitis, bonus = benim.Bonus, miniOynandi = benim.MiniOynandi, sefVerdi = benim.SefVerdi },
             kalanHak = Math.Max(0, GunlukHak - kullanilan),
             calisanlar = acik.Select(a => new { ad = a.Ad, gorev = GorevTanimlari.Bul(a.Kod)!.Ad, a.Bitis, meslek = GorevTanimlari.Bul(a.Kod)!.Meslek }),
             sunucuSaati = simdi,

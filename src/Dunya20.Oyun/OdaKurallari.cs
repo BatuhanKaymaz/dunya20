@@ -80,6 +80,7 @@ public sealed class OdaKurallari(DunyaDb db)
             db.Odalar.Remove(oda);
         }
         else Yaz(odaId, $"{await Ad(kim)} kabileden ayrıldı.");
+        await db.Gorevler.Where(g => g.OyuncuId == kim && !g.Toplandi).ExecuteDeleteAsync();      // açık görev eski odaya ödül yazamasın
         o.OdaId = null; o.Meslek = Meslekler.Cirak; o.Susturuldu = false; o.Ustalik = 0;
         await db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -168,6 +169,7 @@ public sealed class OdaKurallari(DunyaDb db)
     {
         if (h!.Id == oda.SefId) return Task.FromResult(Sonuc.Hatali(409, "Şef kendini çıkaramaz; şefliği devret."));
         h.OdaId = null; h.Meslek = Meslekler.Cirak; h.Susturuldu = false; h.Ustalik = 0;
+        db.Gorevler.RemoveRange(db.Gorevler.Where(g => g.OyuncuId == h.Id && !g.Toplandi));      // atılanın açık görevi silinir
         Yaz(oda.Id, $"{ad} kabileden çıkarıldı.");
         return Task.FromResult(new Sonuc(200, null, h.Id, oda.Id));
     });

@@ -2,7 +2,7 @@ import { gonder } from "./api";
 import { h } from "./h";
 
 export type Gorev = { kod: string; ad: string; saat: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null; seviye: number; cagri: boolean };
-export type Acik = { kod: string; ad: string; bitis: string; hazir: boolean; bonus: number; miniOynandi: boolean } | null;
+export type Acik = { kod: string; ad: string; bitis: string; hazir: boolean; bonus: number; miniOynandi: boolean; sefVerdi: boolean } | null;
 export type Koy = {
   oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null; ekipEmriHazir: boolean; ekipEmriBitis: string | null };
   binalar: { tur: string; ad: string; seviye: number; maks: number }[];
@@ -42,7 +42,7 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
   const mini = acik && !acik.hazir && u.minioyun && !acik.miniOynandi && miniAc
     ? h("button", { sinif: "kucuk", onclick: () => miniAc(u.minioyun!) }, "🎮 Mini oyun oyna (+%25'e kadar bonus)") : null;
   const ust = acik
-    ? h("div", { sinif: "acikgorev" }, h("div", null, h("b", null, acik.ad), h("p", { sinif: "not" }, acik.hazir ? "Görev bitti, ödülünü topla." : "Devam ediyor: ", kalan, acik.bonus > 0 ? ` · bonus +%${Math.round(acik.bonus * 100)}` : ""), mini),
+    ? h("div", { sinif: "acikgorev" }, h("div", null, h("b", null, acik.ad), acik.sefVerdi ? h("span", { sinif: "rozet" }, "📣 Şef verdi") : null, h("p", { sinif: "not" }, acik.hazir ? "Görev bitti, ödülünü topla." : "Devam ediyor: ", kalan, acik.bonus > 0 ? ` · bonus +%${Math.round(acik.bonus * 100)}` : ""), mini),
         h("button", { disabled: !acik.hazir, onclick: git("/api/gorev/topla") }, "Topla"))
     : h("p", { sinif: "not" }, "Şu an açık görevin yok.");
   const yuzde = u.sonraki ? Math.min(100, Math.round(((u.puan - u.onceki) / (u.sonraki - u.onceki)) * 100)) : 100;

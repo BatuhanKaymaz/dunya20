@@ -14,7 +14,7 @@ public static class KoyUclari
 
     public static void Ekle(WebApplication app)
     {
-        var g = app.MapGroup("/api").RequireAuthorization();
+        var g = app.MapGroup("/api").RequireAuthorization().RequireRateLimiting("api");
         Guid Kim(HttpContext h) => Guid.Parse(h.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
 
         g.MapGet("/koy", async (HttpContext h, KoyKurallari k) =>

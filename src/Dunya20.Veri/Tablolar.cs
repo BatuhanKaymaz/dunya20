@@ -125,6 +125,8 @@ public class Gorev
     /// <summary>Mini oyun bonusu (0–0,25); mini oyun görev başına bir kez oynanır.</summary>
     public decimal Bonus { get; set; }
     public bool MiniOynandi { get; set; }
+    /// <summary>Görevi şef "Ekibe görev ver" ile başlattıysa true.</summary>
+    public bool SefVerdi { get; set; }
 }
 
 public class Kronik

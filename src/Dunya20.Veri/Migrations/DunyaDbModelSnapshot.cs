@@ -138,6 +138,9 @@ namespace Dunya20.Veri.Migrations
                     b.Property<Guid>("OyuncuId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("SefVerdi")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("Toplandi")
                         .HasColumnType("boolean");
 
