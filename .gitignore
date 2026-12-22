@@ -5,3 +5,10 @@ node_modules/
 .wrangler/
 .env*.local
 .dev.vars
+bin/
+obj/
+*.user
+appsettings.Production.json
+istemci/node_modules/
+src/Dunya20.Web/wwwroot/*
+!src/Dunya20.Web/wwwroot/.gitkeep

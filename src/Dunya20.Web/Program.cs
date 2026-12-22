@@ -1,0 +1,77 @@
+using System.Threading.RateLimiting;
+using Dunya20.Veri;
+using Dunya20.Web.Uclar;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+var b = WebApplication.CreateBuilder(args);
+var uretim = b.Environment.IsProduction();
+
+b.Services.AddDbContext<DunyaDb>(o => o.UseNpgsql(b.Configuration.GetConnectionString("Postgres")
+    ?? throw new InvalidOperationException("ConnectionStrings:Postgres ayarlanmadı.")));
+
+b.Services.AddIdentityCore<Kullanici>(o =>
+{
+    o.Password.RequiredLength = 10;
+    o.Password.RequireDigit = o.Password.RequireLowercase = o.Password.RequireUppercase = o.Password.RequireNonAlphanumeric = false;
+    o.Lockout.AllowedForNewUsers = true;
+    o.Lockout.MaxFailedAccessAttempts = 5;
+    o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    o.User.RequireUniqueEmail = false;
+    o.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyz0123456789_.";
+}).AddEntityFrameworkStores<DunyaDb>().AddSignInManager().AddDefaultTokenProviders();
+
+b.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies(o =>
+    o.ApplicationCookie!.Configure(c =>
+    {
+        c.Cookie.HttpOnly = true;
+        c.Cookie.SameSite = SameSiteMode.Lax;
+        c.Cookie.SecurePolicy = uretim ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+        c.ExpireTimeSpan = TimeSpan.FromDays(30);
+        c.Events.OnRedirectToLogin = x => { x.Response.StatusCode = 401; return Task.CompletedTask; };
+        c.Events.OnRedirectToAccessDenied = x => { x.Response.StatusCode = 403; return Task.CompletedTask; };
+    }));
+b.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
+b.Services.AddAuthorization();
+
+b.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = 429;
+    static string Ip(HttpContext c) => c.Connection.RemoteIpAddress?.ToString() ?? "yerel";
+    var kayit = b.Configuration.GetValue("HizSiniri:KayitSaatlik", 5);
+    var kimlik = b.Configuration.GetValue("HizSiniri:KimlikDakika", 20);
+    o.AddPolicy("kayit", c => RateLimitPartition.GetFixedWindowLimiter(Ip(c), _ => new() { PermitLimit = kayit, Window = TimeSpan.FromHours(1) }));
+    o.AddPolicy("kimlik", c => RateLimitPartition.GetFixedWindowLimiter(Ip(c), _ => new() { PermitLimit = kimlik, Window = TimeSpan.FromMinutes(1) }));
+});
+
+var app = b.Build();
+
+if (b.Configuration.GetValue("Migrasyon", true))
+    using (var kapsam = app.Services.CreateScope()) kapsam.ServiceProvider.GetRequiredService<DunyaDb>().Database.Migrate();
+
+if (uretim) app.UseHsts();
+
+// Sahte istek (CSRF) önlemi: çerezli istekler yalnızca kendi sitemizden gelebilir.
+app.Use(async (ctx, next) =>
+{
+    if (!HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method) && !HttpMethods.IsOptions(ctx.Request.Method))
+    {
+        var origin = ctx.Request.Headers.Origin.ToString();
+        if (origin != "" && !(Uri.TryCreate(origin, UriKind.Absolute, out var u) && u.Authority == ctx.Request.Host.Value))
+        {
+            ctx.Response.StatusCode = 403;
+            return;
+        }
+    }
+    await next();
+});
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+HesapUclari.Ekle(app);
+app.Run();
+
+public partial class Program { }

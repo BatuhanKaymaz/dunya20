@@ -1,0 +1,41 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace Dunya20.Veri;
+
+public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kullanici, IdentityRole<Guid>, Guid>(secenek)
+{
+    public DbSet<Oyuncu> Oyuncular => Set<Oyuncu>();
+    public DbSet<Oda> Odalar => Set<Oda>();
+    public DbSet<Kronik> Kronikler => Set<Kronik>();
+
+    protected override void OnModelCreating(ModelBuilder m)
+    {
+        base.OnModelCreating(m);
+        m.Entity<Oda>(e =>
+        {
+            e.Property(x => x.Ad).HasMaxLength(40);
+            e.Property(x => x.DavetKodu).HasMaxLength(16);
+            e.HasIndex(x => x.DavetKodu).IsUnique();
+            e.HasIndex(x => x.SefId);
+        });
+        m.Entity<Oyuncu>(e =>
+        {
+            e.HasOne(x => x.Kullanici).WithOne().HasForeignKey<Oyuncu>(x => x.Id).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Oda).WithMany(o => o.Oyuncular).HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.SetNull);
+            e.Property(x => x.Meslek).HasMaxLength(20);
+            e.Property(x => x.Durum).HasMaxLength(20);
+            e.HasIndex(x => x.OdaId);
+        });
+        m.Entity<Kronik>(e => e.HasIndex(x => new { x.OdaId, x.Zaman }));
+    }
+}
+
+/// <summary>Yalnızca dotnet-ef göçleri için; uygulama bağlantıyı ayarlardan alır.</summary>
+public class DunyaDbFabrikasi : IDesignTimeDbContextFactory<DunyaDb>
+{
+    public DunyaDb CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<DunyaDb>().UseNpgsql("Host=localhost;Database=gecici").Options);
+}
