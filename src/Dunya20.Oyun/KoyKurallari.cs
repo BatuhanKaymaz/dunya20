@@ -150,6 +150,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             var gerekenY = halk * KisiBasiYiyecek; var gerekenO = halk * KisiBasiOdun * (OlayVar(oda, "sertkis") ? 1.6m : 1m);
             var aclikMik = Math.Max(0, gerekenY - oda.Yiyecek); var sogukMik = Math.Max(0, gerekenO - oda.Odun);
             var aclik = aclikMik > 0; var soguk = sogukMik > 0;
+            var yiyecekTuk = Math.Min(oda.Yiyecek, gerekenY); var odunTuk = Math.Min(oda.Odun, gerekenO); var moralOnce = oda.Moral;
             oda.Yiyecek = Math.Max(0, oda.Yiyecek - gerekenY); oda.Odun = Math.Max(0, oda.Odun - gerekenO);
             decimal moral = aclik ? -12 : oda.Yiyecek >= gerekenY ? 3 : -1;            // açlık −12, stok rahat +3, kıt −1
             moral += soguk ? -6 : 2;                                                    // ateş yeterli +2, yetersiz −6
@@ -182,17 +183,23 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 Bildirimler.Ekle(db, o.Id, "yasam", "Yeni doğan olarak döndün! Şef sana yeni bir meslek verecek.", simdi);
             }
             oda.Moral = Math.Clamp(oda.Moral + moral, 0, 100);
+            decimal bozulan = 0;                                                            // çömlek yoksa artan yiyeceğin %40'ı bozulur
+            if (!oda.Kesifler.Contains("comlek")) { bozulan = Math.Floor(oda.Yiyecek * 0.4m); oda.Yiyecek -= bozulan; }
             oda.Suru = Math.Min(1m, oda.Suru + 0.08m);                                  // sürü yılda biraz toparlanır
             Yaz(odaId, $"{oda.Yil}. yıl kapandı: {(aclik ? "KITLIK! " : "")}{(soguk ? "Odun yetmedi. " : "")}yiyecek {oda.Yiyecek:0}, odun {oda.Odun:0}, moral {oda.Moral:0}.");
             // çağ değerlendirmesi: yalnızca yıl sonunda; üretim, savaş kaybı, moral, gelişim, keşif ve bekleme birlikte aranır
+            string? cagNotu = null;
             if (SonrakiCag(oda) is { } sonraki)
             {
                 var iscilar = yasayan.Where(x => x.Id != oda.SefId).Select(x => x.YilGorev).ToList();
                 var eksik = CagEksikleri(oda, sonraki, iscilar, YilSuresi, simdi, await db.Odalar.AnyAsync(x => x.Id != odaId), await db.Ittifaklar.AnyAsync(x => x.Durum == "aktif" && (x.OdaA == odaId || x.OdaB == odaId)));
-                if (eksik.Count == 0) { oda.Cag = sonraki.Kod; oda.SonCagGecisi = simdi; Yaz(odaId, $"Kabile yeni bir çağa geçti: {sonraki.Ad}! Köy dönüşüyor, yeni meslekler açıldı."); await Bildirimler.OdayaAsync(db, odaId, "cag", $"Kabilen yeni bir çağa geçti: {sonraki.Ad}!", simdi); }
-                else if (oda.GelisimPuani >= sonraki.Esik) Yaz(odaId, $"{sonraki.Ad} için çağ atlamak için eksik: {string.Join(", ", eksik)}.");
+                if (eksik.Count == 0) { oda.Cag = sonraki.Kod; oda.SonCagGecisi = simdi; Yaz(odaId, $"Kabile yeni bir çağa geçti: {sonraki.Ad}! Köy dönüşüyor, yeni meslekler açıldı."); await Bildirimler.OdayaAsync(db, odaId, "cag", $"Kabilen yeni bir çağa geçti: {sonraki.Ad}!", simdi); cagNotu = $"Yeni çağa geçildi: {sonraki.Ad}"; }
+                else if (oda.GelisimPuani >= sonraki.Esik) { Yaz(odaId, $"{sonraki.Ad} için çağ atlamak için eksik: {string.Join(", ", eksik)}."); cagNotu = $"{sonraki.Ad} için eksik: {string.Join(", ", eksik)}"; }
             }
             await Bildirimler.OdayaAsync(db, odaId, "yil", $"{oda.Yil}. yıl kapandı. Kronikten yıl raporuna bak.", simdi);
+            var olaylar = string.Join(", ", OlayTablosu.Where(x => OlayVar(oda, x.Kod)).Select(x => x.Ad));
+            db.YilRaporlari.Add(new YilRaporu { OdaId = odaId, Yil = oda.Yil, Uretim = oda.YilUretimi, YiyecekTuketim = yiyecekTuk, OdunTuketim = odunTuk, Bozulan = bozulan, Olen = olenler.Count, Dogan = eskiAtalar.Count,
+                MoralOnce = moralOnce, MoralSonra = oda.Moral, Kitlik = aclik, Olaylar = olaylar == "" ? null : olaylar, CagNotu = cagNotu is { Length: > 300 } ? cagNotu[..300] : cagNotu, Zaman = simdi });
             oda.YilUretimi = 0; oda.YilSavasKaybi = 0; oda.YilGelisimEylemi = 0; oda.YilTakas = 0; oda.YilSavasi = 0;
             foreach (var u in uyeler) u.YilGorev = 0;
             oda.Yil++;
@@ -483,6 +490,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
+            sonRapor = await db.YilRaporlari.AsNoTracking().Where(r => r.OdaId == odaId).OrderByDescending(r => r.Yil).Select(r => new { yil = r.Yil }).FirstOrDefaultAsync(),
             bildirimSayisi = await db.Bildirimler.CountAsync(b => b.OyuncuId == kim && !b.Okundu),
             cagHedefi = CagHedefiDto(oda, uyeler.Where(u => u.Id != oda.SefId && u.Durum != "ata").Select(u => u.YilGorev).ToList(), await db.Odalar.AnyAsync(x => x.Id != odaId), await db.Ittifaklar.AnyAsync(x => x.Durum == "aktif" && (x.OdaA == odaId || x.OdaB == odaId)), simdi),
             olasiliklar = OlayTablosu.Where(x => x.Yil >= SezonYili(oda.Yil)).Select(x => new { yil = x.Yil, ad = x.Ad, olasilik = (int)(x.Ihtimal * 100) }),

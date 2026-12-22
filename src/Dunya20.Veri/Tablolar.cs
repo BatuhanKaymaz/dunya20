@@ -14,6 +14,26 @@ public class Kullanici : IdentityUser<Guid>
     public string? EngelSebebi { get; set; }
 }
 
+/// <summary>Bir oyun yılının kapanış raporu (yıl sonu ekranı için).</summary>
+public class YilRaporu
+{
+    public long Id { get; set; }
+    public int OdaId { get; set; }
+    public int Yil { get; set; }
+    public decimal Uretim { get; set; }
+    public decimal YiyecekTuketim { get; set; }
+    public decimal OdunTuketim { get; set; }
+    public decimal Bozulan { get; set; }
+    public int Olen { get; set; }
+    public int Dogan { get; set; }
+    public decimal MoralOnce { get; set; }
+    public decimal MoralSonra { get; set; }
+    public bool Kitlik { get; set; }
+    public string? Olaylar { get; set; }
+    public string? CagNotu { get; set; }
+    public DateTimeOffset Zaman { get; set; }
+}
+
 /// <summary>Oyun içi bildirim (zil): oyuncuya özel kısa haber.</summary>
 public class Bildirim
 {

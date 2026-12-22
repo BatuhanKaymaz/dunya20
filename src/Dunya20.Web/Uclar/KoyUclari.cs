@@ -27,6 +27,14 @@ public static class KoyUclari
             await k.KoyAsync(Kim(h)) is { } d ? Results.Ok(d) : Results.Json(new { hata = "Bir odada değilsin." }, statusCode: 404));
         g.MapPost("/gorev/basla", async (GorevIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.BaslatAsync(Kim(h), i.Kod)));
         g.MapPost("/gorev/topla", async (HttpContext h, KoyKurallari k) => Cevap(await k.ToplaAsync(Kim(h))));
+        g.MapGet("/yil-raporu", async (HttpContext h, DunyaDb db) =>
+        {
+            var kim = Kim(h);
+            var odaId = await db.Oyuncular.Where(x => x.Id == kim).Select(x => x.OdaId).SingleAsync();
+            var r = odaId is null ? null : await db.YilRaporlari.AsNoTracking().Where(x => x.OdaId == odaId).OrderByDescending(x => x.Yil).FirstOrDefaultAsync();
+            return r is null ? Results.Json(new { hata = "Henüz yıl raporu yok." }, statusCode: 404)
+                : Results.Ok(new { yil = r.Yil, uretim = r.Uretim, yiyecekTuketim = r.YiyecekTuketim, odunTuketim = r.OdunTuketim, bozulan = r.Bozulan, olen = r.Olen, dogan = r.Dogan, moralOnce = r.MoralOnce, moralSonra = r.MoralSonra, kitlik = r.Kitlik, olaylar = r.Olaylar, cagNotu = r.CagNotu });
+        });
         g.MapGet("/bildirimler", async (HttpContext h, DunyaDb db) =>
         {
             var kim = Kim(h);

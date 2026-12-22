@@ -32,6 +32,7 @@ export class OdaEkrani {
   private sefYazi: HTMLElement | null = null;
   private ustKapali = false;
   private sonBildirim = -1;
+  private raporGosteriliyor = false;
   private bildirimler: Bildirim[] = [];
   private hata = h("p", { sinif: "hata", role: "alert" });
   private acik: Cekmece | null = null;
@@ -123,6 +124,26 @@ export class OdaEkrani {
       const son = r.veri?.liste?.[0]?.metin; if (son) new Notification("DÜNYA 2.0", { body: son });
     }
     this.sonBildirim = sayi;
+  }
+
+  /// <summary>Yeni bir yıl kapandıysa (ve bu oyuncu henüz görmediyse) yıl sonu raporunu pencerede gösterir.</summary>
+  private async yilRaporu(yil: number, odaAdi: string) {
+    const anahtar = `dunya20-rapor:${this.kimlik}:${odaAdi}`;
+    if (this.raporGosteriliyor || Number(localStorage.getItem(anahtar) ?? 0) >= yil) return;
+    this.raporGosteriliyor = true;
+    const r = await al<{ yil: number; uretim: number; yiyecekTuketim: number; odunTuketim: number; bozulan: number; olen: number; dogan: number; moralOnce: number; moralSonra: number; kitlik: boolean; olaylar: string | null; cagNotu: string | null }>("/api/yil-raporu");
+    if (!r.ok || !r.veri) { this.raporGosteriliyor = false; return; }
+    const v = r.veri, d = Math.round(v.moralSonra - v.moralOnce);
+    const kapat = () => { localStorage.setItem(anahtar, String(v.yil)); perde.remove(); this.raporGosteriliyor = false; };
+    const sat = (a: string, b: string | number) => h("li", null, h("span", { sinif: "kim" }, a), h("b", null, b));
+    const kutu = h("div", { sinif: "mini-kutu", role: "dialog", "aria-modal": "true", "aria-label": `${v.yil}. yıl raporu` },
+      h("h2", null, `📅 ${v.yil}. yıl raporu`), v.kitlik ? h("p", { sinif: "cagri" }, "⚠ Kıtlık yaşandı!") : null,
+      h("ul", { sinif: "liste" }, sat("Üretim (görev değeri)", Math.floor(v.uretim)), sat("Yenen yiyecek", Math.floor(v.yiyecekTuketim)), sat("Yanan odun", Math.floor(v.odunTuketim)),
+        v.bozulan > 0 ? sat("Bozulan yiyecek (çömlek yok)", Math.floor(v.bozulan)) : null, sat("Ölen / doğan", `${v.olen} / ${v.dogan}`), sat("Moral", `${Math.round(v.moralOnce)} → ${Math.round(v.moralSonra)} (${d >= 0 ? "+" : ""}${d})`),
+        v.olaylar ? sat("Yılın olayı", v.olaylar) : null),
+      v.cagNotu ? h("p", { sinif: "bilgi" }, "🏁 " + v.cagNotu) : null, h("button", { onclick: kapat }, "Tamam"));
+    const perde = h("div", { sinif: "mini-perde", onclick: (e) => { if (e.target === perde) kapat(); } }, kutu);
+    document.body.append(perde);
   }
 
   private guncelleUstDugme() { const d = this.ust.querySelector(".ust-toggle"); if (d) { d.textContent = this.ustKapali ? "▾" : "▴"; d.setAttribute("aria-label", this.ustKapali ? "Üst çubuğu aç" : "Üst çubuğu küçült"); } }
@@ -336,6 +357,7 @@ export class OdaEkrani {
     const eskiGorev = this.k?.acikGorev;
     this.o = o; this.k = k;
     if (k) void this.masaustuBildirimi(k.bildirimSayisi);
+    if (k?.sonRapor) void this.yilRaporu(k.sonRapor.yil, o.ad);
     if (k?.acikGorev?.sefVerdi && eskiGorev?.kod !== k.acikGorev.kod && this.k) this.bildir(`📣 Şef sana görev verdi: ${k.acikGorev.ad}`);
     if (this.sefYazi) { const y = o.benSef ? "Şef" : "Ayarlar"; this.sefYazi.textContent = y; this.rayDugme.get("sef")?.setAttribute("aria-label", y); this.rayDugme.get("sef")?.setAttribute("title", y); }
     this.kok.dataset.cag = k?.oda.cag ?? "cag1";

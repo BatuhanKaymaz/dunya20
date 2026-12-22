@@ -21,6 +21,7 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
     public DbSet<Ittifak> Ittifaklar => Set<Ittifak>();
     public DbSet<Sikayet> Sikayetler => Set<Sikayet>();
     public DbSet<Bildirim> Bildirimler => Set<Bildirim>();
+    public DbSet<YilRaporu> YilRaporlari => Set<YilRaporu>();
     public DbSet<Duyuru> Duyurular => Set<Duyuru>();
     public DbSet<Takas> Takaslar => Set<Takas>();
 
@@ -54,6 +55,7 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
             e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.OdaId, x.Tip }).IsUnique().HasFilter("\"Acik\" = true");          // odada türü başına tek açık oylama
         });
+        m.Entity<YilRaporu>(e => { e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade); e.HasIndex(x => new { x.OdaId, x.Yil }); e.Property(x => x.Olaylar).HasMaxLength(200); e.Property(x => x.CagNotu).HasMaxLength(300); });
         m.Entity<Bildirim>(e => { e.Property(x => x.Tur).HasMaxLength(20); e.Property(x => x.Metin).HasMaxLength(200); e.HasIndex(x => new { x.OyuncuId, x.Okundu, x.Id }); });
         m.Entity<Sikayet>(e =>
         {

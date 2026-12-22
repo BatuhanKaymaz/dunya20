@@ -507,7 +507,7 @@ public class GorevTestleri(Uygulama uyg)
     public async Task Yil_dolunca_kisi_basi_yiyecek_ve_odun_tuketilir_yil_ilerler_rapor_yazilir()
     {
         var (c, _, odaId, sef) = await Koy("avci");
-        await Duzenle(odaId, o => { o.Yiyecek = 100; o.Odun = 30; o.Barinak = 2; });
+        await Duzenle(odaId, o => { o.Yiyecek = 100; o.Odun = 30; o.Barinak = 2; o.Kesifler = ["comlek"]; });
         await Koyum(c);                                                              // yıl sayacı başlar
         uyg.Saat.Advance(TimeSpan.FromHours(100));
         var once = await Koyum(c);
@@ -538,7 +538,7 @@ public class GorevTestleri(Uygulama uyg)
     public async Task Gecikmis_yillar_ziyaret_edilince_hepsi_islenir()
     {
         var (c, _, odaId, _) = await Koy("avci");
-        await Duzenle(odaId, o => { o.Yiyecek = 1000; o.Odun = 1000; });
+        await Duzenle(odaId, o => { o.Yiyecek = 1000; o.Odun = 1000; o.Kesifler = ["comlek"]; });
         await Koyum(c);
         uyg.Saat.Advance(TimeSpan.FromDays(25));                                      // oturum çerezi 30 gün; 25 gün = 3 gecikmiş yıl
         var k = await Koyum(c);
@@ -811,6 +811,37 @@ public class GorevTestleri(Uygulama uyg)
         Assert.True(h.GetProperty("ticaret").GetProperty("gerekli").GetBoolean());               // ticaret ve ittifak ilk çağ geçişinden itibaren aranır (komşu kabile varsa)
         Assert.True(h.GetProperty("ittifak").GetProperty("gerekli").GetBoolean());
         Assert.False(h.GetProperty("ittifak").GetProperty("var").GetBoolean());
+    }
+
+    // ---------- çömlek ve yıl raporu ----------
+    [Fact]
+    public async Task Comlek_yokken_yil_sonunda_artan_yiyecegin_yuzde_40i_bozulur()
+    {
+        var (c, _, odaId, _) = await Koy("avci");
+        await Duzenle(odaId, o => { o.Yiyecek = 100; o.Odun = 100; o.Kesifler = []; });
+        await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));
+        Assert.Equal(30, Say(await Koyum(c), "yiyecek"));                              // 100 − 50 tüketim = 50; %40'ı (20) bozulur
+        await Duzenle(odaId, o => { o.Yiyecek = 100; o.Odun = 100; o.Kesifler = ["comlek"]; });
+        uyg.Saat.Advance(TimeSpan.FromHours(170));
+        Assert.Equal(50, Say(await Koyum(c), "yiyecek"));                              // çömlek varsa bozulmaz
+    }
+
+    [Fact]
+    public async Task Yil_kapaninca_yil_raporu_olusur_son_rapor_endpointten_okunur()
+    {
+        var (c, _, odaId, _) = await Koy("avci");
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync("/api/yil-raporu")).StatusCode);   // henüz yıl kapanmadı
+        await Duzenle(odaId, o => { o.Yiyecek = 100; o.Odun = 100; o.Kesifler = []; o.YilUretimi = 55; });
+        await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170)); await Koyum(c);
+        var r = await (await c.GetAsync("/api/yil-raporu")).Json();
+        Assert.Equal(1, r.GetProperty("yil").GetInt32());
+        Assert.Equal(50, r.GetProperty("yiyecekTuketim").GetDecimal()); Assert.Equal(16, r.GetProperty("odunTuketim").GetDecimal());
+        Assert.Equal(20, r.GetProperty("bozulan").GetDecimal()); Assert.Equal(55, r.GetProperty("uretim").GetDecimal());
+        Assert.Equal(0, r.GetProperty("olen").GetInt32()); Assert.False(r.GetProperty("kitlik").GetBoolean());
+        Assert.Equal(1, (await (await c.GetAsync("/api/koy")).Json()).GetProperty("sonRapor").GetProperty("yil").GetInt32());
+        // başka kabilenin raporu görünmez
+        var (d, _, _, _) = await Koy("avci");
+        Assert.Equal(HttpStatusCode.NotFound, (await d.GetAsync("/api/yil-raporu")).StatusCode);
     }
 
     [Fact]
