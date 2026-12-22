@@ -14,6 +14,17 @@ public class Kullanici : IdentityUser<Guid>
     public string? EngelSebebi { get; set; }
 }
 
+/// <summary>Oyun içi bildirim (zil): oyuncuya özel kısa haber.</summary>
+public class Bildirim
+{
+    public long Id { get; set; }
+    public Guid OyuncuId { get; set; }
+    public string Tur { get; set; } = "";
+    public string Metin { get; set; } = "";
+    public DateTimeOffset Zaman { get; set; }
+    public bool Okundu { get; set; }
+}
+
 /// <summary>Oyuncu şikâyeti: yöneticiler inceler, karar yazıp kapatır.</summary>
 public class Sikayet
 {
@@ -211,6 +222,8 @@ public class Gorev
     public bool MiniOynandi { get; set; }
     /// <summary>Görevi şef "Ekibe görev ver" ile başlattıysa true.</summary>
     public bool SefVerdi { get; set; }
+    /// <summary>Görev bitince "hazır" bildirimi gönderildi mi.</summary>
+    public bool Bildirildi { get; set; }
 }
 
 public class Kronik

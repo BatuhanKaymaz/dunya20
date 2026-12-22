@@ -9,6 +9,7 @@ export type Koy = {
   binalar: { tur: string; ad: string; seviye: number; maks: number }[];
   ekipSecenekleri: { meslek: string; kisi: number; gorevler: { kod: string; ad: string; saat: number; seviye: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null }[] }[];
   ben: { meslek: string; durum: string; ustalik: { puan: number; seviye: number; sonraki: number | null; onceki: number; unvan: string; minioyun: string | null } };
+  bildirimSayisi: number;
   cagHedefi: { sonraki: { kod: string; ad: string } | null; hazir: boolean; gelisim?: { mevcut: number; hedef: number }; kesifler?: { kod: string; ad: string; yapildi: boolean }[]; uretim?: { mevcut: number; hedef: number };
     katilim?: { mevcut: number; hedef: number; kisiBasiGorev: number }; gelisimEylemi?: { mevcut: number; hedef: number }; ticaret?: { mevcut: number; hedef: number; gerekli: boolean };
     ittifak?: { var: boolean; gerekli: boolean }; savasOrdu?: { savas: number; ordu: number; orduHedef: number; gerekli: boolean }

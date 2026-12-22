@@ -1,4 +1,4 @@
-import { gonder, MESLEKLER, type Oda } from "./api";
+import { al, gonder, MESLEKLER, type Oda } from "./api";
 import { avatar } from "./gorunum";
 import { miniOyun } from "./minioyun";
 import { sikayetEt } from "./yonetim";
@@ -15,7 +15,8 @@ const ETKI: Record<string, string> = {
   odunluk: "Odun görevlerinin ödülü her seviyede +%10.", sifaci_cadiri: "Şifacıların çadırı; yaralıların iyileşmesi hızlanır.",
   tas_atolyesi: "Alet yapımının keşif puanı her seviyede +%10.", gozcu_kulesi: "Seferlerin riskini azaltır, baskında savunma sağlar.", elcilik: "Şef ve elçilerin çalıştığı çadır; diplomasi görevlerinin ödülü her seviyede +%10.", kisla: "Askerlerin talim yeri; talim ve devriye ödülü her seviyede +%10. Savaş gücünü belirler.",
 };
-type Cekmece = "gorev" | "bina" | "sohbet" | "ses" | "kabile" | "kesif" | "sef" | "ekip" | "diplo";
+type Bildirim = { id: number; tur: string; metin: string; zaman: string; okundu: boolean };
+type Cekmece = "gorev" | "bina" | "sohbet" | "ses" | "kabile" | "kesif" | "sef" | "ekip" | "diplo" | "bildirim";
 const RAY: [Cekmece, string, string][] = [["gorev", "📋", "Görevler"], ["bina", "🏗", "Binalar"], ["sohbet", "💬", "Sohbet"], ["ses", "🎙", "Ses"], ["kabile", "👥", "Kabile"], ["kesif", "✨", "Keşif"], ["sef", "⚙", "Şef"]];
 
 /** Kaydırmasız, tam ekran oyun: 3D köy sahnesi ve üzerinde yüzen paneller. Bir kez kurulur, durum geldikçe güncellenir. */
@@ -30,6 +31,8 @@ export class OdaEkrani {
   private rayDugme = new Map<Cekmece, HTMLButtonElement>();
   private sefYazi: HTMLElement | null = null;
   private ustKapali = false;
+  private sonBildirim = -1;
+  private bildirimler: Bildirim[] = [];
   private hata = h("p", { sinif: "hata", role: "alert" });
   private acik: Cekmece | null = null;
   private ekipSecim: Record<string, string> = {};
@@ -68,6 +71,7 @@ export class OdaEkrani {
     else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur)) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "bina") this.icerik.replaceChildren(k ? this.binalar(k) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "kabile") this.icerik.replaceChildren(...this.kabile(o), this.hata);
+    else if (this.acik === "bildirim") this.icerik.replaceChildren(this.bildirimPaneli(), this.hata);
     else if (this.acik === "diplo") this.icerik.replaceChildren(k ? this.diplomasi(k) : h("p"), this.hata);
     else if (this.acik === "ekip") this.icerik.replaceChildren(k ? this.ekip(k) : h("p"), this.hata);
     else if (this.acik === "kesif") this.icerik.replaceChildren(k ? this.kesif(k) : h("p"), this.hata);
@@ -85,6 +89,40 @@ export class OdaEkrani {
   private bildir(metin: string) {
     const t = h("div", { sinif: "toast", role: "status" }, metin);
     this.kok.append(t); setTimeout(() => t.remove(), 4000);
+  }
+
+  private static readonly SIMGE: Record<string, string> = { ittifak: "🤝", takas: "🔁", savas: "⚔", cag: "🏁", gorev: "📋", oylama: "🗳", yasam: "👻", yil: "📅", sef: "⭐" };
+
+  /// <summary>Bildirim listesi; açılınca okunmuş sayılır.</summary>
+  private bildirimPaneli(): HTMLElement {
+    void (async () => {
+      const r = await al<{ okunmamis: number; liste: Bildirim[] }>("/api/bildirimler");
+      if (r.ok && r.veri) {
+        const yeni = r.veri.okunmamis > 0;
+        this.bildirimler = r.veri.liste;
+        if (this.acik === "bildirim") this.icerik.replaceChildren(this.bildirimPaneli2(), this.hata);
+        if (yeni) { await gonder("/api/bildirimler/oku"); await this.yenile(); }
+      }
+    })();
+    return this.bildirimPaneli2();
+  }
+
+  private bildirimPaneli2(): HTMLElement {
+    const izin = "Notification" in window && Notification.permission === "default"
+      ? h("button", { sinif: "kucuk ikincil", onclick: async () => { await Notification.requestPermission(); this.doldur(); } }, "🔔 Masaüstü bildirimlerini aç") : null;
+    return h("div", { style: "display:grid;gap:10px" }, h("h2", null, "Bildirimler"), izin,
+      this.bildirimler.length ? h("ul", { sinif: "liste" }, ...this.bildirimler.map((b) => h("li", { sinif: b.okundu ? "" : "bulundu" },
+        h("span", { sinif: "kim" }, (OdaEkrani.SIMGE[b.tur] ?? "🔔") + " ", h("span", null, b.metin, h("br"), h("small", { sinif: "not" }, new Date(b.zaman).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })))))))
+        : h("p", { sinif: "not" }, "Henüz bildirimin yok."));
+  }
+
+  /// <summary>Yeni bildirim geldiğinde sekme gizliyse tarayıcı bildirimi gösterir.</summary>
+  private async masaustuBildirimi(sayi: number) {
+    if (this.sonBildirim >= 0 && sayi > this.sonBildirim && document.hidden && "Notification" in window && Notification.permission === "granted") {
+      const r = await al<{ liste: { metin: string }[] }>("/api/bildirimler");
+      const son = r.veri?.liste?.[0]?.metin; if (son) new Notification("DÜNYA 2.0", { body: son });
+    }
+    this.sonBildirim = sayi;
   }
 
   private guncelleUstDugme() { const d = this.ust.querySelector(".ust-toggle"); if (d) { d.textContent = this.ustKapali ? "▾" : "▴"; d.setAttribute("aria-label", this.ustKapali ? "Üst çubuğu aç" : "Üst çubuğu küçült"); } }
@@ -273,6 +311,7 @@ export class OdaEkrani {
   guncelle(o: Oda, k: Koy | null) {
     const eskiGorev = this.k?.acikGorev;
     this.o = o; this.k = k;
+    if (k) void this.masaustuBildirimi(k.bildirimSayisi);
     if (k?.acikGorev?.sefVerdi && eskiGorev?.kod !== k.acikGorev.kod && this.k) this.bildir(`📣 Şef sana görev verdi: ${k.acikGorev.ad}`);
     if (this.sefYazi) { const y = o.benSef ? "Şef" : "Ayarlar"; this.sefYazi.textContent = y; this.rayDugme.get("sef")?.setAttribute("aria-label", y); this.rayDugme.get("sef")?.setAttribute("title", y); }
     this.kok.dataset.cag = k?.oda.cag ?? "cag1";
@@ -284,6 +323,7 @@ export class OdaEkrani {
       kd && k && k.cagrilar.length > 0 && h("div", { sinif: "cagri", title: k.cagrilar.map((c) => c.mesaj).join(" ") }, "⚡ " + k.cagrilar[0]!.mesaj.split("!")[0] + "!"),
       kd && h("div", { sinif: "ambarlar" }, cip("🍖", "yiyecek", Math.floor(kd.yiyecek), kd.yiyecek < kd.halk * 25), cip("🪵", "odun", Math.floor(kd.odun), kd.odun < kd.halk * 8), cip("🪨", "taş", Math.floor(kd.tas)), cip("🌿", "ot", Math.floor(kd.ot)),
         cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.askerSayisi} asker`), cip("🕊", "diplomasi", Math.floor(kd.diplomasi)), kd.cag !== "cag1" && kd.cag !== "cag2" ? cip("💰", "hazine", Math.floor(kd.hazine)) : false, cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35)),
+      h("button", { sinif: "ikincil kucuk zil", "aria-label": `Bildirimler${k?.bildirimSayisi ? `, ${k.bildirimSayisi} okunmamış` : ""}`, onclick: () => this.ac(this.acik === "bildirim" ? null : "bildirim") }, k?.bildirimSayisi ? `🔔 ${k.bildirimSayisi}` : "🔔"),
       h("button", { sinif: "ikincil kucuk ust-toggle", "aria-label": this.ustKapali ? "Üst çubuğu aç" : "Üst çubuğu küçült", title: this.ustKapali ? "Kaynakları göster" : "Küçült: köyü daha geniş gör", onclick: () => { this.ustKapali = !this.ustKapali; this.ust.classList.toggle("kapali", this.ustKapali); this.guncelleUstDugme(); } }, this.ustKapali ? "▾" : "▴"),
       h("button", { sinif: "ikincil kucuk cikis", onclick: () => this.cikis() }, "Çıkış")].filter((x): x is HTMLDivElement => !!x));
     // görev kartı: şefin görev çubuğu yoktur, onun yerine diplomasi ve toplantı kartı görünür

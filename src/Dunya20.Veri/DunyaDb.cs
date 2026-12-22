@@ -20,6 +20,7 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
     public DbSet<BinaOyu> BinaOylari => Set<BinaOyu>();
     public DbSet<Ittifak> Ittifaklar => Set<Ittifak>();
     public DbSet<Sikayet> Sikayetler => Set<Sikayet>();
+    public DbSet<Bildirim> Bildirimler => Set<Bildirim>();
     public DbSet<Duyuru> Duyurular => Set<Duyuru>();
     public DbSet<Takas> Takaslar => Set<Takas>();
 
@@ -53,6 +54,7 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
             e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.OdaId, x.Tip }).IsUnique().HasFilter("\"Acik\" = true");          // odada türü başına tek açık oylama
         });
+        m.Entity<Bildirim>(e => { e.Property(x => x.Tur).HasMaxLength(20); e.Property(x => x.Metin).HasMaxLength(200); e.HasIndex(x => new { x.OyuncuId, x.Okundu, x.Id }); });
         m.Entity<Sikayet>(e =>
         {
             e.Property(x => x.Neden).HasMaxLength(300); e.Property(x => x.Karar).HasMaxLength(200);

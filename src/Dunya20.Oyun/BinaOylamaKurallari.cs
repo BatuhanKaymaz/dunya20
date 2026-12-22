@@ -92,6 +92,7 @@ public sealed class BinaOylamaKurallari(DunyaDb db, TimeProvider saat)
         if (secenek.Count == 0) return Sonuc.Hatali(409, "Yükseltilecek bina kalmadı.");
         }
         db.BinaOylamalari.Add(new BinaOylamasi { OdaId = oda.Id, Acilis = simdi, Kapanis = simdi + Sure, Secenekler = secenek, Tip = tip });
+        await Bildirimler.OdayaAsync(db, oda.Id, "oylama", tip == "kesif" ? "Yeni keşif oylaması açıldı: oyunu kullan!" : "Yeni bina oylaması açıldı: oyunu kullan!", simdi, haric: kim);
         db.Kronikler.Add(new Kronik { OdaId = oda.Id, Metin = tip == "kesif" ? "Keşif oylaması açıldı: hangi keşif yapılsın?" : "Bina oylaması açıldı: hangi bina kurulsun ya da yükseltilsin?", Zaman = simdi });
         if (oda.SefId == kim)                                                        // şefin görevi yoktur: oylama açmak danışma kurulu sayılır
         {

@@ -116,7 +116,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             foreach (var kod in adaylar)
             {
                 var r = await GorevBaslat(u, oda, kod, sefVerdi: true);
-                if (r.Tamam) { verilen++; break; }
+                if (r.Tamam) { verilen++; Bildirimler.Ekle(db, u.Id, "gorev", $"Şef sana görev verdi: {GorevTanimlari.Bul(kod)?.Ad}.", simdi); break; }
             }
         }
         if (verilen == 0) return Sonuc.Hatali(409, "Göreve başlayabilecek kimse yok (herkes görevde, hakkı bitmiş ya da ambar yetmiyor).");
@@ -164,6 +164,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             {
                 o.Durum = "ata"; db.Gorevler.RemoveRange(db.Gorevler.Where(g => g.OyuncuId == o.Id && !g.Toplandi));
                 Yaz(odaId, $"{await Ad(o.Id)} yaşamını yitirdi; ata ruhu oldu.");
+                Bildirimler.Ekle(db, o.Id, "yasam", "Yaşamını yitirdin: ata ruhu oldun. Ertesi yıl yeni doğan olarak döneceksin.", simdi);
                 moral -= 2;
             }
             // salgın: yaşayanların %25'i hasta olur (şifacılar tedavi eder)
@@ -178,6 +179,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             {
                 o.Durum = "yasiyor"; o.Meslek = Meslekler.Cirak; o.Ustalik = 0; o.MeslekDegisimi = null;
                 Yaz(odaId, $"{await Ad(o.Id)} yeni doğan olarak döndü; şef ona meslek verecek.");
+                Bildirimler.Ekle(db, o.Id, "yasam", "Yeni doğan olarak döndün! Şef sana yeni bir meslek verecek.", simdi);
             }
             oda.Moral = Math.Clamp(oda.Moral + moral, 0, 100);
             oda.Suru = Math.Min(1m, oda.Suru + 0.08m);                                  // sürü yılda biraz toparlanır
@@ -187,9 +189,10 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             {
                 var iscilar = yasayan.Where(x => x.Id != oda.SefId).Select(x => x.YilGorev).ToList();
                 var eksik = CagEksikleri(oda, sonraki, iscilar, YilSuresi, simdi, await db.Odalar.AnyAsync(x => x.Id != odaId), await db.Ittifaklar.AnyAsync(x => x.Durum == "aktif" && (x.OdaA == odaId || x.OdaB == odaId)));
-                if (eksik.Count == 0) { oda.Cag = sonraki.Kod; oda.SonCagGecisi = simdi; Yaz(odaId, $"Kabile yeni bir çağa geçti: {sonraki.Ad}! Köy dönüşüyor, yeni meslekler açıldı."); }
+                if (eksik.Count == 0) { oda.Cag = sonraki.Kod; oda.SonCagGecisi = simdi; Yaz(odaId, $"Kabile yeni bir çağa geçti: {sonraki.Ad}! Köy dönüşüyor, yeni meslekler açıldı."); await Bildirimler.OdayaAsync(db, odaId, "cag", $"Kabilen yeni bir çağa geçti: {sonraki.Ad}!", simdi); }
                 else if (oda.GelisimPuani >= sonraki.Esik) Yaz(odaId, $"{sonraki.Ad} için çağ atlamak için eksik: {string.Join(", ", eksik)}.");
             }
+            await Bildirimler.OdayaAsync(db, odaId, "yil", $"{oda.Yil}. yıl kapandı. Kronikten yıl raporuna bak.", simdi);
             oda.YilUretimi = 0; oda.YilSavasKaybi = 0; oda.YilGelisimEylemi = 0; oda.YilTakas = 0; oda.YilSavasi = 0;
             foreach (var u in uyeler) u.YilGorev = 0;
             oda.Yil++;
@@ -297,6 +300,21 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         return Sonuc.Ok;
     }
 
+    /// <summary>Süresi dolmuş ama henüz haber verilmemiş görevler için sahibine "hazır" bildirimi bırakır (köy her görüntülendiğinde tembel çalışır).</summary>
+    public async Task GorevBildirimleriAsync(int odaId)
+    {
+        var simdi = saat.GetUtcNow();
+        if (!await db.Gorevler.AnyAsync(g => g.OdaId == odaId && !g.Toplandi && !g.Bildirildi && g.Bitis <= simdi)) return;
+        await using var tx = await db.Database.BeginTransactionAsync();
+        foreach (var g in await db.Gorevler.Where(x => x.OdaId == odaId && !x.Toplandi && !x.Bildirildi && x.Bitis <= simdi).ToListAsync())
+        {
+            g.Bildirildi = true;
+            Bildirimler.Ekle(db, g.OyuncuId, "gorev", $"{GorevTanimlari.Bul(g.Kod)?.Ad ?? "Görev"} hazır: ödülünü topla!", simdi);
+        }
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
     /// <summary>Çağ atlama koşulları sağlandığı anda (tarih ya da yıl sonu beklemeden) odanın çağını ilerletir. Her köy bakışında ucuz bir ön elemeyle denenir.</summary>
     public async Task CagKontrolAsync(int odaId)
     {
@@ -314,6 +332,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (CagEksikleri(oda, n, iscilar, YilSuresi, simdi, komsu, ittifak).Count > 0) return;
         oda.Cag = n.Kod; oda.SonCagGecisi = simdi;
         Yaz(odaId, $"Kabile yeni bir çağa geçti: {n.Ad}! Köy dönüşüyor, yeni meslekler açıldı.");
+        await Bildirimler.OdayaAsync(db, odaId, "cag", $"Kabilen yeni bir çağa geçti: {n.Ad}!", simdi);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -435,6 +454,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         await binaOylama.SuresiDolanlariKapatAsync(odaId);
         await YilKapanisiAsync(odaId);
         await CagKontrolAsync(odaId);
+        await GorevBildirimleriAsync(odaId);
         await diplomasi.TakasSuresiAsync(odaId);
         var oda = await db.Odalar.AsNoTracking().SingleAsync(x => x.Id == odaId);
         var binalar = await db.Binalar.AsNoTracking().Where(b => b.OdaId == odaId).ToListAsync();
@@ -463,6 +483,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
+            bildirimSayisi = await db.Bildirimler.CountAsync(b => b.OyuncuId == kim && !b.Okundu),
             cagHedefi = CagHedefiDto(oda, uyeler.Where(u => u.Id != oda.SefId && u.Durum != "ata").Select(u => u.YilGorev).ToList(), await db.Odalar.AnyAsync(x => x.Id != odaId), await db.Ittifaklar.AnyAsync(x => x.Durum == "aktif" && (x.OdaA == odaId || x.OdaB == odaId)), simdi),
             olasiliklar = OlayTablosu.Where(x => x.Yil >= SezonYili(oda.Yil)).Select(x => new { yil = x.Yil, ad = x.Ad, olasilik = (int)(x.Ihtimal * 100) }),
             diplomasi = oda.SefId == kim ? await diplomasi.DurumAsync(oda) : DiplomasiKurallari.Bos(),

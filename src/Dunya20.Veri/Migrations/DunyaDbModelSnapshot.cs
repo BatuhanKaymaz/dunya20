@@ -23,6 +23,40 @@ namespace Dunya20.Veri.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Dunya20.Veri.Bildirim", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Metin")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("Okundu")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("OyuncuId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Tur")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("Zaman")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OyuncuId", "Okundu", "Id");
+
+                    b.ToTable("Bildirimler");
+                });
+
             modelBuilder.Entity("Dunya20.Veri.Bina", b =>
                 {
                     b.Property<int>("Id")
@@ -135,6 +169,9 @@ namespace Dunya20.Veri.Migrations
 
                     b.Property<DateTimeOffset>("Baslangic")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Bildirildi")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTimeOffset>("Bitis")
                         .HasColumnType("timestamp with time zone");

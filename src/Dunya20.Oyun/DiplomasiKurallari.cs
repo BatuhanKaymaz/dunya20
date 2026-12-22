@@ -37,6 +37,7 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         a.DiplomasiPuani -= IttifakPuani;
         db.Ittifaklar.Add(new Ittifak { OdaA = benim, OdaB = hedef, Zaman = saat.GetUtcNow() });
         Yaz(benim, $"İttifak teklifi gönderildi: {b.Ad}."); Yaz(hedef, $"{a.Ad} kabilesi ittifak teklif etti.");
+        Bildirimler.Ekle(db, b.SefId, "ittifak", $"{a.Ad} kabilesi ittifak teklif etti. Diplomasi panelinden yanıtla.", saat.GetUtcNow());
         await db.SaveChangesAsync(); await tx.CommitAsync();
         return Sonuc.Ok;
     }
@@ -54,6 +55,7 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         t.Durum = "aktif";
         var a = await db.Odalar.SingleAsync(o => o.Id == t.OdaA); var b = await db.Odalar.SingleAsync(o => o.Id == t.OdaB);
         Yaz(a.Id, $"{b.Ad} ile ittifak kuruldu!"); Yaz(b.Id, $"{a.Ad} ile ittifak kuruldu!");
+        Bildirimler.Ekle(db, a.SefId, "ittifak", $"{b.Ad} ittifak teklifini kabul etti!", saat.GetUtcNow());
         await db.SaveChangesAsync(); await tx.CommitAsync();
         return Sonuc.Ok;
     }
@@ -91,6 +93,7 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         a.DiplomasiPuani -= TakasPuani; Ekle(a, verTur, -verMik);                       // mal emanete alınır
         db.Takaslar.Add(new Takas { VerenOda = benim, AlanOda = hedef, VerTur = verTur, VerMiktar = verMik, IsteTur = isteTur, IsteMiktar = isteMik, Zaman = saat.GetUtcNow() });
         Yaz(hedef, $"{a.Ad} kabilesi takas teklif etti: {verMik:0} {verTur} karşılığı {isteMik:0} {isteTur}.");
+        Bildirimler.Ekle(db, b.SefId, "takas", $"{a.Ad} takas teklif etti: {verMik:0} {verTur} ⇄ {isteMik:0} {isteTur}.", saat.GetUtcNow());
         await db.SaveChangesAsync(); await tx.CommitAsync();
         return Sonuc.Ok;
     }
@@ -111,6 +114,7 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         Ekle(veren, t.IsteTur, t.IsteMiktar);                                            // verdiği mal zaten emanetteydi
         t.Durum = "kabul"; veren.YilTakas++; alan.YilTakas++;                                // ticaret sayacı (çağ atlama koşulu)
         Yaz(veren.Id, $"{alan.Ad} takas teklifini kabul etti."); Yaz(alan.Id, $"{veren.Ad} ile takas yapıldı.");
+        Bildirimler.Ekle(db, veren.SefId, "takas", $"{alan.Ad} takas teklifini kabul etti.", saat.GetUtcNow());
         await db.SaveChangesAsync(); await tx.CommitAsync();
         return Sonuc.Ok;
     }
@@ -192,6 +196,7 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         yenilen.Moral = Math.Max(0, yenilen.Moral - 10); kazanan.Moral = Math.Min(100, kazanan.Moral + 5);
         var ozet = $"{a.Ad} → {b.Ad} savaşı ({taktik ?? "dengeli"} taktik): {kazanan.Ad} kazandı (ganimet {yiyecek:0} yiyecek, {odun:0} odun).";
         Yaz(a.Id, ozet); Yaz(b.Id, ozet);
+        await Bildirimler.OdayaAsync(db, a.Id, "savas", ozet, simdi); await Bildirimler.OdayaAsync(db, b.Id, "savas", ozet, simdi);
         await db.SaveChangesAsync(); await tx.CommitAsync();
         return Sonuc.Ok;
     }

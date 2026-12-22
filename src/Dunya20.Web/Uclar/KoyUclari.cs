@@ -1,3 +1,5 @@
+using Dunya20.Veri;
+using Microsoft.EntityFrameworkCore;
 using Dunya20.Oyun;
 
 namespace Dunya20.Web.Uclar;
@@ -25,6 +27,20 @@ public static class KoyUclari
             await k.KoyAsync(Kim(h)) is { } d ? Results.Ok(d) : Results.Json(new { hata = "Bir odada değilsin." }, statusCode: 404));
         g.MapPost("/gorev/basla", async (GorevIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.BaslatAsync(Kim(h), i.Kod)));
         g.MapPost("/gorev/topla", async (HttpContext h, KoyKurallari k) => Cevap(await k.ToplaAsync(Kim(h))));
+        g.MapGet("/bildirimler", async (HttpContext h, DunyaDb db) =>
+        {
+            var kim = Kim(h);
+            var liste = await db.Bildirimler.AsNoTracking().Where(b => b.OyuncuId == kim).OrderByDescending(b => b.Id).Take(30)
+                .Select(b => new { b.Id, b.Tur, b.Metin, b.Zaman, b.Okundu }).ToListAsync();
+            return Results.Ok(new { okunmamis = await db.Bildirimler.CountAsync(b => b.OyuncuId == kim && !b.Okundu), liste });
+        });
+        g.MapPost("/bildirimler/oku", async (HttpContext h, DunyaDb db, TimeProvider saat) =>
+        {
+            var kim = Kim(h);
+            await db.Bildirimler.Where(b => b.OyuncuId == kim && !b.Okundu).ExecuteUpdateAsync(s => s.SetProperty(b => b.Okundu, true));
+            await Bildirimler.TemizleAsync(db, kim, saat.GetUtcNow());
+            return Results.Ok();
+        });
         g.MapPost("/gorev/mini", async (MiniIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.MiniAsync(Kim(h), i.Skor)));
         g.MapPost("/sef/toplanti", async (HttpContext h, KoyKurallari k) => Cevap(await k.ToplantiAsync(Kim(h))));
         g.MapPost("/sef/ekip-gorevi", async (EkipIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.EkipGoreviAsync(Kim(h), i.Secimler)));
