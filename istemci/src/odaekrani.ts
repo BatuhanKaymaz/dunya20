@@ -1,5 +1,6 @@
 import { gonder, MESLEKLER, type Oda } from "./api";
 import { avatar } from "./gorunum";
+import { miniOyun } from "./minioyun";
 import { geriSayim, gorevPaneli, odulYaz, sure, type Koy } from "./gorevler";
 import { h } from "./h";
 import { Koy3D } from "./koy3d";
@@ -57,7 +58,7 @@ export class OdaEkrani {
     if (!o || !this.acik) return;
     if (this.acik === "sohbet") this.icerik.replaceChildren(this.sohbet.kok);
     else if (this.acik === "ses") this.icerik.replaceChildren(this.ses.kok);
-    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip")) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
+    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur)) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "bina") this.icerik.replaceChildren(k ? this.binalar(k) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "kabile") this.icerik.replaceChildren(...this.kabile(o), this.hata);
     else if (this.acik === "ekip") this.icerik.replaceChildren(k ? this.ekip(k) : h("p"), this.hata);
@@ -66,9 +67,29 @@ export class OdaEkrani {
   }
 
   private async islem(yol: string, govde?: unknown) {
+    const once = this.k?.oda, onceSeviye = this.k?.ben.ustalik.seviye;
     const r = await gonder(yol, govde);
     this.hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı.";
     await this.yenile();
+    if (r.ok && yol === "/api/gorev/topla" && once && this.k) this.odulBildir(once, onceSeviye ?? 1);
+  }
+
+  private async mini(tur: string) {
+    const skor = await miniOyun(tur);
+    if (skor !== null) await this.islem("/api/gorev/mini", { skor });
+  }
+
+  /** Ödül toplanınca ambardaki artışı ve seviye atlamayı kısa bir bildirimle gösterir. */
+  private odulBildir(once: Koy["oda"], onceSeviye: number) {
+    const o = this.k!.oda, parca: string[] = [];
+    const fark = (ad: string, simge: string, y: number, e: number) => { const d = Math.round(y - e); if (d > 0) parca.push(`+${d} ${simge}`); };
+    fark("yiyecek", "🍖", o.yiyecek, once.yiyecek); fark("odun", "🪵", o.odun, once.odun); fark("tas", "🪨", o.tas, once.tas); fark("ot", "🌿", o.ot, once.ot); fark("kesif", "✨", o.kesifPuani, once.kesifPuani);
+    fark("moral", "🙂", o.moral, once.moral); fark("ordu", "⚔", o.orduGucu, once.orduGucu); fark("dip", "🕊", o.diplomasi, once.diplomasi);
+    const u = this.k!.ben.ustalik;
+    if (u.seviye > onceSeviye) parca.push(`🎉 ${u.unvan}!`);
+    if (!parca.length) return;
+    const t = h("div", { sinif: "toast", role: "status" }, parca.join("  "));
+    this.kok.append(t); setTimeout(() => t.remove(), 3200);
   }
 
   private binaYaz() {
@@ -113,7 +134,7 @@ export class OdaEkrani {
     const sef = o.benSef;
     const uye = (u: Oda["uyeler"][number]) => {
       const secim = h("select", { "aria-label": u.ad + " mesleği" }, ...(this.k?.meslekler ?? Object.keys(MESLEKLER).filter((kk) => kk !== "cirak").map((kod) => ({ kod, ad: MESLEKLER[kod]! }))).map((m) => h("option", { value: m.kod, selected: m.kod === (u.meslek === "cirak" ? u.tercih : u.meslek) }, m.ad)));
-      return h("li", null, h("span", { sinif: "kim" }, avatar(u.ad), "@" + u.ad, h("small", { sinif: "not" }, u.sef ? "⭐ şef · " : "", MESLEKLER[u.meslek] ?? u.meslek, u.susturuldu ? " · susturuldu" : "", u.tercih && u.meslek === "cirak" ? ` · tercih: ${MESLEKLER[u.tercih]}` : "")),
+      return h("li", null, h("span", { sinif: "kim" }, avatar(u.ad), "@" + u.ad, h("small", { sinif: "not" }, u.sef ? "⭐ şef · " : "", (["sef", "cirak"].includes(u.meslek) ? undefined : this.k?.uyeler.find((x) => x.ad === u.ad)?.unvan) ?? MESLEKLER[u.meslek] ?? u.meslek, u.susturuldu ? " · susturuldu" : "", u.tercih && u.meslek === "cirak" ? ` · tercih: ${MESLEKLER[u.tercih]}` : "")),
         sef && !u.sef && h("span", { sinif: "sefsatir" }, secim, h("button", { sinif: "kucuk", onclick: () => this.islem("/api/sef/meslek", { hedef: u.ad, meslek: (secim as HTMLSelectElement).value }) }, "Ver"),
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/sustur", { hedef: u.ad, sustur: !u.susturuldu }) }, u.susturuldu ? "Sesini aç" : "Sustur"),
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/cikar", { hedef: u.ad }) }, "Çıkar")));
@@ -181,6 +202,7 @@ export class OdaEkrani {
     this.ust.replaceChildren(...[
       h("div", { sinif: "hud-baslik" }, h("b", null, o.ad), h("small", { sinif: "not" }, kd ? `${kd.yil}. yıl · ${CAG_ADI[kd.cag] ?? kd.cag}` : "")),
       kd && h("div", { sinif: "gelisim", title: `Gelişim ${kd.gelisim}/${kd.gelisimHedef}` }, h("div", { sinif: "cubuk" }, h("i", { style: `width:${Math.min(100, (kd.gelisim / kd.gelisimHedef) * 100)}%` })), h("small", null, `Gelişim ${kd.gelisim}/${kd.gelisimHedef}`)),
+      kd && k && k.cagrilar.length > 0 && h("div", { sinif: "cagri", title: k.cagrilar.map((c) => c.mesaj).join(" ") }, "⚡ " + k.cagrilar[0]!.mesaj.split("!")[0] + "!"),
       kd && h("div", { sinif: "ambarlar" }, cip("🍖", "yiyecek", Math.floor(kd.yiyecek), kd.yiyecek < kd.halk * 25), cip("🪵", "odun", Math.floor(kd.odun), kd.odun < kd.halk * 8), cip("🪨", "taş", Math.floor(kd.tas)), cip("🌿", "ot", Math.floor(kd.ot)),
         cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.askerSayisi} asker`), cip("🕊", "diplomasi", Math.floor(kd.diplomasi)), cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35))].filter((x): x is HTMLDivElement => !!x));
     // görev kartı: şefin görev çubuğu yoktur, onun yerine diplomasi ve toplantı kartı görünür

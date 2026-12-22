@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { Insan, type Mod } from "./insan";
 
-export type Uye = { ad: string; meslek: string };
+export type Uye = { ad: string; meslek: string; seviye?: number };
 export type Calisan = { ad: string; gorev: string; meslek: string };
-type Figur = { insan: Insan; meslek: string; hedef: THREE.Vector3 | null; bekle: number; mod: Mod; aci: number; baktigi: [number, number] | null };
+type Figur = { insan: Insan; meslek: string; seviye: number; hedef: THREE.Vector3 | null; bekle: number; mod: Mod; aci: number; baktigi: [number, number] | null };
 
 const MESLEK_BINA: Record<string, string> = { avci: "av_kulubesi", oduncu: "odunluk", sifaci: "sifaci_cadiri", tasusta: "tas_atolyesi", izci: "gozcu_kulesi", insaatci: "ambar", toplayici: "ambar", asker: "kisla", ciftci: "ambar", comlekci: "ambar", dokumaci: "sifaci_cadiri", sef: "elcilik", elci: "elcilik" };
 const BOY = 1.5;
@@ -16,12 +16,12 @@ export class Halk {
   constructor(private arsa: Record<string, [number, number]>) {}
 
   private yeniFigur(u: Uye, cag: string, i: number): Figur {
-    const insan = new Insan(u.ad, u.meslek, cag);
+    const insan = new Insan(u.ad, u.meslek, cag, u.seviye ?? 1);
     insan.grup.scale.setScalar(BOY);
     const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 7;
     insan.grup.position.set(Math.cos(a) * r, 0, 11 + Math.sin(a) * r);
     this.grup.add(insan.grup);
-    return { insan, meslek: u.meslek, hedef: null, bekle: Math.random() * 3, mod: "bekle", aci: (i / 6) * Math.PI * 2, baktigi: null };
+    return { insan, meslek: u.meslek, seviye: u.seviye ?? 1, hedef: null, bekle: Math.random() * 3, mod: "bekle", aci: (i / 6) * Math.PI * 2, baktigi: null };
   }
 
   private sil(f: Figur) { this.grup.remove(f.insan.grup); }
@@ -33,7 +33,7 @@ export class Halk {
     for (const [ad, f] of this.f) if (!adlar.has(ad)) { this.sil(f); this.f.delete(ad); }
     uyeler.forEach((u, i) => {
       const var_ = this.f.get(u.ad);
-      if (var_ && var_.meslek !== u.meslek) { this.sil(var_); this.f.delete(u.ad); }
+      if (var_ && (var_.meslek !== u.meslek || var_.seviye !== (u.seviye ?? 1))) { this.sil(var_); this.f.delete(u.ad); }
       if (!this.f.has(u.ad)) this.f.set(u.ad, this.yeniFigur(u, cag, i));
     });
     // çalışanlar: kendi binalarının önündeki yere gider

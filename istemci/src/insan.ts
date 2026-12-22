@@ -42,7 +42,7 @@ export class Insan {
   private d: Record<"kalca" | "govde" | "bas" | "kolS" | "kolSd" | "kolR" | "kolRd" | "bacS" | "bacSd" | "bacR" | "bacRd", THREE.Group>;
   private faz = Math.random() * 6.28;
 
-  constructor(ad: string, meslek: string, cag: string) {
+  constructor(ad: string, meslek: string, cag: string, seviye = 1) {
     this.meslek = meslek;
     const h = ozet(ad), k2 = cag === "cag2";
     const ten = mat(TEN[h % TEN.length]!), sac = mat(SAC[(h >>> 5) % SAC.length]!, 0.9);
@@ -83,6 +83,7 @@ export class Insan {
       const ayak = kutu(0.13, 0.08, 0.26, mat(0x3a2a1c)); ayak.position.set(0, -0.44, 0.05); diz.add(ayak);
     }
     this.sirt(govde, meslek, k2);
+    this.rozet(govde, bas, seviye);
     golge(this.grup);
   }
 
@@ -99,6 +100,14 @@ export class Insan {
       const sapka = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(0x2f5f9a)); sapka.position.y = 0.24; bas.add(sapka);
     } else if (meslek === "izci") { const k = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.34, 10), mat(0x4a3a63)); k.position.set(0, 0.44, -0.02); bas.add(k); }
     else if (meslek === "insaatci") { const k = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(0xd6a23a)); k.position.y = 0.26; bas.add(k); }
+  }
+
+  /** Ustalık göstergesi: seviye 2 bronz, 3 gümüş, 4 altın kuşak; 5. seviyede başa tüy eklenir. */
+  private rozet(govde: THREE.Group, bas: THREE.Group, seviye: number) {
+    if (seviye < 2) return;
+    const renk = [0, 0, 0xb87333, 0xc8ccd6, 0xd9a82f, 0xd9a82f][Math.min(seviye, 5)]!;
+    const kusak = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.035, 6, 20), mat(renk, 0.35, 0.6)); kusak.rotation.set(Math.PI / 2.6, 0, 0.7); kusak.position.y = 0.3; govde.add(kusak);
+    if (seviye >= 5) { const tuy = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.34, 6), mat(0xc0362c)); tuy.position.set(0.12, 0.46, -0.04); tuy.rotation.z = -0.35; bas.add(tuy); }
   }
 
   private sirt(govde: THREE.Group, meslek: string, k2: boolean) {

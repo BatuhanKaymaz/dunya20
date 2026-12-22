@@ -148,3 +148,21 @@ body.oyunda header,body.oyunda main{display:none}
 .gorev-sec:disabled{opacity:.55}
 .gorev-sec.secili{background:linear-gradient(135deg,var(--och),var(--och2));color:#2a1204;box-shadow:none}
 .gorev-sec.secili small{color:#4a2a10}
+/* ---- mini oyunlar ---- */
+.mini-perde{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(8,6,20,.72);padding:12px}
+.mini-kutu{width:min(460px,100%);background:var(--hud);border:1px solid var(--och);border-radius:24px;padding:18px;display:grid;gap:10px}
+.mini-alan{position:relative;height:280px;border-radius:18px;overflow:hidden;background:linear-gradient(#2a3b24,#1a2616);box-shadow:inset 0 0 0 1px var(--line);display:grid;align-content:center;gap:14px;justify-items:center;touch-action:manipulation}
+.mini-bilgi{position:absolute;left:12px;top:8px;font-weight:800;font-size:.9rem;z-index:2}
+.mini-hedef{position:absolute;min-height:0;width:64px;height:64px;padding:0;font-size:34px;border-radius:50%;background:rgba(255,255,255,.16);box-shadow:0 0 0 3px var(--och);animation:nabiz 1s infinite}
+.mini-meyve{position:absolute;top:-48px;min-height:0;width:52px;height:52px;padding:0;font-size:30px;border-radius:50%;background:rgba(255,255,255,.14);box-shadow:none;animation:meyve-dus linear forwards}
+@keyframes meyve-dus{to{top:calc(100% + 8px)}}
+.mini-serit{position:relative;width:86%;height:46px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
+.mini-bolge{position:absolute;left:40%;width:20%;top:0;bottom:0;background:rgba(110,231,160,.55)}
+.mini-isaret{position:absolute;top:0;bottom:0;width:8px;margin-left:-4px;background:var(--och);border-radius:4px}
+.mini-sonuc{text-align:center;font-size:1.4rem}
+/* ---- üye paneli ---- */
+.ustalik{display:grid;gap:6px;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}
+.ustalik b{font-size:1.15rem}
+.cagri{padding:10px 14px;border-radius:16px;background:linear-gradient(135deg,#7a2c25,#a8452b);color:#fff4e0;font-weight:700}
+.rozet{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#d9a82f;color:#2a1204;font-size:.72rem;font-weight:800}
+.toast{position:absolute;left:50%;top:92px;transform:translateX(-50%);z-index:6;padding:10px 18px;border-radius:999px;background:var(--hud);border:1px solid var(--och);font-weight:800;animation:gel .3s both;pointer-events:none;white-space:nowrap}
