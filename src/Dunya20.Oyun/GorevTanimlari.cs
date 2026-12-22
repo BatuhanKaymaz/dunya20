@@ -6,7 +6,7 @@ public record GorevTanimi(string Kod, string Meslek, string Ad, double Saat, str
 
 public static class GorevTanimlari
 {
-    public static readonly string[] BinaTurleri = ["ambar", "av_kulubesi", "odunluk", "sifaci_cadiri", "tas_atolyesi", "gozcu_kulesi", "kisla", "elcilik"];
+    public static readonly string[] BinaTurleri = ["ambar", "av_kulubesi", "odunluk", "sifaci_cadiri", "tas_atolyesi", "gozcu_kulesi", "kisla", "elcilik", "sur"];
 
     public static readonly GorevTanimi[] Hepsi =
     [
@@ -51,7 +51,7 @@ public static class GorevTanimlari
         new("demir_kilic", "demirci", "Kılıç dövdür", 8, "ordu", 8, "tas", 10, Aciklama: "Demir kılıçlar; ordu çok güçlenir.", Seviye: 2),
         new("kalkan_yap", "zirhci", "Kalkan yap", 4, "ordu", 4, "odun", 4, Aciklama: "Ahşap demir kaplama kalkan."),
         new("zirh_yap", "zirhci", "Zırh dik", 8, "ordu", 9, "tas", 8, Aciklama: "Metal zırh; savunma gücü.", Seviye: 2),
-        new("sur_onar", "zirhci", "Surları onar", 4, "moral", 3, "tas", 6, Aciklama: "Sur ve kapıları onar; kabile güvende hisseder."),
+        new("sur_onar", "zirhci", "Surları onar", 4, "moral", 3, "tas", 6, Bina: "sur", Aciklama: "Sur ve kapıları onar; kabile güvende hisseder."),
         new("ciftlik_yonet", "ciftlikci", "Çiftliği yönet", 8, "yiyecek", 36, Aciklama: "Geniş çiftlik, bol ürün."),
         new("sulama_kanali", "ciftlikci", "Sulama kanalı aç", 4, "yiyecek", 18, "odun", 3, Aciklama: "Su getirilen tarlalar daha verimli."),
         new("surusu_bak", "ciftlikci", "Sürüleri otlat", 4, "yiyecek", 16, Aciklama: "Büyükbaş ve küçükbaş sürüleri."),

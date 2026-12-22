@@ -179,7 +179,8 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         if (Guc(a) <= 0) return Sonuc.Hatali(409, "Ordun yok; önce askerler talim yapmalı.");
         a.DiplomasiPuani -= SavasPuani; a.SonSaldiri = simdi;
         var saldiri = Guc(a) * tk.Saldiri * (0.8m + 0.4m * (decimal)zar.Sonraki());
-        var savunma = Guc(b) * 1.1m * (0.8m + 0.4m * (decimal)zar.Sonraki());               // savunana %10 avantaj
+        var sur = await db.Binalar.Where(x => x.OdaId == hedef && x.Tur == "sur").Select(x => x.Seviye).FirstOrDefaultAsync();
+        var savunma = Guc(b) * (1.1m + 0.15m * sur) * (0.8m + 0.4m * (decimal)zar.Sonraki());   // savunana %10 avantaj; sur her seviyede %15 ekler
         var kazanan = saldiri > savunma ? a : b; var yenilen = kazanan == a ? b : a;
         var yiyecek = Math.Floor(yenilen.Yiyecek * Ganimet); var odun = Math.Floor(yenilen.Odun * Ganimet);
         yenilen.Yiyecek -= yiyecek; yenilen.Odun -= odun; kazanan.Yiyecek += yiyecek; kazanan.Odun += odun;

@@ -184,3 +184,13 @@ body.duyurulu header{top:34px}
 .sik-nedenler{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 @media(max-width:1180px){.ambarlar{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:thin}.ambarlar>*{flex:none}.hud-ust .cikis{margin-left:0}}
 @media(max-height:600px){.ray-dugme small{display:none}.hud-ray{gap:4px}}
+/* ---- ince, yarı saydam üst çubuk: köyü daha az kapatır ---- */
+.hud-ust{background:rgba(13,10,31,.55);top:8px;padding:6px 12px;gap:6px 12px}
+.hud-baslik b{font-size:17px}.hud-baslik{margin-right:0}
+.hud-ust .ambarlar{order:2;margin:0;flex:1 1 auto;gap:5px}
+.hud-ust .ambar{padding:1px 10px;font-size:14px}.hud-ust .ambar b{font-size:16px}
+.hud-ust .gelisim{order:3;min-width:110px}
+.hud-ust .ust-toggle{order:4;min-height:0;padding:2px 12px}
+.hud-ust .cikis{order:5;margin-left:0;min-height:0;padding:2px 14px}
+.hud-ust.kapali .ambarlar,.hud-ust.kapali .gelisim{display:none}
+.hud-ust.kapali .hud-baslik{margin-right:auto}

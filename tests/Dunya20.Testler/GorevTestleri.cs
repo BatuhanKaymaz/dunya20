@@ -662,6 +662,22 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Equal("yasiyor", Durumu(await Uyeler(sef), hastaAd));
     }
 
+    // ---------- sur ----------
+    [Fact]
+    public async Task Sur_binasi_kesif_yapilmadan_oylamada_cikmaz_kesiften_sonra_cikar()
+    {
+        var (c, _, odaId, sef) = await Koy("insaatci");
+        Assert.Contains((await (await sef.GetAsync("/api/koy")).Json()).GetProperty("binalar").EnumerateArray(), b => b.GetProperty("tur").GetString() == "sur");   // listede var (seviye 0)
+        await sef.Gonder("/api/bina-oylama/ac");
+        var once = (await (await sef.GetAsync("/api/koy")).Json()).GetProperty("binaOylamasi").GetProperty("secenekler").EnumerateArray().Select(x => x.GetProperty("tur").GetString()).ToArray();
+        Assert.DoesNotContain("sur", once);
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/bina-oylama/kapat")).StatusCode);
+        await Duzenle(odaId, o => o.Kesifler = ["sur"]);
+        await sef.Gonder("/api/bina-oylama/ac");
+        var sonra = (await (await sef.GetAsync("/api/koy")).Json()).GetProperty("binaOylamasi").GetProperty("secenekler").EnumerateArray().Select(x => x.GetProperty("tur").GetString()).ToArray();
+        Assert.Contains("sur", sonra);
+    }
+
     [Fact]
     public void Her_meslegin_en_az_uc_gecerli_gorevi_vardir_kodlar_benzersizdir()
     {

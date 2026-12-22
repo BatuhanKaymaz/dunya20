@@ -202,4 +202,27 @@ public class DiplomasiTestleri(Uygulama uyg)
         }
         finally { uyg.Zar.Deger = 0.9; }
     }
+
+    [Fact]
+    public async Task Sur_savunmayi_guclendirir_seviye_basina_yuzde_15()
+    {
+        var (a, aId, _) = await Kabile(); var (b, bId, _) = await Kabile();
+        await Duzenle(aId, o => { o.OrduGucu = 10; o.DiplomasiPuani = 50; o.Yiyecek = 100; });
+        await Duzenle(bId, o => { o.OrduGucu = 10; o.Yiyecek = 100; });
+        using (var k = uyg.Services.CreateScope())
+        {
+            var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+            db.Binalar.Add(new Bina { OdaId = bId, Tur = "sur", Seviye = 2 });          // savunma 10 × 1,1 × 1,3 = 14,3
+            await db.SaveChangesAsync();
+        }
+        uyg.Zar.Deger = 0.5;
+        try
+        {
+            // surlu B'ye baskın saldırı (10 × 1,2 = 12) bile yetmez; surun yokluğunda (11'e karşı 12) kazanırdı
+            Assert.Equal(HttpStatusCode.OK, (await a.Gonder("/api/diplomasi/savas", new { hedef = bId, taktik = "baskin" })).StatusCode);
+            Assert.Equal(120, Say(await Oda(b), "yiyecek"));                             // surlu B savuşturdu ve saldırganın yiyeceğinin %20'sini aldı
+            Assert.Equal(80, Say(await Oda(a), "yiyecek"));                              // yenilen saldırgan %20 kaybetti
+        }
+        finally { uyg.Zar.Deger = 0.9; }
+    }
 }

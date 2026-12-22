@@ -10,6 +10,7 @@ import type { Sohbet } from "./sohbet";
 
 const CAG_ADI: Record<string, string> = { cag1: "Yontma Taş Çağı", cag2: "Cilalı Taş Çağı", cag3: "Tunç Çağı", cag4: "Demir Çağı", cag5: "Antik Çağ", cag6: "Orta Çağ", cag7: "Sanayi Çağı", cag8: "Günümüz" };
 const ETKI: Record<string, string> = {
+  sur: "Köyü çevreler; savaşta savunmayı her seviyede +%15 güçlendirir (Surlar keşfi gerekir). Zırhçılar onarır.",
   ambar: "Saklanan yiyeceği korur; her seviye ambar gücünü artırır.", av_kulubesi: "Av görevlerinin ödülü her seviyede +%10.",
   odunluk: "Odun görevlerinin ödülü her seviyede +%10.", sifaci_cadiri: "Şifacıların çadırı; yaralıların iyileşmesi hızlanır.",
   tas_atolyesi: "Alet yapımının keşif puanı her seviyede +%10.", gozcu_kulesi: "Seferlerin riskini azaltır, baskında savunma sağlar.", elcilik: "Şef ve elçilerin çalıştığı çadır; diplomasi görevlerinin ödülü her seviyede +%10.", kisla: "Askerlerin talim yeri; talim ve devriye ödülü her seviyede +%10. Savaş gücünü belirler.",
@@ -28,6 +29,7 @@ export class OdaEkrani {
   private icerik = h("div", { sinif: "cekmece-ic" });
   private rayDugme = new Map<Cekmece, HTMLButtonElement>();
   private sefYazi: HTMLElement | null = null;
+  private ustKapali = false;
   private hata = h("p", { sinif: "hata", role: "alert" });
   private acik: Cekmece | null = null;
   private ekipSecim: Record<string, string> = {};
@@ -84,6 +86,8 @@ export class OdaEkrani {
     const t = h("div", { sinif: "toast", role: "status" }, metin);
     this.kok.append(t); setTimeout(() => t.remove(), 4000);
   }
+
+  private guncelleUstDugme() { const d = this.ust.querySelector(".ust-toggle"); if (d) { d.textContent = this.ustKapali ? "▾" : "▴"; d.setAttribute("aria-label", this.ustKapali ? "Üst çubuğu aç" : "Üst çubuğu küçült"); } }
 
   private async mini(tur: string) {
     const skor = await miniOyun(tur);
@@ -280,6 +284,7 @@ export class OdaEkrani {
       kd && k && k.cagrilar.length > 0 && h("div", { sinif: "cagri", title: k.cagrilar.map((c) => c.mesaj).join(" ") }, "⚡ " + k.cagrilar[0]!.mesaj.split("!")[0] + "!"),
       kd && h("div", { sinif: "ambarlar" }, cip("🍖", "yiyecek", Math.floor(kd.yiyecek), kd.yiyecek < kd.halk * 25), cip("🪵", "odun", Math.floor(kd.odun), kd.odun < kd.halk * 8), cip("🪨", "taş", Math.floor(kd.tas)), cip("🌿", "ot", Math.floor(kd.ot)),
         cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.askerSayisi} asker`), cip("🕊", "diplomasi", Math.floor(kd.diplomasi)), kd.cag !== "cag1" && kd.cag !== "cag2" ? cip("💰", "hazine", Math.floor(kd.hazine)) : false, cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35)),
+      h("button", { sinif: "ikincil kucuk ust-toggle", "aria-label": this.ustKapali ? "Üst çubuğu aç" : "Üst çubuğu küçült", title: this.ustKapali ? "Kaynakları göster" : "Küçült: köyü daha geniş gör", onclick: () => { this.ustKapali = !this.ustKapali; this.ust.classList.toggle("kapali", this.ustKapali); this.guncelleUstDugme(); } }, this.ustKapali ? "▾" : "▴"),
       h("button", { sinif: "ikincil kucuk cikis", onclick: () => this.cikis() }, "Çıkış")].filter((x): x is HTMLDivElement => !!x));
     // görev kartı: şefin görev çubuğu yoktur, onun yerine diplomasi ve toplantı kartı görünür
     if (k?.oda.benSef) {

@@ -290,7 +290,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
     public static string BinaAdi(string tur) => tur switch
     {
         "ambar" => "Ambar", "av_kulubesi" => "Av kulübesi", "odunluk" => "Odunluk", "sifaci_cadiri" => "Şifacı çadırı",
-        "tas_atolyesi" => "Taş atölyesi", "gozcu_kulesi" => "Gözcü kulesi", "kisla" => "Kışla", "elcilik" => "Elçilik çadırı", _ => tur,
+        "tas_atolyesi" => "Taş atölyesi", "gozcu_kulesi" => "Gözcü kulesi", "kisla" => "Kışla", "elcilik" => "Elçilik çadırı", "sur" => "Sur", _ => tur,
     };
 
     void CagKontrol(Oda oda) { if (CagKontrolu(oda) is { } m) Yaz(oda.Id, m); }
