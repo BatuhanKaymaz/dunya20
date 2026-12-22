@@ -14,6 +14,11 @@ const kutu = (w: number, h: number, d: number, m: THREE.Material) => new THREE.M
 const silindir = (r1: number, r2: number, u: number, m: THREE.Material, seg = 12) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, u, seg), m);
 const pivot = (x: number, y: number, z: number) => { const g = new THREE.Group(); g.position.set(x, y, z); return g; };
 
+/** Sonraki çağların mesleklerinin eldeki aleti türü. */
+const ALET_TURU: Record<string, string> = { madenci: "kazma", bronzusta: "cekic", demirci: "cekic", zirhci: "cekic", darphaneci: "cekic", loncaci: "cekic", tuccar: "kese", sarraf: "kese", denizci: "kurek",
+  katip: "tomar", yargic: "tomar", filozof: "tomar", mimar: "tomar", vergici: "tomar", vergimemuru: "tomar", muhendis: "tomar", gazeteci: "tomar", muhasebeci: "tomar", ogretmen: "tomar",
+  ciftlikci: "tirmik", sovalye: "kilic", banker: "cantas", ekonomist: "cantas", bankaci: "cantas", borsaci: "cantas", girisimci: "cantas", doktor: "cantas", vergiuzmani: "cantas",
+  yazilimci: "laptop", fabrikaci: "anahtar", makinist: "anahtar" };
 /** Elde taşınan alet: sapı +Y yönünde, el noktasında başlar. */
 function alet(meslek: string, k2: boolean): THREE.Object3D {
   const g = new THREE.Group(), ahsap = mat(0x6b4a2a), tas = mat(0x8a90a3, 0.7), metal = mat(k2 ? 0xb8bcc6 : 0x8a90a3, 0.45, k2 ? 0.6 : 0);
@@ -31,7 +36,21 @@ function alet(meslek: string, k2: boolean): THREE.Object3D {
     case "comlekci": { const k = silindir(0.14, 0.2, 0.34, mat(0xb4623f, 0.7), 12); k.position.y = 0.1; g.add(k); break; }
     case "dokumaci": { g.add(sap(0.8)); const y = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.05, 8, 14), mat(0xd9c9a8)); y.position.y = 0.55; g.add(y); break; }
     case "toplayici": { const s = silindir(0.2, 0.15, 0.3, mat(0x9a7a45), 10); s.position.y = 0.05; g.add(s); break; }
-    default: return g;
+    default: {
+      const t = ALET_TURU[meslek]; if (!t) return g;
+      const koyu = mat(0x2a2a30, 0.6), krem = mat(0xe8dcc0, 0.8);
+      if (t === "kazma") { g.add(sap(1.0)); const b = kutu(0.55, 0.07, 0.07, metal); b.position.set(0, 0.8, 0); g.add(b); }
+      else if (t === "cekic") { g.add(sap(0.8)); const b = kutu(0.24, 0.15, 0.15, metal); b.position.set(0, 0.62, 0); g.add(b); }
+      else if (t === "kese") { const s = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), mat(0x9a7a45)); s.position.y = 0.0; g.add(s); }
+      else if (t === "kurek") { g.add(sap(1.5)); const b = kutu(0.3, 0.4, 0.03, ahsap); b.position.set(0, 1.25, 0); g.add(b); }
+      else if (t === "tomar") { const r = silindir(0.05, 0.05, 0.5, krem, 8); r.rotation.z = Math.PI / 2; r.position.y = 0.05; g.add(r); }
+      else if (t === "tirmik") { g.add(sap(1.4)); const b = kutu(0.5, 0.06, 0.06, ahsap); b.position.set(0, 1.15, 0); g.add(b); }
+      else if (t === "kilic") { g.add(sap(0.3)); const b = kutu(0.07, 0.9, 0.02, metal); b.position.set(0, 0.65, 0); g.add(b); const k = kutu(0.3, 0.05, 0.05, ahsap); k.position.set(0, 0.2, 0); g.add(k); }
+      else if (t === "cantas") { const b = kutu(0.34, 0.24, 0.09, koyu); b.position.set(0, -0.05, 0); g.add(b); }
+      else if (t === "laptop") { const b = kutu(0.3, 0.02, 0.22, mat(0x9aa0aa, 0.4, 0.5)); b.position.set(0, 0.05, 0); g.add(b); }
+      else { g.add(sap(0.7)); const b = kutu(0.1, 0.3, 0.04, metal); b.position.set(0, 0.55, 0); g.add(b); }
+      break;
+    }
   }
   return golge(g);
 }
@@ -99,7 +118,10 @@ export class Insan {
     } else if (meslek === "elci") {
       const sapka = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(0x2f5f9a)); sapka.position.y = 0.24; bas.add(sapka);
     } else if (meslek === "izci") { const k = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.34, 10), mat(0x4a3a63)); k.position.set(0, 0.44, -0.02); bas.add(k); }
-    else if (meslek === "insaatci") { const k = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(0xd6a23a)); k.position.y = 0.26; bas.add(k); }
+    else if (meslek === "insaatci" || ["madenci", "fabrikaci", "makinist", "muhendis"].includes(meslek)) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(meslek === "madenci" ? 0xe8c030 : 0xd6a23a)); k.position.y = 0.26; bas.add(k); }
+    else if (meslek === "sovalye") { const k = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), mat(0xb8bcc6, 0.4, 0.65)); k.position.y = 0.22; bas.add(k); const t = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3, 6), mat(0xc0362c)); t.position.set(0, 0.5, -0.02); bas.add(t); }
+    else if (meslek === "denizci") { const k = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), mat(0x2a4a7a)); k.position.y = 0.24; bas.add(k); }
+    else if (meslek === "doktor") { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.1, 14), mat(0xf4f4f4)); k.position.y = 0.38; bas.add(k); }
   }
 
   /** Ustalık göstergesi: seviye 2 bronz, 3 gümüş, 4 altın kuşak; 5. seviyede başa tüy eklenir. */

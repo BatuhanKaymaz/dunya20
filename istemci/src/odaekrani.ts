@@ -45,6 +45,8 @@ export class OdaEkrani {
     const kapat = h("button", { sinif: "kapat", "aria-label": "Paneli kapat", onclick: () => this.ac(null) }, "✕");
     this.cekmece.append(kapat, this.icerik);
     this.kok.append(this.sahne.kok, this.ust, this.kart, this.bina, rayEl, this.cekmece);
+    // sağdaki düğme sütunu üst çubuğun gerçek yüksekliğinin altından başlar
+    new ResizeObserver(() => this.kok.style.setProperty("--ust-alt", `${this.ust.offsetTop + this.ust.offsetHeight + 12}px`)).observe(this.ust);
   }
 
   private ac(k: Cekmece | null) {

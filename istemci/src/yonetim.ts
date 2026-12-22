@@ -13,7 +13,7 @@ export async function sikayetEt(hedef: string, mesajId?: number) {
 export function duyuruBaslat() {
   const serit = h("div", { sinif: "duyuru", role: "status", hidden: true });
   document.body.append(serit);
-  const yukle = async () => { const r = await al<{ metin: string | null }>("/api/duyuru"); const m = r.ok ? r.veri?.metin : null; serit.hidden = !m; serit.textContent = m ? "📢 " + m : ""; };
+  const yukle = async () => { const r = await al<{ metin: string | null }>("/api/duyuru"); const m = r.ok ? r.veri?.metin : null; serit.hidden = !m; serit.textContent = m ? "📢 " + m : ""; document.body.classList.toggle("duyurulu", !!m); };
   void yukle(); setInterval(() => { if (!document.hidden) void yukle(); }, 60_000);
 }
 

@@ -69,6 +69,50 @@ function kayaMagara(buyuk: boolean, k: boolean): THREE.Object3D {
   return g;
 }
 
+// ---------- çağlara göre şefin ana yapısı (3. çağdan itibaren mağaranın yerini alır) ----------
+const kutuM = (w: number, h: number, d: number, renk: number, x: number, y: number, z: number, r = 0.9): THREE.Mesh => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: renk, roughness: r })); m.position.set(x, y + h / 2, z); m.castShadow = true; m.receiveShadow = true; return m;
+};
+const silM = (r1: number, r2: number, h: number, renk: number, x: number, y: number, z: number, seg = 14): THREE.Mesh => {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), new THREE.MeshStandardMaterial({ color: renk, roughness: 0.9 })); m.position.set(x, y + h / 2, z); m.castShadow = true; m.receiveShadow = true; return m;
+};
+function ucgenCati(w: number, h: number, d: number, renk: number): THREE.Mesh {
+  const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, h); sh.closePath();
+  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: renk, roughness: 0.9 })); m.position.z = -d / 2; m.castShadow = true; return m;
+}
+function anaYapi(era: number): THREE.Object3D {
+  const g = new THREE.Group(), kapi = (w: number, h: number, z: number) => g.add(kutuM(w, h, 0.3, 0x15100c, 0, 0, z));
+  switch (era) {
+    case 3: { // Tunç: kerpiç-taş salon, kırmızı kiremit çatı
+      g.add(kutuM(11, 4, 7, 0xc9a577, 0, 0, -3)); const c = ucgenCati(12, 3, 8, 0xb5542e); c.position.set(0, 4, -3); g.add(c); kapi(2.2, 3, 0.65);
+      for (const x of [-4.2, 4.2]) g.add(silM(0.4, 0.4, 4, 0xd9c9a8, x, 0, 0.9)); break;
+    }
+    case 4: { // Demir: surlu taş salon, köşe kuleleri
+      g.add(kutuM(12, 4.6, 7.5, 0x8d8d8a, 0, 0, -3)); for (let i = -5; i <= 5; i += 2) g.add(kutuM(0.9, 0.7, 0.9, 0x7a7a78, i, 4.6, 0.5));
+      for (const x of [-6.2, 6.2]) { g.add(silM(1.3, 1.5, 6.5, 0x7a7a78, x, 0, -0.5)); g.add(silM(0, 1.7, 1.6, 0x6a4a3a, x, 6.5, -0.5)); } kapi(2.4, 3.2, 0.8); break;
+    }
+    case 5: { // Antik: mermer tapınak, sütunlar, alınlık
+      g.add(kutuM(13, 0.5, 9, 0xe8e2d4, 0, 0, -2.5)); g.add(kutuM(12, 0.4, 8, 0xf0eadc, 0, 0.5, -2.5)); g.add(kutuM(9, 5, 5, 0xf3eee2, 0, 0.9, -3.5));
+      for (let i = 0; i < 6; i++) g.add(silM(0.45, 0.5, 5, 0xfaf6ea, -5 + i * 2, 0.9, 0.8)); g.add(kutuM(12, 0.6, 1.4, 0xe8e2d4, 0, 5.9, 0.8));
+      const al = ucgenCati(12, 2.2, 1.4, 0xe0d8c6); al.position.set(0, 6.5, 0.8); g.add(al); break;
+    }
+    case 6: { // Orta Çağ: kale, yuvarlak kuleler, kapı
+      g.add(kutuM(8, 8, 6, 0x9a9488, 0, 0, -3)); for (let i = -3.5; i <= 3.5; i += 1.4) g.add(kutuM(0.9, 0.9, 0.9, 0x8a8478, i, 8, -0.2));
+      for (const [x, z] of [[-5.5, 1], [5.5, 1], [-5.5, -6], [5.5, -6]] as const) { g.add(silM(1.6, 1.8, 10, 0xa59f92, x, 0, z, 16)); g.add(silM(0, 2.1, 2.4, 0x8a2c25, x, 10, z, 16)); } kapi(2.4, 3.6, 0.1); break;
+    }
+    case 7: { // Sanayi: tuğla fabrika, testere çatı, bacalar
+      g.add(kutuM(14, 5, 8, 0x8a4a3a, 0, 0, -3)); for (let i = -4; i <= 4; i += 4) { const c = ucgenCati(4, 1.6, 8, 0x4a4a52); c.position.set(i, 5, -3); g.add(c); }
+      for (const x of [-5, 5]) g.add(silM(0.55, 0.8, 12, 0x7a3f32, x, 0, -5.2, 12)); kapi(3, 3.4, 0.95); break;
+    }
+    default: { // Günümüz: cam-beton gökdelen
+      g.add(kutuM(7, 17, 7, 0xcfd6de, 0, 0, -3.5, 0.5));
+      for (let i = 0; i < 8; i++) g.add(kutuM(7.1, 0.5, 7.1, 0x4a90b8, 0, 1.6 + i * 2, -3.5, 0.2));
+      g.add(kutuM(11, 2.6, 8, 0xb9c1cc, 0, 0, -3, 0.5)); g.add(silM(0.08, 0.08, 4, 0xd04040, 0, 17, -3.5, 6)); break;
+    }
+  }
+  return g;
+}
+
 // ---------- mağara evleri: ilk çağın asıl barınağı; gelişim arttıkça donanır ----------
 function magaraOnu(sev: number, k: boolean, sef = false): Yer[] {
   return [
@@ -353,16 +397,16 @@ export class Koy3D {
     this.ekle(g, { m: S("tree-log-small"), x: 2.8, z: 11.1, r: 1.2, s: 1.8 }); this.ekle(g, { m: S("tree-log-small"), x: -2.6, z: 11.7, r: -0.6, s: 1.8 }); this.ekle(g, { m: S("tree-log-small"), x: -2.9, z: 7.5, r: 0.3, s: 1.8 });
     // mağara evleri: halk büyüdükçe mağara sayısı artar, gelişim arttıkça mağaralar donanır; Cilalı Taş'ta yanlarına evler eklenir
     // ortada şefin mağarası (büyük, bayraklı); iki yanında halkın mağaraları
-    const halkMagarasi = Math.min(4, Math.max(0, Math.ceil(d.halk / 4) - 1)), mSev = k || d.gelisim >= 200 ? 3 : d.gelisim >= 100 ? 2 : 1;
+    const halkMagarasi = era >= 3 ? 0 : Math.min(4, Math.max(0, Math.ceil(d.halk / 4) - 1)), mSev = k || d.gelisim >= 200 ? 3 : d.gelisim >= 100 ? 2 : 1;
     const magaralar: { fi: number; sef: boolean }[] = [{ fi: Math.PI * 1.5, sef: true }];
     for (let j = 0; j < halkMagarasi; j++) magaralar.push({ fi: Math.PI * 1.5 + (j % 2 ? 1 : -1) * Math.PI * 0.19 * (Math.floor(j / 2) + 1), sef: false });
     for (const mg of magaralar) {
       const R = 42, x = mg.sef ? 0 : Math.cos(mg.fi) * R, z = mg.sef ? -1 : Math.sin(mg.fi) * R, yon = mg.sef ? 0 : Math.atan2(-x, -z);
-      const govde = kayaMagara(mg.sef, k); govde.position.set(x, 0, z); govde.rotation.y = yon; g.add(govde);
+      const govde = mg.sef && era >= 3 ? anaYapi(era) : kayaMagara(mg.sef, k); govde.position.set(x, 0, z); govde.rotation.y = yon; g.add(govde);
       const on = new THREE.Group(); on.position.set(mg.sef ? 0 : x * (1 - 6.2 / R), 0, mg.sef ? z + 2.6 : z * (1 - 6.2 / R)); on.rotation.y = yon; g.add(on);
       for (const y of magaraOnu(mSev, k, mg.sef)) this.ekle(on, y);
     }
-    const n = k ? Math.min(14, Math.max(1, d.barinak)) : Math.max(0, Math.min(10, d.barinak - (halkMagarasi + 1) * 4));
+    const n = k ? Math.min(14, Math.max(1, d.barinak)) : Math.max(0, Math.min(10, d.barinak - (halkMagarasi + 1) * 4));   // 3. çağdan itibaren mağara yok, yalnızca evler
     const evler = k ? ["ev", "ev", "ev"] : [S("tent"), N("tent_detailedClosed"), N("tent_smallOpen"), S("tent-canvas")];
     for (let i = 0; i < n; i++) {
       const a = (i / Math.max(n, 7)) * Math.PI * 2 + 0.4, r = 33 + (i % 2) * 1.8;
