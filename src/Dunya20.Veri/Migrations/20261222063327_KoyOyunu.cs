@@ -13,6 +13,7 @@ namespace Dunya20.Veri.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Önceki sürümden kalan odalara başlangıç ambarı ver (kişi başı 25 yiyecek, 10 odun, 1 barınak).
             migrationBuilder.AddColumn<int>(
                 name: "Barinak",
                 table: "Odalar",
@@ -25,7 +26,7 @@ namespace Dunya20.Veri.Migrations
                 table: "Odalar",
                 type: "text",
                 nullable: false,
-                defaultValue: "");
+                defaultValue: "cag1");
 
             migrationBuilder.AddColumn<int>(
                 name: "GelisimPuani",
@@ -51,14 +52,15 @@ namespace Dunya20.Veri.Migrations
                 name: "Kesifler",
                 table: "Odalar",
                 type: "text[]",
-                nullable: false);
+                nullable: false,
+                defaultValueSql: "'{}'");
 
             migrationBuilder.AddColumn<decimal>(
                 name: "Moral",
                 table: "Odalar",
                 type: "numeric",
                 nullable: false,
-                defaultValue: 0m);
+                defaultValue: 70m);
 
             migrationBuilder.AddColumn<decimal>(
                 name: "Odun",
@@ -79,7 +81,7 @@ namespace Dunya20.Veri.Migrations
                 table: "Odalar",
                 type: "numeric",
                 nullable: false,
-                defaultValue: 0m);
+                defaultValue: 1m);
 
             migrationBuilder.AddColumn<decimal>(
                 name: "Tas",
@@ -100,7 +102,7 @@ namespace Dunya20.Veri.Migrations
                 table: "Odalar",
                 type: "integer",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 1);
 
             migrationBuilder.AddColumn<decimal>(
                 name: "Yiyecek",
@@ -183,6 +185,13 @@ namespace Dunya20.Veri.Migrations
                 name: "IX_Gorevler_OyuncuId_Baslangic",
                 table: "Gorevler",
                 columns: new[] { "OyuncuId", "Baslangic" });
+
+            migrationBuilder.Sql("""
+                UPDATE "Odalar" o SET
+                    "Yiyecek" = 25 * u.n, "Odun" = 10 * u.n, "KesifPuani" = 10, "Barinak" = u.n
+                FROM (SELECT "OdaId", COUNT(*)::int AS n FROM "Oyuncular" WHERE "OdaId" IS NOT NULL GROUP BY "OdaId") u
+                WHERE u."OdaId" = o."Id";
+                """);
         }
 
         /// <inheritdoc />

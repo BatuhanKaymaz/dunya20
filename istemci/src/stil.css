@@ -69,3 +69,26 @@ main:has(.sutunlar){max-width:1360px}
 .mesajlar li.benim{flex-direction:row-reverse}
 .mesajlar li.benim .balon{background:linear-gradient(135deg,#ffb54733,#ff7a3d26);border-radius:18px 4px 18px 18px}
 .konusuyor{outline:2px solid var(--leaf);box-shadow:0 0 0 4px #6ee7a033}
+.oda-baslik{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;justify-content:space-between}
+.oda-baslik h1{margin:0}
+.koypanel{padding:14px}
+.yilbasi{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px}
+.cubuk{height:14px;border-radius:999px;background:rgba(0,0,0,.35);overflow:hidden;margin:4px 0 12px;border:1px solid var(--line)}
+.cubuk i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--och),var(--och2));transition:width .7s}
+.ambarlar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.ambar{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:999px;padding:4px 14px;font-weight:700;white-space:nowrap}
+.ambar b{color:var(--och);font-size:18px}.ambar small{color:var(--mute)}
+.ambar.az{border-color:#ff6b5e99}.ambar.az b{color:var(--tom)}
+.koykutu{border-radius:22px;overflow:hidden;border:1px solid var(--line)}
+.koy{display:block;width:100%;height:auto}
+.bina{cursor:pointer;outline:0}
+.bina:hover,.bina:focus-visible{filter:brightness(1.25) drop-shadow(0 0 8px #ffb547)}
+.bos{opacity:.7}.bos text{animation:nefes 2.4s ease-in-out infinite}
+.hedef{animation:nabiz 1.6s infinite}
+@keyframes nabiz{50%{opacity:.35}}
+.binabilgi{background:rgba(0,0,0,.24);border-radius:16px;padding:10px 14px;margin-top:10px;display:grid;gap:6px;min-height:64px}
+.acikgorev{display:flex;gap:12px;align-items:center;justify-content:space-between;background:rgba(0,0,0,.24);border-radius:16px;padding:10px 14px;margin:8px 0}
+.gorevler{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.gorevler li{display:flex;gap:10px;justify-content:space-between;align-items:center;background:rgba(0,0,0,.22);border-radius:16px;padding:10px 14px}
+.gorevler p{margin:2px 0}.odul{color:var(--leaf);font-size:13px;font-weight:700}
+.kilitli{opacity:.55}.bulundu{outline:1px solid #6ee7a077}
