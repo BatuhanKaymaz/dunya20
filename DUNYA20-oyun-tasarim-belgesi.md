@@ -676,3 +676,24 @@ Prototip eski sürümü gösterir: köy haritası, meslek verme ve görevler hen
 - Paylaşırken "bu bir prototip, gerçek site yapım aşamasında" notu düşülmelidir.
 - Gerçek giriş, çıkış, ortak oylama ve sohbet için bölüm 13'teki canlı site kurulmalıdır.
 
+
+---
+
+## Ek: Güncel durum (v1.4 — kod belgeden ileridedir; çelişkide KOD geçerlidir)
+
+Bu belge v1.3'te yazıldı. Sonradan eklenen ve burada başka türlü anlatılmış olabilecek kurallar:
+
+- **Giriş/kayıt:** kullanıcı adı + e-posta (zorunlu, doğrulamalı) + şifre, 13+ onayı. Google/Instagram girişi yok. E-postayla giriş, şifre sıfırlama, e-posta/şifre değiştirme ekranı var.
+- **Çağ atlama tarihsizdir:** koşullar sağlanınca çağ hemen atlar; ekranda gün/saat gösterilmez. Koşullar: gelişim, keşifler, üretim hedefi, katılım, gelişim eylemi, moral, savaş kaybı sınırı; 1. çağ geçişinden itibaren ticaret + ittifak (komşu kabile varsa), Demir Çağı'ndan itibaren savaş/ordu.
+- **Şef:** üretim mesleği alamaz; görev çubuğu yoktur. Diplomasi, toplantı/oylama ve ekip görevi paneliyle yönetir. Üyeler şefe **güvensizlik önergesi** verebilir; şef seçimi (aday olma, oylama) vardır ve her 3 yılda bir dönem seçimi yapılır.
+- **Binalar:** halk oylamasıyla seçilir, inşaatçı emriyle yapılır; sur ilk çağdan itibaren vardır ve çağa göre 8 ayrı stile sahiptir; binalara çağa göre taş temel, fener, sütun, cam panel eklenir.
+- **Mesleklerde ustalık** (seviye → unvan/yeni görev), **mini oyunlar** (her meslek için; 3 motor: nişan, ritim, toplama; skor en çok %25 bonus).
+- **Savaş:** taktik (dengeli/baskın/temkinli), sur savunması, yaralı askerler, kalkan, 3 turluk cephe raporu (iki tarafa bildirim).
+- **Yıl sonu raporu** ekranı, **bildirim kutusu** (+ tarayıcı bildirimi), **kabile vitrini ve arama**, çömlek yokken yiyecek bozulması (%40).
+- **Sıralama ve sezon:** her 10 yılda sezon biter; kabile sıralaması ve rozetler.
+- **Sohbet:** küfür filtresi, ata ruhları için "Atalar" kanalı, oyuncu engelleme, şikâyet.
+- **Yönetim:** ayrı yönetici paneli, şikâyet/engel/duyuru, hesap silme (tüm kişisel veriler silinir).
+- **Güvenlik/yayın:** oran sınırlama, CSP, üretim açılış denetimi (e-posta, güçlü yönetici şifresi, gerçek LiveKit anahtarı), `docs/yayin-rehberi.md`.
+- **Test:** 160+ otomatik test (`dotnet test`); yük testi `tools/yuk-testi.mjs` (20 eşzamanlı oyuncu isteğinde ≈220 istek/sn, p95 ≈135 ms, geliştirme derlemesinde); denge simülasyonu `tools/denge-simulasyonu.py`.
+
+Henüz yok: "Nasıl oynanır" tanıtım turu, çağa özgü ayrı bina modelleri (yalnızca süs/stil farkı), ticaret ve ittifakı hesaba katan denge simülasyonu.
