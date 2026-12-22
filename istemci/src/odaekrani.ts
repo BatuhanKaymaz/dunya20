@@ -122,20 +122,28 @@ export class OdaEkrani {
       h("h2", null, "Kronik"), h("ul", { sinif: "liste" }, ...o.kronik.map((kr) => h("li", null, kr.metin)))];
   }
 
-  /// <summary>Şef her meslek için görev seçer; "Dağıt" ile açık görevi olmayan herkese başlatılır.</summary>
+  /// <summary>Şef her meslek için görev seçer (ya da mesleği atlar); "Dağıt" ile açık görevi olmayan herkese başlatılır.</summary>
   private ekip(k: Koy): HTMLElement {
     const secenekler = k.ekipSecenekleri ?? [];
-    const satirlar = secenekler.map((e) => {
-      const sec = h("select", { "aria-label": (MESLEKLER[e.meslek] ?? e.meslek) + " görevi", onchange: () => { this.ekipSecim[e.meslek] = (sec as HTMLSelectElement).value; } },
-        ...e.gorevler.map((g) => h("option", { value: g.kod, disabled: g.kilit, selected: g.kod === (this.ekipSecim[e.meslek] ?? e.gorevler.find((x) => !x.kilit)?.kod) }, `${g.ad} · ${g.saat} sa${g.kilit ? " (kilitli)" : ""}`)));
-      return h("li", null, h("span", { sinif: "kim" }, `${MESLEKLER[e.meslek] ?? e.meslek} (${e.kisi})`), sec);
+    const varsayilan = (e: Koy["ekipSecenekleri"][number]) => e.gorevler.find((x) => !x.kilit)?.kod ?? "";
+    const bolumler = secenekler.map((e) => {
+      const mevcut = this.ekipSecim[e.meslek] ?? varsayilan(e);
+      const kart = (kod: string, baslik: string, alt: string, kilit: string | null) => {
+        const d = h("button", { type: "button", sinif: "gorev-sec" + (mevcut === kod ? " secili" : ""), disabled: !!kilit, "aria-pressed": String(mevcut === kod),
+          onclick: () => { this.ekipSecim[e.meslek] = kod; this.doldur(); } }, h("b", null, baslik), h("small", { sinif: "not" }, kilit ?? alt));
+        return d;
+      };
+      return h("section", { sinif: "ekip-meslek" }, h("h3", null, `${MESLEKLER[e.meslek] ?? e.meslek} · ${e.kisi} kişi`),
+        h("div", { sinif: "gorev-liste" },
+          ...e.gorevler.map((g) => kart(g.kod, g.ad, `${g.saat} sa · ${g.miktar} ${g.odul}${g.bedel ? ` · bedel ${g.bedelMiktar} ${g.bedel}` : ""}`, g.kilit)),
+          kart("", "Bu turda atla", "Bu meslekteki kimseye görev verilmez", null)));
     });
     return h("div", { style: "display:grid;gap:12px" }, h("h2", null, "Ekibe görev ver"),
-      h("p", { sinif: "not" }, "Her meslek için görevi sen seç. Açık görevi olmayan herkese başlatılır; günlük hakkı bitenler ve ambarı yetmeyen görevler atlanır. 7 saatte bir verilebilir."),
-      satirlar.length ? h("ul", { sinif: "liste" }, ...satirlar) : h("p", { sinif: "not" }, "Ekipte henüz görev alacak üye yok."),
-      h("button", { disabled: !k.oda.ekipEmriHazir || !satirlar.length, onclick: () => {
+      h("p", { sinif: "not" }, "Her meslek için bir görev seç; açık görevi olmayan herkese başlatılır. Günlük hakkı bitenler ve ambarı yetmeyen görevler atlanır. 7 saatte bir verilebilir."),
+      ...(bolumler.length ? bolumler : [h("p", { sinif: "not" }, "Ekipte henüz görev alacak üye yok.")]),
+      h("button", { disabled: !k.oda.ekipEmriHazir || !bolumler.length, onclick: () => {
         const secimler: Record<string, string> = {};
-        for (const e of secenekler) secimler[e.meslek] = this.ekipSecim[e.meslek] ?? e.gorevler.find((x) => !x.kilit)?.kod ?? "";
+        for (const e of secenekler) secimler[e.meslek] = this.ekipSecim[e.meslek] ?? varsayilan(e);
         void this.islem("/api/sef/ekip-gorevi", { secimler });
       } }, k.oda.ekipEmriHazir ? "📣 Dağıt" : "Ekip emri bekleniyor"),
       !k.oda.ekipEmriHazir && h("small", { sinif: "not" }, "Sonraki ekip emri: ", h("b", { "data-bitis": k.oda.ekipEmriBitis ?? "", "data-fark": String(new Date(k.sunucuSaati).getTime() - Date.now()) }, "")));

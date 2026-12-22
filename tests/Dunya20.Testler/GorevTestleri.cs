@@ -301,6 +301,8 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Equal("oduncu", sec.GetProperty("meslek").GetString());
         Assert.Contains(sec.GetProperty("gorevler").EnumerateArray(), g => g.GetProperty("kod").GetString() == "ates_nobeti");
         Assert.Equal(0, (await (await oduncu.GetAsync("/api/koy")).Json()).GetProperty("ekipSecenekleri").GetArrayLength());   // yalnız şefe görünür
+        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/sef/ekip-gorevi", new { secimler = new Dictionary<string, string> { ["oduncu"] = "" } })).StatusCode);   // boş seçim: meslek atlanır
+        Assert.Equal(JsonValueKind.Null, (await (await oduncu.GetAsync("/api/koy")).Json()).GetProperty("acikGorev").ValueKind);
         var yanlis = await sef.Gonder("/api/sef/ekip-gorevi", new { secimler = new Dictionary<string, string> { ["oduncu"] = "kucuk_av" } });   // avcı görevi oduncuya verilemez
         Assert.Equal(HttpStatusCode.Conflict, yanlis.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi", new { secimler = new Dictionary<string, string> { ["oduncu"] = "ates_nobeti" } })).StatusCode);

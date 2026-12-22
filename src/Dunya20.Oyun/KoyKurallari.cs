@@ -88,8 +88,9 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         foreach (var u in uyeler)
         {
             // şef bu mesleğe görev seçtiyse yalnız o denenir; seçmediyse mesleğin ilk uygun görevi verilir
-            var adaylar = secimler is not null && secimler.TryGetValue(u.Meslek, out var secilen) && !string.IsNullOrEmpty(secilen)
-                ? [secilen] : GorevTanimlari.Mesleginki(u.Meslek).Select(g => g.Kod).ToList();
+            List<string> adaylar = secimler is not null && secimler.TryGetValue(u.Meslek, out var secilen)
+                ? (string.IsNullOrEmpty(secilen) ? [] : [secilen])          // boş seçim: bu meslek bu turda atlanır
+                : [.. GorevTanimlari.Mesleginki(u.Meslek).Select(g => g.Kod)];
             foreach (var kod in adaylar)
             {
                 var r = await GorevBaslat(u, oda, kod);
@@ -253,7 +254,11 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             ekipSecenekleri = oda.SefId != kim ? [] : uyeler.Where(u => u.Meslek != Meslekler.Sef).GroupBy(u => u.Meslek).Select(gr => new
             {
                 meslek = gr.Key, kisi = gr.Count(),
-                gorevler = GorevTanimlari.Mesleginki(gr.Key).Select(g => new { kod = g.Kod, ad = g.Ad, saat = g.Saat, kilit = g.Kesif is { } kk && !oda.Kesifler.Contains(kk) }),
+                gorevler = GorevTanimlari.Mesleginki(gr.Key).Select(g => new
+                {
+                    kod = g.Kod, ad = g.Ad, saat = g.Saat, odul = g.OdulTuru, miktar = g.Odul, bedel = g.BedelTuru, bedelMiktar = g.Bedel, aciklama = g.Aciklama,
+                    kilit = g.Kesif is { } kk && !oda.Kesifler.Contains(kk) ? $"{Kesifler.Bul(kk)!.Ad} keşfedilmeli" : g.Kod == "bina_yukselt" && oda.YukseltHedefi is null ? "Önce halk oylamasıyla bina seçilmeli" : null,
+                }),
             }).ToList<object>(),
             binaOylamasi = await binaOylama.DurumAsync(odaId, kim),
             binalar = GorevTanimlari.BinaTurleri.Select(t => new { tur = t, ad = BinaAdi(t), seviye = Seviye(binalar, t), maks = MaxSeviye }),
