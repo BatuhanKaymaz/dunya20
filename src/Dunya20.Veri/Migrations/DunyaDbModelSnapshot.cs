@@ -50,6 +50,60 @@ namespace Dunya20.Veri.Migrations
                     b.ToTable("Binalar");
                 });
 
+            modelBuilder.Entity("Dunya20.Veri.BinaOylamasi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Acik")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("Acilis")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("Kapanis")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OdaId")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<List<string>>("Secenekler")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("Sonuc")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OdaId")
+                        .IsUnique()
+                        .HasFilter("\"Acik\" = true");
+
+                    b.ToTable("BinaOylamalari");
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.BinaOyu", b =>
+                {
+                    b.Property<int>("OylamaId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OyuncuId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Tur")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("OylamaId", "OyuncuId");
+
+                    b.ToTable("BinaOylari");
+                });
+
             modelBuilder.Entity("Dunya20.Veri.Gorev", b =>
                 {
                     b.Property<long>("Id")
@@ -251,6 +305,9 @@ namespace Dunya20.Veri.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<decimal>("DiplomasiPuani")
+                        .HasColumnType("numeric");
 
                     b.Property<int>("GelisimPuani")
                         .HasColumnType("integer");
@@ -502,6 +559,24 @@ namespace Dunya20.Veri.Migrations
                     b.HasOne("Dunya20.Veri.Oda", null)
                         .WithMany()
                         .HasForeignKey("OdaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.BinaOylamasi", b =>
+                {
+                    b.HasOne("Dunya20.Veri.Oda", null)
+                        .WithMany()
+                        .HasForeignKey("OdaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.BinaOyu", b =>
+                {
+                    b.HasOne("Dunya20.Veri.BinaOylamasi", null)
+                        .WithMany()
+                        .HasForeignKey("OylamaId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

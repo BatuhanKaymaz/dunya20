@@ -10,7 +10,7 @@ const CAG_ADI: Record<string, string> = { cag1: "Yontma Taş Çağı", cag2: "Ci
 const ETKI: Record<string, string> = {
   ambar: "Saklanan yiyeceği korur; her seviye ambar gücünü artırır.", av_kulubesi: "Av görevlerinin ödülü her seviyede +%10.",
   odunluk: "Odun görevlerinin ödülü her seviyede +%10.", sifaci_cadiri: "Şifacıların çadırı; yaralıların iyileşmesi hızlanır.",
-  tas_atolyesi: "Alet yapımının keşif puanı her seviyede +%10.", gozcu_kulesi: "Seferlerin riskini azaltır, baskında savunma sağlar.", kisla: "Askerlerin talim yeri; talim ve devriye ödülü her seviyede +%10. Savaş gücünü belirler.",
+  tas_atolyesi: "Alet yapımının keşif puanı her seviyede +%10.", gozcu_kulesi: "Seferlerin riskini azaltır, baskında savunma sağlar.", elcilik: "Şef ve elçilerin çalıştığı çadır; diplomasi görevlerinin ödülü her seviyede +%10.", kisla: "Askerlerin talim yeri; talim ve devriye ödülü her seviyede +%10. Savaş gücünü belirler.",
 };
 type Cekmece = "gorev" | "sohbet" | "ses" | "kabile" | "kesif" | "sef";
 const RAY: [Cekmece, string, string][] = [["gorev", "📋", "Görevler"], ["sohbet", "💬", "Sohbet"], ["ses", "🎙", "Ses"], ["kabile", "👥", "Kabile"], ["kesif", "✨", "Keşif"], ["sef", "⚙", "Şef"]];
@@ -86,7 +86,7 @@ export class OdaEkrani {
     const uye = (u: Oda["uyeler"][number]) => {
       const secim = h("select", { "aria-label": u.ad + " mesleği" }, ...(this.k?.meslekler ?? Object.keys(MESLEKLER).filter((kk) => kk !== "cirak").map((kod) => ({ kod, ad: MESLEKLER[kod]! }))).map((m) => h("option", { value: m.kod, selected: m.kod === (u.meslek === "cirak" ? u.tercih : u.meslek) }, m.ad)));
       return h("li", null, h("span", { sinif: "kim" }, avatar(u.ad), "@" + u.ad, h("small", { sinif: "not" }, u.sef ? "⭐ şef · " : "", MESLEKLER[u.meslek] ?? u.meslek, u.susturuldu ? " · susturuldu" : "", u.tercih && u.meslek === "cirak" ? ` · tercih: ${MESLEKLER[u.tercih]}` : "")),
-        sef && h("span", { sinif: "sefsatir" }, secim, h("button", { sinif: "kucuk", onclick: () => this.islem("/api/sef/meslek", { hedef: u.ad, meslek: (secim as HTMLSelectElement).value }) }, "Ver"),
+        sef && !u.sef && h("span", { sinif: "sefsatir" }, secim, h("button", { sinif: "kucuk", onclick: () => this.islem("/api/sef/meslek", { hedef: u.ad, meslek: (secim as HTMLSelectElement).value }) }, "Ver"),
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/sustur", { hedef: u.ad, sustur: !u.susturuldu }) }, u.susturuldu ? "Sesini aç" : "Sustur"),
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/cikar", { hedef: u.ad }) }, "Çıkar")));
     };
@@ -127,7 +127,7 @@ export class OdaEkrani {
       h("div", { sinif: "hud-baslik" }, h("b", null, o.ad), h("small", { sinif: "not" }, kd ? `${kd.yil}. yıl · ${CAG_ADI[kd.cag] ?? kd.cag}` : "")),
       kd && h("div", { sinif: "gelisim", title: `Gelişim ${kd.gelisim}/${kd.gelisimHedef}` }, h("div", { sinif: "cubuk" }, h("i", { style: `width:${Math.min(100, (kd.gelisim / kd.gelisimHedef) * 100)}%` })), h("small", null, `Gelişim ${kd.gelisim}/${kd.gelisimHedef}`)),
       kd && h("div", { sinif: "ambarlar" }, cip("🍖", "yiyecek", Math.floor(kd.yiyecek), kd.yiyecek < kd.halk * 25), cip("🪵", "odun", Math.floor(kd.odun), kd.odun < kd.halk * 8), cip("🪨", "taş", Math.floor(kd.tas)), cip("🌿", "ot", Math.floor(kd.ot)),
-        cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.askerSayisi} asker`), cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35))].filter((x): x is HTMLDivElement => !!x));
+        cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.askerSayisi} asker`), cip("🕊", "diplomasi", Math.floor(kd.diplomasi)), cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35))].filter((x): x is HTMLDivElement => !!x));
     // görev kartı
     if (k) {
       const fark = new Date(k.sunucuSaati).getTime() - Date.now(), a = k.acikGorev;
@@ -136,7 +136,7 @@ export class OdaEkrani {
           : h("button", { sinif: "kucuk", onclick: () => this.ac("gorev") }, k.kalanHak ? "Görev seç" : "Bugünlük hakkın bitti"));
     } else this.kart.replaceChildren();
     if (k) {
-      void this.sahne.guncelle({ cag: k.oda.cag, barinak: k.oda.barinak, halk: k.oda.halk, binalar: k.binalar, yukseltHedefi: k.oda.yukseltHedefi, moral: k.oda.moral, calisanlar: k.calisanlar.map((c) => ({ ad: c.ad, gorev: c.gorev, meslek: c.meslek })), uyeler: k.uyeler });
+      void this.sahne.guncelle({ cag: k.oda.cag, barinak: k.oda.barinak, halk: k.oda.halk, binalar: k.binalar, yukseltHedefi: k.oda.yukseltHedefi, moral: k.oda.moral, gelisim: k.oda.gelisim, calisanlar: k.calisanlar.map((c) => ({ ad: c.ad, gorev: c.gorev, meslek: c.meslek })), uyeler: k.uyeler });
       this.binaYaz();
     }
     if (!this.yazıyor()) this.doldur();

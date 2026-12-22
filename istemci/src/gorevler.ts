@@ -4,7 +4,7 @@ import { h } from "./h";
 export type Gorev = { kod: string; ad: string; saat: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null };
 export type Acik = { kod: string; ad: string; bitis: string; hazir: boolean } | null;
 export type Koy = {
-  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number };
+  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; diplomasi: number };
   binalar: { tur: string; ad: string; seviye: number; maks: number }[];
   kesifAgaci: { kod: string; ad: string; bedel: number; onKosul: string | null; etki: string; yapildi: boolean }[];
   gorevler: Gorev[]; acikGorev: Acik; kalanHak: number; sunucuSaati: string;
@@ -13,7 +13,7 @@ export type Koy = {
   meslekler: { kod: string; ad: string; cag: number }[];
 };
 
-const ODUL: Record<string, string> = { yiyecek: "🍖 yiyecek", odun: "🪵 odun", tas: "🪨 taş", ot: "🌿 şifalı ot", kesif: "✨ keşif puanı", barinak: "🛖 barınak", moral: "🙂 moral", bina: "🏗 bina seviyesi", ipucu: "👁 ipucu", sefer: "🧭 keşif ve yiyecek", ordu: "⚔ ordu gücü", devriye: "⚔ ordu gücü ve moral" };
+const ODUL: Record<string, string> = { yiyecek: "🍖 yiyecek", odun: "🪵 odun", tas: "🪨 taş", ot: "🌿 şifalı ot", kesif: "✨ keşif puanı", barinak: "🛖 barınak", moral: "🙂 moral", bina: "🏗 bina seviyesi", ipucu: "👁 ipucu", sefer: "🧭 keşif ve yiyecek", ordu: "⚔ ordu gücü", devriye: "⚔ ordu gücü ve moral", diplomasi: "🕊 diplomasi puanı" };
 const BEDEL: Record<string, string> = { odun: "odun", tas: "taş", yiyecek: "yiyecek", ot: "ot" };
 export const sure = (sn: number) => { const s = Math.max(0, Math.ceil(sn)); const sa = Math.floor(s / 3600), d = Math.floor((s % 3600) / 60); return sa ? `${sa} sa ${d} dk` : d ? `${d} dk ${s % 60} sn` : `${s} sn`; };
 

@@ -5,7 +5,7 @@ export type Mod = "bekle" | "yuru" | "calis" | "talim";
 
 const TEN = [0xf0c9a0, 0xe0b48a, 0xd9a477, 0xc98b5e, 0xb97a4f, 0x8a5a3c];
 const SAC = [0x2b1a12, 0x3b2a20, 0x4a3a2a, 0x7a2e1a, 0xc2562e, 0xd8d2c8, 0x111111];
-const GOMLEK: Record<string, number> = { avci: 0x8a5a33, toplayici: 0x6f8f3f, oduncu: 0x9a4a2e, insaatci: 0xc79a3a, sifaci: 0x3f8f86, tasusta: 0x6e7480, izci: 0x6a4a8f, asker: 0x7a2c25, cirak: 0x8a7a63, ciftci: 0x5f8a3a, comlekci: 0xa8583a, dokumaci: 0x8a6fb0 };
+const GOMLEK: Record<string, number> = { avci: 0x8a5a33, toplayici: 0x6f8f3f, oduncu: 0x9a4a2e, insaatci: 0xc79a3a, sifaci: 0x3f8f86, tasusta: 0x6e7480, izci: 0x6a4a8f, asker: 0x7a2c25, cirak: 0x8a7a63, ciftci: 0x5f8a3a, comlekci: 0xa8583a, dokumaci: 0x8a6fb0, sef: 0x7a3f1d, elci: 0x2f5f9a };
 const ozet = (s: string) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const mat = (c: number, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const golge = <T extends THREE.Object3D>(o: T): T => { o.traverse((x) => { if ((x as THREE.Mesh).isMesh) x.castShadow = true; }); return o; };
@@ -25,6 +25,8 @@ function alet(meslek: string, k2: boolean): THREE.Object3D {
     case "tasusta": { g.add(sap(1.05)); const b = kutu(0.6, 0.08, 0.08, tas); b.position.set(0, 0.84, 0); g.add(b); break; }
     case "sifaci": { g.add(sap(1.7)); const y = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mat(0x6fae4a)); y.position.y = 1.55; g.add(y); break; }
     case "izci": { g.add(sap(1.8)); break; }
+    case "sef": { g.add(sap(1.9)); const t = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat(0xd9a82f, 0.4, 0.5)); t.position.y = 1.78; g.add(t); break; }
+    case "elci": { g.add(sap(1.7)); const b = kutu(0.5, 0.3, 0.03, mat(0x2f5f9a)); b.position.set(0.28, 1.45, 0); g.add(b); break; }
     case "ciftci": { g.add(sap(1.3)); const b = kutu(0.3, 0.07, 0.05, tas); b.position.set(0.1, 1.05, 0); b.rotation.z = -0.6; g.add(b); break; }
     case "comlekci": { const k = silindir(0.14, 0.2, 0.34, mat(0xb4623f, 0.7), 12); k.position.y = 0.1; g.add(k); break; }
     case "dokumaci": { g.add(sap(0.8)); const y = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.05, 8, 14), mat(0xd9c9a8)); y.position.y = 0.55; g.add(y); break; }
@@ -89,6 +91,12 @@ export class Insan {
       const kask = new THREE.Mesh(new THREE.SphereGeometry(0.205, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), k2 ? mat(0xb8bcc6, 0.4, 0.65) : mat(0x6b4a2a, 0.9)); kask.position.y = 0.22; bas.add(kask);
       if (k2) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.28, 6), mat(0xc0362c)); t.position.set(0, 0.5, -0.02); bas.add(t); }
       else for (const x of [-1, 1]) { const b = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 6), mat(0xe8dcc0)); b.position.set(x * 0.17, 0.34, 0); b.rotation.z = -x * 0.6; bas.add(b); }
+    } else if (meslek === "sef") {
+      const tac = silindir(0.17, 0.2, 0.12, mat(0xd9a82f, 0.4, 0.5), 10); tac.position.y = 0.4; bas.add(tac);
+      for (let i = 0; i < 5; i++) { const u = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 5), mat(0xd9a82f, 0.4, 0.5)); const a = (i / 5) * Math.PI * 2; u.position.set(Math.cos(a) * 0.16, 0.5, Math.sin(a) * 0.16); bas.add(u); }
+      const tuy = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.015, 0.4, 5), mat(0xc0362c)); tuy.position.set(0.1, 0.55, -0.08); tuy.rotation.z = -0.4; bas.add(tuy);
+    } else if (meslek === "elci") {
+      const sapka = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(0x2f5f9a)); sapka.position.y = 0.24; bas.add(sapka);
     } else if (meslek === "izci") { const k = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.34, 10), mat(0x4a3a63)); k.position.set(0, 0.44, -0.02); bas.add(k); }
     else if (meslek === "insaatci") { const k = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(0xd6a23a)); k.position.y = 0.26; bas.add(k); }
   }
@@ -96,6 +104,8 @@ export class Insan {
   private sirt(govde: THREE.Group, meslek: string, k2: boolean) {
     if (meslek === "toplayici") { const s = silindir(0.2, 0.15, 0.38, mat(0x9a7a45), 10); s.position.set(0, 0.3, -0.3); govde.add(s); }
     if (meslek === "avci") { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.55, 0.06), mat(0x5a3d26, 1)); p.position.set(0, 0.35, -0.24); p.rotation.x = 0.1; govde.add(p); }
+    if (meslek === "sef") { const kep = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.7, 0.05), mat(0x5a3d26, 1)); kep.position.set(0, 0.28, -0.26); kep.rotation.x = 0.08; govde.add(kep); }
+    if (meslek === "elci") { const el = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.55, 0.05), mat(0xe8dcc0)); el.position.set(0, 0.3, -0.25); govde.add(el); }
     if (meslek === "asker" && k2) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.05), mat(0xc0362c)); p.position.set(0, 0.28, -0.25); govde.add(p); }
   }
 
@@ -121,7 +131,7 @@ export class Insan {
       } else if (m === "sifaci" || m === "toplayici" || m === "ciftci") {                           // eğilip toplama
         const e = 0.55 + Math.sin(t * 1.8 + this.faz) * 0.25;
         d.govde.rotation.x = e; d.kolR.rotation.x = -e - 0.4; d.kolS.rotation.x = -e - 0.2; d.kolRd.rotation.x = -0.4; d.bas.rotation.x = -e * 0.6;
-      } else if (m === "izci") {                                                  // etrafı gözlemek
+      } else if (m === "izci" || m === "sef" || m === "elci") {                   // etrafı gözlemek, konuşma hareketi
         d.bas.rotation.y = Math.sin(t * 1.3 + this.faz) * 0.9; d.kolR.rotation.x = -0.4;
       } else {                                                                    // balta, kazma, çekiç: iner kalkar
         const k = (vur + 1) / 2;

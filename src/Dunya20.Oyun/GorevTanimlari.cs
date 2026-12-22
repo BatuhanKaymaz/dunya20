@@ -6,7 +6,7 @@ public record GorevTanimi(string Kod, string Meslek, string Ad, double Saat, str
 
 public static class GorevTanimlari
 {
-    public static readonly string[] BinaTurleri = ["ambar", "av_kulubesi", "odunluk", "sifaci_cadiri", "tas_atolyesi", "gozcu_kulesi", "kisla"];
+    public static readonly string[] BinaTurleri = ["ambar", "av_kulubesi", "odunluk", "sifaci_cadiri", "tas_atolyesi", "gozcu_kulesi", "kisla", "elcilik"];
 
     public static readonly GorevTanimi[] Hepsi =
     [
@@ -27,6 +27,10 @@ public static class GorevTanimlari
         new("hasat", "ciftci", "Hasat", 8, "yiyecek", 30, Aciklama: "Olgunlaşan ürünü topla. Tarımın en verimli işi."),
         new("kup_yap", "comlekci", "Küp yap", 4, "yiyecek", 14, "odun", 6, Aciklama: "Pişmiş kil küpler yiyeceği saklar; fırında odun yanar."),
         new("kumas_dokut", "dokumaci", "Kumaş dokut", 4, "moral", 1.5m, "ot", 1, Aciklama: "Giysi ve örtü dokur; kabilenin morali yükselir."),
+        new("danisma", "sef", "Danışma kurulu", 4, "diplomasi", 2, Bina: "elcilik", Aciklama: "Kabilenin ileri gelenleriyle danış; diplomasi puanı kazan."),
+        new("sef_muzakere", "sef", "Müzakere", 8, "diplomasi", 6, Bina: "elcilik", Aciklama: "Komşu kabilelerle müzakere et: ittifak ve ticaretin temeli."),
+        new("elcilik", "elci", "Elçilik ziyareti", 4, "diplomasi", 3, Bina: "elcilik", Aciklama: "Komşu kabilelere elçi olarak git; dostluk kazan."),
+        new("elci_muzakere", "elci", "Barış görüşmesi", 8, "diplomasi", 5, Bina: "elcilik", Aciklama: "Gerilimi azalt, anlaşma zemini hazırla."),
         new("sefer", "izci", "Sefer", 8, "sefer", 0, Aciklama: "Yeni bölgeleri keşfet. %20 ihtimalle eli boş dönülür."),
     ];
 

@@ -38,7 +38,7 @@ public sealed class OdaKurallari(DunyaDb db)
         for (var deneme = 0; deneme < 5 && await db.Odalar.AnyAsync(x => x.DavetKodu == oda.DavetKodu); deneme++) oda.DavetKodu = YeniKod();
         db.Odalar.Add(oda);
         await db.SaveChangesAsync();
-        o.OdaId = oda.Id; o.OdayaKatilma = DateTimeOffset.UtcNow;
+        o.OdaId = oda.Id; o.OdayaKatilma = DateTimeOffset.UtcNow; o.Meslek = Meslekler.Sef;
         Yaz(oda.Id, $"{await Ad(kim)} kabileyi kurdu.");
         await db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -141,6 +141,7 @@ public sealed class OdaKurallari(DunyaDb db)
     public Task<Sonuc> MeslekVerAsync(Guid kim, string? hedefAd, string? meslek) => SefIslemi(kim, hedefAd, (oda, h, ad) =>
     {
         if (meslek is null || !Meslekler.Gecerli(meslek)) return Task.FromResult(Sonuc.Hatali(400, "Geçersiz meslek."));
+        if (h!.Id == oda.SefId) return Task.FromResult(Sonuc.Hatali(409, "Şef üretim mesleği edinemez: şef ve elçiler diplomasiyle ilgilenir."));
         if (!Meslekler.Acik(meslek, oda.Cag)) return Task.FromResult(Sonuc.Hatali(409, "Bu meslek bu çağda henüz açılmadı."));
         if (h!.MeslekDegisimi is { } son && DateTimeOffset.UtcNow - son < MeslekBekleme)
             return Task.FromResult(Sonuc.Hatali(409, "Bir oyuncunun mesleği haftada bir değiştirilebilir."));
@@ -171,11 +172,13 @@ public sealed class OdaKurallari(DunyaDb db)
         return Task.FromResult(new Sonuc(200, null, h.Id, oda.Id));
     });
 
-    public Task<Sonuc> DevretAsync(Guid kim, string? hedefAd) => SefIslemi(kim, hedefAd, (oda, h, ad) =>
+    public Task<Sonuc> DevretAsync(Guid kim, string? hedefAd) => SefIslemi(kim, hedefAd, async (oda, h, ad) =>
     {
-        if (h!.Id == oda.SefId) return Task.FromResult(Sonuc.Hatali(409, "Zaten şefsin."));
-        oda.SefId = h.Id; h.Susturuldu = false;
+        if (h!.Id == oda.SefId) return Sonuc.Hatali(409, "Zaten şefsin.");
+        var eski = await db.Oyuncular.SingleAsync(x => x.Id == oda.SefId);
+        eski.Meslek = Meslekler.Cirak; eski.MeslekDegisimi = null;          // eski şef çırak olur, yeni mesleğini şef seçer
+        oda.SefId = h.Id; h.Susturuldu = false; h.Meslek = Meslekler.Sef; h.MeslekDegisimi = null;
         Yaz(oda.Id, $"Şeflik {ad} adlı oyuncuya devredildi.");
-        return Task.FromResult(Sonuc.Ok);
+        return Sonuc.Ok;
     });
 }

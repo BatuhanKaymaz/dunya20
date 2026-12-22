@@ -16,11 +16,13 @@ public record MeslekTanimi(string Kod, string Ad, int Cag);
 public static class Meslekler
 {
     public const string Cirak = "cirak";
+    /// <summary>Şefin sabit rolü: üretim mesleği edinemez, diplomasiyle ilgilenir. Katalogda yoktur; şef tarafından verilemez.</summary>
+    public const string Sef = "sef";
     public static readonly MeslekTanimi[] Katalog =
     [
         // 1. İlk Çağ (Yontma Taş)
         new("avci", "Avcı", 1), new("toplayici", "Toplayıcı", 1), new("oduncu", "Oduncu", 1), new("insaatci", "İnşaatçı", 1),
-        new("sifaci", "Şifacı", 1), new("tasusta", "Taş ustası", 1), new("izci", "İzci", 1), new("asker", "Asker", 1),
+        new("sifaci", "Şifacı", 1), new("tasusta", "Taş ustası", 1), new("izci", "İzci", 1), new("asker", "Asker", 1), new("elci", "Elçi", 1),
         // 2. Cilalı Taş
         new("ciftci", "Çiftçi", 2), new("comlekci", "Çömlekçi", 2), new("dokumaci", "Dokumacı", 2),
     ];
@@ -69,11 +71,32 @@ public class Oda
     public int GelisimPuani { get; set; }
     /// <summary>Askerlerin talim ve devriyeleriyle biriken savunma/saldırı gücü (savaşta kullanılacak).</summary>
     public decimal OrduGucu { get; set; }
+    /// <summary>Şef ve elçilerin görevleriyle biriken diplomasi puanı (ittifak, ticaret ve barış için).</summary>
+    public decimal DiplomasiPuani { get; set; }
     /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
     public decimal UretimSayaci { get; set; }
     public List<string> Kesifler { get; set; } = [];
     public string? YukseltHedefi { get; set; }
     public string? Ipucu { get; set; }
+}
+
+/// <summary>Hangi binanın kurulacağına ya da yükseltileceğine halk karar verir; kazanan "emir" olur ve inşaatçılara görev düşer.</summary>
+public class BinaOylamasi
+{
+    public int Id { get; set; }
+    public int OdaId { get; set; }
+    public bool Acik { get; set; } = true;
+    public DateTimeOffset Acilis { get; set; }
+    public DateTimeOffset Kapanis { get; set; }
+    public string? Sonuc { get; set; }
+    public List<string> Secenekler { get; set; } = [];
+}
+
+public class BinaOyu
+{
+    public int OylamaId { get; set; }
+    public Guid OyuncuId { get; set; }
+    public string Tur { get; set; } = "";
 }
 
 public class Bina

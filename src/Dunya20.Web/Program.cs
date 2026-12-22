@@ -40,6 +40,7 @@ b.Services.AddAuthorization();
 
 b.Services.AddScoped<Dunya20.Oyun.OdaKurallari>();
 b.Services.AddScoped<Dunya20.Oyun.SohbetKurallari>();
+b.Services.AddScoped<Dunya20.Oyun.BinaOylamaKurallari>();
 b.Services.AddScoped<Dunya20.Oyun.KoyKurallari>();
 b.Services.AddSingleton(TimeProvider.System);
 b.Services.AddSingleton<Dunya20.Oyun.IRastgele, Dunya20.Oyun.SistemRastgele>();
