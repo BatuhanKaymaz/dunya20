@@ -30,10 +30,11 @@ function guvenliForm(yap: (f: FormData) => Promise<string | void>, ...icerik: No
 const alan = (etiket: string, ad: string, tur = "text", ozellik: Record<string, string> = {}) =>
   h("label", null, etiket, h("input", { name: ad, type: tur, required: true, ...ozellik }));
 
+async function cikisYap() { await gonder("/api/cikis"); kimlik = null; sonOda = ""; ekranKapat(); await sohbet.durdur(); ses.durdur(); ciz(); }
 function ust(): HTMLElement {
   return h("header", null, h("span", { sinif: "marka" }, "DÜNYA ", h("b", null, "2.0")),
     kimlik && h("span", { sinif: "kim" }, avatar(kimlik.kullanici, 32), "@" + kimlik.kullanici),
-    kimlik && h("button", { sinif: "ikincil kucuk", onclick: async () => { await gonder("/api/cikis"); kimlik = null; sonOda = ""; await sohbet.durdur(); ses.durdur(); ciz(); } }, "Çıkış"));
+    kimlik && h("button", { sinif: "ikincil kucuk", onclick: () => void cikisYap() }, "Çıkış"));
 }
 function sayfa(...icerik: Node[]) { kok.replaceChildren(ust(), h("main", null, ...icerik)); }
 
@@ -105,7 +106,7 @@ async function odayiYenile(zorla = false) {
   if (imza === sonOda && !zorla) return;
   sonOda = imza;
   if (!ekran) {
-    ekran = new OdaEkrani(kimlik!.kullanici, sohbet, ses, () => odayiYenile(true), () => { ekranKapat(); odayiYenile(true); });
+    ekran = new OdaEkrani(kimlik!.kullanici, sohbet, ses, () => odayiYenile(true), () => { ekranKapat(); odayiYenile(true); }, () => void cikisYap());
     document.body.classList.add("oyunda");
     kok.replaceChildren(ekran.kok);
   }

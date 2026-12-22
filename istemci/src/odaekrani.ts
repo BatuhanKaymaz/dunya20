@@ -34,7 +34,7 @@ export class OdaEkrani {
   private o: Oda | null = null;
   private k: Koy | null = null;
 
-  constructor(private kimlik: string, private sohbet: Sohbet, private ses: Ses, private yenile: () => Promise<void>, private odadanCik: () => void) {
+  constructor(private kimlik: string, private sohbet: Sohbet, private ses: Ses, private yenile: () => Promise<void>, private odadanCik: () => void, private cikis: () => void) {
     this.sahne = new Koy3D((tur) => { this.secili = tur; this.binaYaz(); });
     const rayEl = h("nav", { sinif: "hud-ray", "aria-label": "Paneller" }, ...RAY.map(([k, simge, ad]) => {
       const yazi = h("small", null, ad), d = h("button", { sinif: "ray-dugme", title: ad, "aria-label": ad, onclick: () => this.ac(this.acik === k ? null : k) }, h("span", null, simge), yazi);
@@ -190,6 +190,7 @@ export class OdaEkrani {
         h("button", { sinif: "ikincil kucuk", onclick: () => this.islem("/api/sef/davet") }, "Kodu yenile")),
       o.benSef && digerleri.length > 0 && h("details", null, h("summary", null, "Şefliği devret"), h("label", null, "Yeni şef", devret), h("label", { sinif: "satir" }, onay, "Şefliği bırakıyorum"),
         h("button", { sinif: "ikincil", onclick: () => { if ((onay as HTMLInputElement).checked) this.islem("/api/sef/devret", { hedef: (devret as HTMLSelectElement).value }); } }, "Devret")),
+      h("button", { sinif: "ikincil", onclick: () => this.cikis() }, "Hesaptan çık"),
       h("button", { sinif: "ikincil", onclick: async () => { const r = await gonder("/api/oda/ayril"); if (!r.ok) this.hata.textContent = r.veri?.hata ?? "Yapılamadı."; else this.odadanCik(); } }, o.benSef ? "Odadan ayrıl (yalnızsan oda kapanır)" : "Odadan ayrıl"),
     ];
     return parca.filter((x): x is HTMLElement => !!x);
@@ -207,7 +208,8 @@ export class OdaEkrani {
       kd && h("div", { sinif: "gelisim", title: `Gelişim ${kd.gelisim}/${kd.gelisimHedef}` }, h("div", { sinif: "cubuk" }, h("i", { style: `width:${Math.min(100, (kd.gelisim / kd.gelisimHedef) * 100)}%` })), h("small", null, `Gelişim ${kd.gelisim}/${kd.gelisimHedef}`)),
       kd && k && k.cagrilar.length > 0 && h("div", { sinif: "cagri", title: k.cagrilar.map((c) => c.mesaj).join(" ") }, "⚡ " + k.cagrilar[0]!.mesaj.split("!")[0] + "!"),
       kd && h("div", { sinif: "ambarlar" }, cip("🍖", "yiyecek", Math.floor(kd.yiyecek), kd.yiyecek < kd.halk * 25), cip("🪵", "odun", Math.floor(kd.odun), kd.odun < kd.halk * 8), cip("🪨", "taş", Math.floor(kd.tas)), cip("🌿", "ot", Math.floor(kd.ot)),
-        cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.askerSayisi} asker`), cip("🕊", "diplomasi", Math.floor(kd.diplomasi)), cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35))].filter((x): x is HTMLDivElement => !!x));
+        cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.askerSayisi} asker`), cip("🕊", "diplomasi", Math.floor(kd.diplomasi)), cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35)),
+      h("button", { sinif: "ikincil kucuk cikis", onclick: () => this.cikis() }, "Çıkış")].filter((x): x is HTMLDivElement => !!x));
     // görev kartı: şefin görev çubuğu yoktur, onun yerine diplomasi ve toplantı kartı görünür
     if (k?.oda.benSef) {
       const fark = new Date(k.sunucuSaati).getTime() - Date.now();
