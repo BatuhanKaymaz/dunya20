@@ -40,6 +40,9 @@ b.Services.AddAuthorization();
 
 b.Services.AddScoped<Dunya20.Oyun.OdaKurallari>();
 b.Services.AddScoped<Dunya20.Oyun.SohbetKurallari>();
+b.Services.AddScoped<Dunya20.Oyun.KoyKurallari>();
+b.Services.AddSingleton(TimeProvider.System);
+b.Services.AddSingleton<Dunya20.Oyun.IRastgele, Dunya20.Oyun.SistemRastgele>();
 b.Services.AddSingleton<SohbetBaglantilari>();
 b.Services.AddSignalR();
 b.Services.AddSingleton<ISesYonetimi, LiveKitSes>();
@@ -98,6 +101,7 @@ app.UseStaticFiles();
 
 HesapUclari.Ekle(app);
 OdaUclari.Ekle(app);
+KoyUclari.Ekle(app);
 app.MapHub<OdaHub>("/hub/oda");
 app.Run();
 

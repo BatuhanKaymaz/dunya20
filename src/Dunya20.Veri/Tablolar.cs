@@ -40,6 +40,45 @@ public class Oda
     public string DavetKodu { get; set; } = "";
     public DateTimeOffset Olusturma { get; set; } = DateTimeOffset.UtcNow;
     public List<Oyuncu> Oyuncular { get; set; } = [];
+
+    // --- köy durumu: ortak ambar ve gelişim ---
+    public int Yil { get; set; } = 1;
+    public string Cag { get; set; } = "cag1";
+    public decimal Yiyecek { get; set; }
+    public decimal Odun { get; set; }
+    public decimal Tas { get; set; }
+    public decimal Ot { get; set; }
+    public decimal KesifPuani { get; set; }
+    public int Barinak { get; set; }
+    public decimal Moral { get; set; } = 70;
+    public decimal Suru { get; set; } = 1;
+    public int GelisimPuani { get; set; }
+    /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
+    public decimal UretimSayaci { get; set; }
+    public List<string> Kesifler { get; set; } = [];
+    public string? YukseltHedefi { get; set; }
+    public string? Ipucu { get; set; }
+}
+
+public class Bina
+{
+    public int Id { get; set; }
+    public int OdaId { get; set; }
+    public string Tur { get; set; } = "";
+    public int Seviye { get; set; }
+}
+
+/// <summary>Bir oyuncunun başlattığı görev. Süreyi sunucu tutar.</summary>
+public class Gorev
+{
+    public long Id { get; set; }
+    public Guid OyuncuId { get; set; }
+    public int OdaId { get; set; }
+    public string Kod { get; set; } = "";
+    public string? Hedef { get; set; }
+    public DateTimeOffset Baslangic { get; set; }
+    public DateTimeOffset Bitis { get; set; }
+    public bool Toplandi { get; set; }
 }
 
 public class Kronik

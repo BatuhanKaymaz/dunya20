@@ -1,0 +1,209 @@
+using Dunya20.Veri;
+using Microsoft.EntityFrameworkCore;
+
+namespace Dunya20.Oyun;
+
+/// <summary>Görevler, ortak ambar, bina yükseltme, keşif ve çağ. Süreler sunucu saatiyle; her değişiklik oda satırı kilitlenerek yapılır.</summary>
+public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar)
+{
+    public const int GunlukHak = 2, MaxSeviye = 3, CagPuani = 300;
+    static readonly TimeSpan Gun = TimeSpan.FromHours(24);
+
+    Task KilitleOyuncu(Guid id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Oyuncular" WHERE "Id" = {id} FOR UPDATE""");
+    Task KilitleOda(int id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Odalar" WHERE "Id" = {id} FOR UPDATE""");
+    void Yaz(int odaId, string metin) => db.Kronikler.Add(new Kronik { OdaId = odaId, Metin = metin, Zaman = saat.GetUtcNow() });
+    static string Ad(string tur) => tur switch { "yiyecek" => "Yiyecek", "odun" => "Odun", "tas" => "Taş", "ot" => "Şifalı ot", _ => tur };
+
+    static decimal Mevcut(Oda o, string tur) => tur switch { "yiyecek" => o.Yiyecek, "odun" => o.Odun, "tas" => o.Tas, "ot" => o.Ot, _ => 0 };
+    static void Dus(Oda o, string tur, decimal m) { switch (tur) { case "yiyecek": o.Yiyecek -= m; break; case "odun": o.Odun -= m; break; case "tas": o.Tas -= m; break; case "ot": o.Ot -= m; break; } }
+
+    static int Seviye(List<Bina> binalar, string? tur) => binalar.FirstOrDefault(b => b.Tur == tur)?.Seviye ?? 0;
+
+    // ---------- görev başlat ----------
+    public async Task<Sonuc> BaslatAsync(Guid kim, string? kod)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await KilitleOyuncu(kim);
+        var o = await db.Oyuncular.SingleAsync(x => x.Id == kim);
+        if (o.OdaId is not { } odaId) return Sonuc.Hatali(404, "Bir odada değilsin.");
+        await KilitleOda(odaId);
+        var oda = await db.Odalar.SingleAsync(x => x.Id == odaId);
+        var t = GorevTanimlari.Bul(kod);
+        if (t is null) return Sonuc.Hatali(404, "Böyle bir görev yok.");
+        if (!GorevTanimlari.Mesleginki(o.Meslek).Any(g => g.Kod == t.Kod)) return Sonuc.Hatali(403, "Bu görev mesleğine ait değil.");
+        if (t.Kesif is { } k && !oda.Kesifler.Contains(k)) return Sonuc.Hatali(409, $"Önce {Kesifler.Bul(k)!.Ad} keşfedilmeli.");
+        if (await db.Gorevler.AnyAsync(g => g.OyuncuId == kim && !g.Toplandi)) return Sonuc.Hatali(409, "Önce açık görevini topla.");
+        var simdi = saat.GetUtcNow();
+        var esik = simdi - Gun;
+        if (await db.Gorevler.CountAsync(g => g.OyuncuId == kim && g.Baslangic > esik) >= GunlukHak)
+            return Sonuc.Hatali(409, $"Bugünlük görev hakkın bitti (günde en fazla {GunlukHak}).");
+
+        string? hedef = null;
+        if (t.Kod == "bina_yukselt")
+        {
+            hedef = oda.YukseltHedefi;
+            if (hedef is null) return Sonuc.Hatali(409, "Şef yükseltilecek binayı seçmedi.");
+            var seviye = Seviye(await db.Binalar.Where(b => b.OdaId == odaId).ToListAsync(), hedef);
+            if (seviye >= MaxSeviye) return Sonuc.Hatali(409, "Bu bina en üst seviyede.");
+            var (odun, tas) = (20m * (seviye + 1), 10m * (seviye + 1));
+            if (oda.Odun < odun) return Sonuc.Hatali(409, $"Odun yetmiyor ({odun} gerekir).");
+            if (oda.Tas < tas) return Sonuc.Hatali(409, $"Taş yetmiyor ({tas} gerekir).");
+            oda.Odun -= odun; oda.Tas -= tas;
+        }
+        else if (t.BedelTuru is { } bt)
+        {
+            if (Mevcut(oda, bt) < t.Bedel) return Sonuc.Hatali(409, $"{Ad(bt)} yetmiyor ({t.Bedel} gerekir).");
+            Dus(oda, bt, t.Bedel);
+        }
+        db.Gorevler.Add(new Gorev { OyuncuId = kim, OdaId = odaId, Kod = t.Kod, Hedef = hedef, Baslangic = simdi, Bitis = simdi.AddHours(t.Saat) });
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    // ---------- ödül topla ----------
+    public async Task<Sonuc> ToplaAsync(Guid kim)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await KilitleOyuncu(kim);
+        var g = await db.Gorevler.SingleOrDefaultAsync(x => x.OyuncuId == kim && !x.Toplandi);
+        if (g is null) return Sonuc.Hatali(409, "Toplanacak açık görevin yok.");
+        await KilitleOda(g.OdaId);
+        if (saat.GetUtcNow() < g.Bitis) return Sonuc.Hatali(409, "Görev henüz bitmedi.");
+        var oda = await db.Odalar.SingleAsync(x => x.Id == g.OdaId);
+        var binalar = await db.Binalar.Where(b => b.OdaId == oda.Id).ToListAsync();
+        var t = GorevTanimlari.Bul(g.Kod)!;
+        var ad = await db.Users.Where(u => u.Id == kim).Select(u => u.UserName!).SingleAsync();
+
+        var carpan = (1m + Seviye(binalar, t.Bina) * 0.10m) * (oda.Moral < 35 ? 0.85m : 1m);
+        decimal uretim = 0;
+        switch (t.OdulTuru)
+        {
+            case "yiyecek":
+                var av = t.Kod == "kucuk_av";
+                var ek = t.Odul * carpan * (av ? Math.Max(0.3m, oda.Suru) * (oda.Kesifler.Contains("mizrak") ? 1.3m : 1m) : 1m);
+                oda.Yiyecek += ek; uretim += ek;
+                if (av) oda.Suru = Math.Max(0.15m, oda.Suru - 0.003m);
+                break;
+            case "odun": oda.Odun += t.Odul * carpan; uretim += t.Odul * carpan; break;
+            case "tas": oda.Tas += t.Odul * carpan; uretim += t.Odul * carpan; break;
+            case "ot": var ot = t.Odul * carpan * (oda.Kesifler.Contains("ot") ? 1.5m : 1m); oda.Ot += ot; uretim += ot; break;
+            case "kesif": oda.KesifPuani += t.Odul * carpan; break;
+            case "barinak": oda.Barinak += 1; break;
+            case "moral": oda.Moral = Math.Min(100, oda.Moral + t.Odul); break;
+            case "ipucu": oda.Ipucu = "Gözcüler ufku taradı: şimdilik yaklaşan bir tehlike görünmüyor."; break;
+            case "sefer":
+                if (zar.Sonraki() < 0.2) Yaz(oda.Id, $"{ad} seferden eli boş döndü.");
+                else { oda.KesifPuani += 4; oda.Yiyecek += 10; uretim += 10; Yaz(oda.Id, $"{ad} seferden keşif bilgisi ve yiyecekle döndü."); }
+                break;
+            case "bina":
+                var b = binalar.FirstOrDefault(x => x.Tur == g.Hedef);
+                if (b is null) { b = new Bina { OdaId = oda.Id, Tur = g.Hedef!, Seviye = 0 }; db.Binalar.Add(b); }
+                b.Seviye++;
+                oda.GelisimPuani += 10;
+                Yaz(oda.Id, $"{BinaAdi(b.Tur)} {b.Seviye}. seviyeye çıktı.");
+                break;
+        }
+        oda.UretimSayaci += uretim;
+        var yeni = (int)(oda.UretimSayaci / 100);
+        oda.GelisimPuani += yeni; oda.UretimSayaci -= yeni * 100;
+        CagKontrol(oda);
+        g.Toplandi = true;
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    public static string BinaAdi(string tur) => tur switch
+    {
+        "ambar" => "Ambar", "av_kulubesi" => "Av kulübesi", "odunluk" => "Odunluk", "sifaci_cadiri" => "Şifacı çadırı",
+        "tas_atolyesi" => "Taş atölyesi", "gozcu_kulesi" => "Gözcü kulesi", _ => tur,
+    };
+
+    void CagKontrol(Oda oda)
+    {
+        if (oda.Cag == "cag1" && oda.GelisimPuani >= CagPuani && oda.Kesifler.Contains("tarim") && oda.Kesifler.Contains("evcil"))
+        {
+            oda.Cag = "cag2";
+            Yaz(oda.Id, "Kabile Cilalı Taş Çağı'na geçti! Köy dönüşüyor.");
+        }
+    }
+
+    // ---------- şef: keşif ve yükseltme hedefi (halk oylaması gelene kadar şef seçer) ----------
+    async Task<(Sonuc? hata, Oda? oda)> Sef(Guid kim)
+    {
+        var odaId = await db.Oyuncular.Where(x => x.Id == kim).Select(x => x.OdaId).SingleAsync();
+        if (odaId is null) return (Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın."), null);
+        await KilitleOda(odaId.Value);
+        var oda = await db.Odalar.SingleAsync(x => x.Id == odaId);
+        return oda.SefId == kim ? (null, oda) : (Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın."), null);
+    }
+
+    public async Task<Sonuc> KesfetAsync(Guid kim, string? kod)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var (hata, oda) = await Sef(kim);
+        if (hata is not null) return hata;
+        var k = Kesifler.Bul(kod);
+        if (k is null) return Sonuc.Hatali(400, "Böyle bir keşif yok.");
+        if (oda!.Kesifler.Contains(k.Kod)) return Sonuc.Hatali(409, "Bu keşif zaten yapıldı.");
+        if (k.OnKosul is { } on && !oda.Kesifler.Contains(on)) return Sonuc.Hatali(409, $"Önce {Kesifler.Bul(on)!.Ad} keşfedilmeli.");
+        if (oda.KesifPuani < k.Bedel) return Sonuc.Hatali(409, $"Keşif puanı yetmiyor ({k.Bedel} gerekir).");
+        oda.KesifPuani -= k.Bedel;
+        oda.Kesifler = [.. oda.Kesifler, k.Kod];
+        oda.GelisimPuani += 15;
+        Yaz(oda.Id, $"Keşif: {k.Ad}.");
+        CagKontrol(oda);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    public async Task<Sonuc> YukseltHedefiAsync(Guid kim, string? tur)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var (hata, oda) = await Sef(kim);
+        if (hata is not null) return hata;
+        if (tur is null || !GorevTanimlari.BinaTurleri.Contains(tur)) return Sonuc.Hatali(400, "Böyle bir bina yok.");
+        oda!.YukseltHedefi = tur;
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    // ---------- köy görünümü ----------
+    public async Task<object?> KoyAsync(Guid kim)
+    {
+        var o = await db.Oyuncular.AsNoTracking().SingleAsync(x => x.Id == kim);
+        if (o.OdaId is not { } odaId) return null;
+        var oda = await db.Odalar.AsNoTracking().SingleAsync(x => x.Id == odaId);
+        var binalar = await db.Binalar.AsNoTracking().Where(b => b.OdaId == odaId).ToListAsync();
+        var acik = await db.Gorevler.AsNoTracking().Where(g => g.OdaId == odaId && !g.Toplandi)
+            .Join(db.Users, g => g.OyuncuId, u => u.Id, (g, u) => new { g.OyuncuId, g.Kod, g.Bitis, Ad = u.UserName! }).ToListAsync();
+        var uyeler = await db.Oyuncular.AsNoTracking().Where(x => x.OdaId == odaId).Select(x => new { x.Id, x.Meslek }).ToListAsync();
+        var simdi = saat.GetUtcNow();
+        var kullanilan = await db.Gorevler.CountAsync(g => g.OyuncuId == kim && g.Baslangic > simdi - Gun);
+        var benim = acik.FirstOrDefault(a => a.OyuncuId == kim);
+        return new
+        {
+            oda = new
+            {
+                yil = oda.Yil, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = CagPuani,
+                yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
+                barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
+                yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
+            },
+            binalar = GorevTanimlari.BinaTurleri.Select(t => new { tur = t, ad = BinaAdi(t), seviye = Seviye(binalar, t), maks = MaxSeviye }),
+            kesifAgaci = Kesifler.Hepsi.Select(k => new { k.Kod, k.Ad, k.Bedel, k.OnKosul, k.Etki, yapildi = oda.Kesifler.Contains(k.Kod) }),
+            gorevler = GorevTanimlari.Mesleginki(o.Meslek).Select(g => new
+            {
+                kod = g.Kod, ad = g.Ad, saat = g.Saat, odul = g.OdulTuru, miktar = g.Odul, bedel = g.BedelTuru, bedelMiktar = g.Bedel, aciklama = g.Aciklama,
+                kilit = g.Kesif is { } kk && !oda.Kesifler.Contains(kk) ? $"{Kesifler.Bul(kk)!.Ad} keşfedilmeli" : null,
+            }),
+            acikGorev = benim is null ? null : new { benim.Kod, ad = GorevTanimlari.Bul(benim.Kod)!.Ad, bitis = benim.Bitis, hazir = simdi >= benim.Bitis },
+            kalanHak = Math.Max(0, GunlukHak - kullanilan),
+            calisanlar = acik.Select(a => new { ad = a.Ad, gorev = GorevTanimlari.Bul(a.Kod)!.Ad, a.Bitis, meslek = GorevTanimlari.Bul(a.Kod)!.Meslek }),
+            sunucuSaati = simdi,
+        };
+    }
+}

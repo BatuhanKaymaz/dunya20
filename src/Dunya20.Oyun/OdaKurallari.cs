@@ -34,7 +34,7 @@ public sealed class OdaKurallari(DunyaDb db)
         await KilitleOyuncu(kim);
         var o = await db.Oyuncular.SingleAsync(x => x.Id == kim);
         if (o.OdaId is not null) return Sonuc.Hatali(409, "Zaten bir odadasın.");
-        var oda = new Oda { Ad = ad, SefId = kim, DavetKodu = YeniKod() };
+        var oda = new Oda { Ad = ad, SefId = kim, DavetKodu = YeniKod(), Yiyecek = 25, Odun = 10, KesifPuani = 10, Barinak = 1 };
         for (var deneme = 0; deneme < 5 && await db.Odalar.AnyAsync(x => x.DavetKodu == oda.DavetKodu); deneme++) oda.DavetKodu = YeniKod();
         db.Odalar.Add(oda);
         await db.SaveChangesAsync();
@@ -57,6 +57,8 @@ public sealed class OdaKurallari(DunyaDb db)
         if (!await db.Odalar.AnyAsync(x => x.Id == oda.Id && x.DavetKodu == oda.DavetKodu)) return Sonuc.Hatali(404, "Davet kodu geçersiz.");
         if (await db.Oyuncular.CountAsync(x => x.OdaId == oda.Id) >= Sinir) return Sonuc.Hatali(409, "Oda dolu.");
         o.OdaId = oda.Id; o.OdayaKatilma = DateTimeOffset.UtcNow; o.Meslek = Meslekler.Cirak; o.Susturuldu = false;
+        // her yeni kişi kendi payını getirir: kişi başı 25 yiyecek, 10 odun, 1 barınak
+        await db.Database.ExecuteSqlAsync($"""UPDATE "Odalar" SET "Yiyecek" = "Yiyecek" + 25, "Odun" = "Odun" + 10, "Barinak" = "Barinak" + 1 WHERE "Id" = {oda.Id}""");
         Yaz(oda.Id, $"{await Ad(kim)} kabileye katıldı.");
         await db.SaveChangesAsync();
         await tx.CommitAsync();

@@ -14,6 +14,8 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
     public DbSet<Oda> Odalar => Set<Oda>();
     public DbSet<Kronik> Kronikler => Set<Kronik>();
     public DbSet<Mesaj> Mesajlar => Set<Mesaj>();
+    public DbSet<Bina> Binalar => Set<Bina>();
+    public DbSet<Gorev> Gorevler => Set<Gorev>();
 
     protected override void OnModelCreating(ModelBuilder m)
     {
@@ -34,6 +36,19 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
             e.HasIndex(x => x.OdaId);
         });
         m.Entity<Kronik>(e => e.HasIndex(x => new { x.OdaId, x.Zaman }));
+        m.Entity<Bina>(e =>
+        {
+            e.Property(x => x.Tur).HasMaxLength(30);
+            e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.OdaId, x.Tur }).IsUnique();
+        });
+        m.Entity<Gorev>(e =>
+        {
+            e.Property(x => x.Kod).HasMaxLength(30);
+            e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.OyuncuId, x.Baslangic });
+            e.HasIndex(x => x.OyuncuId).IsUnique().HasFilter("\"Toplandi\" = false");   // oyuncu başına tek açık görev
+        });
         m.Entity<Mesaj>(e =>
         {
             e.Property(x => x.Metin).HasMaxLength(500);

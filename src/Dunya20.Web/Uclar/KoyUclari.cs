@@ -1,0 +1,25 @@
+using Dunya20.Oyun;
+
+namespace Dunya20.Web.Uclar;
+
+public record GorevIstegi(string? Kod);
+public record KesifIstegi(string? Kod);
+public record BinaIstegi(string? Tur);
+
+public static class KoyUclari
+{
+    static IResult Cevap(Sonuc s) => s.Tamam ? Results.Ok() : Results.Json(new { hata = s.Hata }, statusCode: s.Kod);
+
+    public static void Ekle(WebApplication app)
+    {
+        var g = app.MapGroup("/api").RequireAuthorization();
+        Guid Kim(HttpContext h) => Guid.Parse(h.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+
+        g.MapGet("/koy", async (HttpContext h, KoyKurallari k) =>
+            await k.KoyAsync(Kim(h)) is { } d ? Results.Ok(d) : Results.Json(new { hata = "Bir odada değilsin." }, statusCode: 404));
+        g.MapPost("/gorev/basla", async (GorevIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.BaslatAsync(Kim(h), i.Kod)));
+        g.MapPost("/gorev/topla", async (HttpContext h, KoyKurallari k) => Cevap(await k.ToplaAsync(Kim(h))));
+        g.MapPost("/sef/kesif", async (KesifIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.KesfetAsync(Kim(h), i.Kod)));
+        g.MapPost("/sef/yukselt", async (BinaIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.YukseltHedefiAsync(Kim(h), i.Tur)));
+    }
+}
