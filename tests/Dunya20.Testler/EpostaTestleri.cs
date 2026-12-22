@@ -90,4 +90,30 @@ public class EpostaTestleri(Uygulama uyg)
         Assert.Equal(HttpStatusCode.Unauthorized, (await uyg.Istemci().Gonder("/api/giris", new { kullanici = ad, sifre = Yardim.Sifre })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await uyg.Istemci().Gonder("/api/sifre-eposta-sifirla", new { id, jeton, yeniSifre = "baska-yeni-sifre-12" })).StatusCode);   // bağlantı bir kez kullanılır
     }
+
+    [Fact]
+    public async Task Eposta_degistirme_sifre_ister_yeni_adresi_dogrulanmamis_yapar_oturum_surer()
+    {
+        var (c, ad, eski) = await Kayitli(); var (_, _, baskaEposta) = await Kayitli();
+        var yeni = ad + "-yeni@deneme.test";
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.Gonder("/api/eposta/degistir", new { sifre = "yanlis-sifre-123", yeniEposta = yeni })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.Gonder("/api/eposta/degistir", new { sifre = Yardim.Sifre, yeniEposta = "bozuk" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await c.Gonder("/api/eposta/degistir", new { sifre = Yardim.Sifre, yeniEposta = baskaEposta })).StatusCode);   // başkasının adresi
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/eposta/degistir", new { sifre = Yardim.Sifre, yeniEposta = yeni })).StatusCode);
+        var ben = await (await c.GetAsync("/api/ben")).Json();                                   // oturum düşmedi
+        Assert.Equal(yeni, ben.GetProperty("eposta").GetString()); Assert.False(ben.GetProperty("epostaDogrulandi").GetBoolean());
+        Assert.NotNull(uyg.Eposta.Son(yeni));                                                    // yeni adrese doğrulama gitti
+        Assert.NotEqual(HttpStatusCode.OK, (await uyg.Istemci().Gonder("/api/giris", new { kullanici = eski, sifre = Yardim.Sifre })).StatusCode);   // eski adresle artık girilmez
+        Assert.Equal(HttpStatusCode.OK, (await uyg.Istemci().Gonder("/api/giris", new { kullanici = yeni, sifre = Yardim.Sifre })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await uyg.Istemci().Gonder("/api/eposta/degistir", new { sifre = Yardim.Sifre, yeniEposta = yeni })).StatusCode);   // girişsiz
+    }
+
+    [Fact]
+    public async Task Sifre_degistirme_eski_sifre_ister()
+    {
+        var (c, ad, _) = await Kayitli();
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.Gonder("/api/sifre", new { eskiSifre = "yanlis-sifre-123", yeniSifre = "yepyeni-sifre-12" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/sifre", new { eskiSifre = Yardim.Sifre, yeniSifre = "yepyeni-sifre-12" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await uyg.Istemci().Gonder("/api/giris", new { kullanici = ad, sifre = "yepyeni-sifre-12" })).StatusCode);
+    }
 }

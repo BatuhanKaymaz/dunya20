@@ -6,6 +6,7 @@ namespace Dunya20.Web.Uclar;
 
 public record DogrulaIstegi(string? Id, string? Jeton);
 public record SifreEpostaIstegi(string? Eposta);
+public record EpostaDegistirIstegi(string? Sifre, string? YeniEposta);
 public record SifreEpostaSifirlaIstegi(string? Id, string? Jeton, string? YeniSifre);
 
 public static partial class EpostaUclari
@@ -49,6 +50,21 @@ public static partial class EpostaUclari
             var k = await um.GetUserAsync(h.User);
             if (k?.Email is null) return Results.BadRequest(new { hata = "Hesabında e-posta adresi yok." });
             if (k.EmailConfirmed) return Results.Conflict(new { hata = "E-posta adresin zaten doğrulanmış." });
+            await DogrulamaYollaAsync(k, h, c, um, posta, lf.CreateLogger("Eposta"));
+            return Results.Ok();
+        }).RequireAuthorization().RequireRateLimiting("kimlik");
+
+        g.MapPost("/eposta/degistir", async (EpostaDegistirIstegi i, HttpContext h, UserManager<Kullanici> um, SignInManager<Kullanici> sm, IConfiguration c, IEpostaGondericisi posta, ILoggerFactory lf) =>
+        {
+            var k = await um.GetUserAsync(h.User);
+            if (k is null) return Results.Unauthorized();
+            if ((i.Sifre ?? "").Length > 128 || !await um.CheckPasswordAsync(k, i.Sifre ?? "")) { await um.AccessFailedAsync(k); return Results.Json(new { hata = "Şifre yanlış." }, statusCode: 403); }
+            var yeni = Gecerli(i.YeniEposta);
+            if (yeni is null) return Results.BadRequest(new { hata = "Geçerli bir e-posta adresi yaz." });
+            if (await um.FindByEmailAsync(yeni) is { } var_ && var_.Id != k.Id) return Results.Conflict(new { hata = "Bu e-posta adresiyle zaten bir hesap var." });
+            var r = await um.SetEmailAsync(k, yeni);                                        // doğrulanmamış olur; güvenlik damgası değişir
+            if (!r.Succeeded) return Results.BadRequest(new { hata = r.Errors.First().Description });
+            await sm.RefreshSignInAsync(k);                                                  // oturum düşmesin
             await DogrulamaYollaAsync(k, h, c, um, posta, lf.CreateLogger("Eposta"));
             return Results.Ok();
         }).RequireAuthorization().RequireRateLimiting("kimlik");

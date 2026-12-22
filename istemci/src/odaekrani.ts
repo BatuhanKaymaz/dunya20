@@ -256,6 +256,29 @@ export class OdaEkrani {
         h("button", { onclick: () => this.islem("/api/diplomasi/takas", { hedef: Number((hedefSec as HTMLSelectElement).value), verTur: (verTur as HTMLSelectElement).value, verMiktar: Number((verMik as HTMLInputElement).value), isteTur: (isteTur as HTMLSelectElement).value, isteMiktar: Number((isteMik as HTMLInputElement).value) }) }, "Takas teklif et")) : null);
   }
 
+  /// <summary>Hesabım: e-posta adresi (doğrulama durumu), e-posta değiştirme ve şifre değiştirme.</summary>
+  private hesapAyarlari(): HTMLElement {
+    const mesaj = h("p", { sinif: "bilgi", role: "status" }), durum = h("p", { sinif: "not" });
+    void al<{ eposta: string | null; epostaDogrulandi: boolean }>("/api/ben").then((r) => { if (r.ok) durum.textContent = r.veri?.eposta ? `E-posta: ${r.veri.eposta} (${r.veri.epostaDogrulandi ? "doğrulanmış ✅" : "doğrulanmamış"})` : "E-posta adresi yok."; });
+    const form = (yol: string, govde: (f: FormData) => unknown, basari: string, ...alanlar: HTMLElement[]) => {
+      const hata = h("p", { sinif: "hata", role: "alert" });
+      const f = h("form", { onsubmit: async (e: Event) => {
+        e.preventDefault(); hata.textContent = ""; mesaj.textContent = "";
+        const r = await gonder(yol, govde(new FormData(f)));
+        if (!r.ok) { hata.textContent = r.veri?.hata ?? "Yapılamadı."; return; }
+        mesaj.textContent = basari; f.reset();
+        const b = await al<{ eposta: string | null; epostaDogrulandi: boolean }>("/api/ben"); if (b.ok) durum.textContent = b.veri?.eposta ? `E-posta: ${b.veri.eposta} (${b.veri.epostaDogrulandi ? "doğrulanmış ✅" : "doğrulanmamış"})` : "";
+      } }, ...alanlar, hata, h("button", { sinif: "kucuk" }, "Kaydet"));
+      return f;
+    };
+    const girdi = (ad: string, etiket: string, tur: string, ek: Record<string, string> = {}) => h("label", null, etiket, h("input", { name: ad, type: tur, required: true, maxlength: "128", ...ek }));
+    return h("details", null, h("summary", null, "Hesabım: e-posta ve şifre"), durum, mesaj,
+      h("h3", null, "E-posta değiştir"), form("/api/eposta/degistir", (f) => ({ sifre: f.get("sifre"), yeniEposta: f.get("eposta") }), "E-posta güncellendi; yeni adresine doğrulama bağlantısı gönderildi.",
+        girdi("eposta", "Yeni e-posta", "email", { maxlength: "120", autocomplete: "email" }), girdi("sifre", "Şifren (onay için)", "password", { autocomplete: "current-password" })),
+      h("h3", null, "Şifre değiştir"), form("/api/sifre", (f) => ({ eskiSifre: f.get("eski"), yeniSifre: f.get("yeni") }), "Şifren değiştirildi.",
+        girdi("eski", "Eski şifre", "password", { autocomplete: "current-password" }), girdi("yeni", "Yeni şifre (en az 10 karakter)", "password", { autocomplete: "new-password", minlength: "10" })));
+  }
+
   /// <summary>KVKK: hesabı ve kişisel verileri kalıcı olarak silme (şifre ve onay ister).</summary>
   private hesapSil(): HTMLElement {
     const sifre = h("input", { type: "password", autocomplete: "current-password", maxlength: "128", "aria-label": "Şifren" }), onay = h("input", { type: "checkbox" }), hata = h("p", { sinif: "hata", role: "alert" });
@@ -301,6 +324,7 @@ export class OdaEkrani {
       o.benSef && digerleri.length > 0 && h("details", null, h("summary", null, "Şefliği devret"), h("label", null, "Yeni şef", devret), h("label", { sinif: "satir" }, onay, "Şefliği bırakıyorum"),
         h("button", { sinif: "ikincil", onclick: () => { if ((onay as HTMLInputElement).checked) this.islem("/api/sef/devret", { hedef: (devret as HTMLSelectElement).value }); } }, "Devret")),
       h("button", { sinif: "ikincil", onclick: () => this.cikis() }, "Hesaptan çık"),
+      this.hesapAyarlari(),
       this.hesapSil(),
       h("button", { sinif: "ikincil", onclick: async () => { const r = await gonder("/api/oda/ayril"); if (!r.ok) this.hata.textContent = r.veri?.hata ?? "Yapılamadı."; else this.odadanCik(); } }, o.benSef ? "Odadan ayrıl (yalnızsan oda kapanır)" : "Odadan ayrıl"),
     ];
