@@ -65,6 +65,11 @@ public sealed class BinaOylamaKurallari(DunyaDb db, TimeProvider saat)
         var simdi = saat.GetUtcNow();
         db.BinaOylamalari.Add(new BinaOylamasi { OdaId = oda.Id, Acilis = simdi, Kapanis = simdi + Sure, Secenekler = secenek });
         db.Kronikler.Add(new Kronik { OdaId = oda.Id, Metin = "Bina oylaması açıldı: hangi bina kurulsun ya da yükseltilsin?", Zaman = simdi });
+        if (oda.SefId == kim)                                                        // şefin görevi yoktur: oylama açmak danışma kurulu sayılır
+        {
+            oda.DiplomasiPuani += KoyKurallari.DanismaPuani;
+            db.Kronikler.Add(new Kronik { OdaId = oda.Id, Metin = $"Şef danışma kurulunu topladı (+{KoyKurallari.DanismaPuani} diplomasi).", Zaman = simdi });
+        }
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Sonuc.Ok;

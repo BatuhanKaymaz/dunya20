@@ -55,6 +55,7 @@ export class Halk {
   }
 
   private yenisiniSec(f: Figur) {
+    if (f.meslek === "sef") { f.hedef = new THREE.Vector3((Math.random() - 0.5) * 8, 0, -17 + Math.random() * 2.5); return; }   // şef kendi mağarasının önünde dolaşır
     for (let i = 0; i < 12; i++) {
       const a = Math.random() * Math.PI * 2, r = 3.6 + Math.random() * 9;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;

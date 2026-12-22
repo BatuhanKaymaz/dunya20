@@ -7,6 +7,8 @@ namespace Dunya20.Oyun;
 public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, BinaOylamaKurallari binaOylama)
 {
     public const int GunlukHak = 2, MaxSeviye = 3, CagPuani = 300;
+    public const decimal DanismaPuani = 2, ToplantiPuani = 6;
+    public static readonly TimeSpan ToplantiBekleme = TimeSpan.FromHours(8);
     static readonly TimeSpan Gun = TimeSpan.FromHours(24);
 
     Task KilitleOyuncu(Guid id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Oyuncular" WHERE "Id" = {id} FOR UPDATE""");
@@ -145,6 +147,22 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         return oda.SefId == kim ? (null, oda) : (Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın."), null);
     }
 
+    /// <summary>Şefin görev çubuğu yoktur; müzakere toplantısı yapınca diplomasi puanı kendiliğinden işlenir.</summary>
+    public async Task<Sonuc> ToplantiAsync(Guid kim)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var (hata, oda) = await Sef(kim);
+        if (hata is not null) return hata;
+        var simdi = saat.GetUtcNow();
+        if (oda!.SonToplanti is { } son && simdi - son < ToplantiBekleme)
+            return Sonuc.Hatali(409, $"Bir sonraki toplantı için {Math.Ceiling((ToplantiBekleme - (simdi - son)).TotalMinutes)} dakika beklenmeli.");
+        oda.SonToplanti = simdi; oda.DiplomasiPuani += ToplantiPuani;
+        Yaz(oda.Id, $"Şef müzakere toplantısı yaptı (+{ToplantiPuani} diplomasi).");
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
     public async Task<Sonuc> KesfetAsync(Guid kim, string? kod)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -175,6 +193,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         var binalar = await db.Binalar.AsNoTracking().Where(b => b.OdaId == odaId).ToListAsync();
         var acik = await db.Gorevler.AsNoTracking().Where(g => g.OdaId == odaId && !g.Toplandi)
             .Join(db.Users, g => g.OyuncuId, u => u.Id, (g, u) => new { g.OyuncuId, g.Kod, g.Bitis, Ad = u.UserName! }).ToListAsync();
+        acik = [.. acik.Where(a => GorevTanimlari.Bul(a.Kod) is not null)];   // katalogdan kalkmış eski görevler ekranı bozmasın
         var uyeler = await db.Oyuncular.AsNoTracking().Where(x => x.OdaId == odaId)
             .Join(db.Users, x => x.Id, u => u.Id, (x, u) => new { x.Id, x.Meslek, Ad = u.UserName! }).ToListAsync();
         var simdi = saat.GetUtcNow();
@@ -187,7 +206,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 yil = oda.Yil, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = CagPuani,
                 yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
                 barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
-                orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
+                orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
             uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek }),

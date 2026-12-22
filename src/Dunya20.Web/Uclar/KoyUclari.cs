@@ -19,6 +19,7 @@ public static class KoyUclari
             await k.KoyAsync(Kim(h)) is { } d ? Results.Ok(d) : Results.Json(new { hata = "Bir odada değilsin." }, statusCode: 404));
         g.MapPost("/gorev/basla", async (GorevIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.BaslatAsync(Kim(h), i.Kod)));
         g.MapPost("/gorev/topla", async (HttpContext h, KoyKurallari k) => Cevap(await k.ToplaAsync(Kim(h))));
+        g.MapPost("/sef/toplanti", async (HttpContext h, KoyKurallari k) => Cevap(await k.ToplantiAsync(Kim(h))));
         g.MapPost("/sef/kesif", async (KesifIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.KesfetAsync(Kim(h), i.Kod)));
         g.MapPost("/bina-oylama/ac", async (HttpContext h, BinaOylamaKurallari b) => Cevap(await b.AcAsync(Kim(h))));
         g.MapPost("/bina-oylama/oy", async (BinaIstegi i, HttpContext h, BinaOylamaKurallari b) => Cevap(await b.OyAsync(Kim(h), i.Tur)));

@@ -154,8 +154,13 @@ export class OdaEkrani {
       kd && h("div", { sinif: "gelisim", title: `Gelişim ${kd.gelisim}/${kd.gelisimHedef}` }, h("div", { sinif: "cubuk" }, h("i", { style: `width:${Math.min(100, (kd.gelisim / kd.gelisimHedef) * 100)}%` })), h("small", null, `Gelişim ${kd.gelisim}/${kd.gelisimHedef}`)),
       kd && h("div", { sinif: "ambarlar" }, cip("🍖", "yiyecek", Math.floor(kd.yiyecek), kd.yiyecek < kd.halk * 25), cip("🪵", "odun", Math.floor(kd.odun), kd.odun < kd.halk * 8), cip("🪨", "taş", Math.floor(kd.tas)), cip("🌿", "ot", Math.floor(kd.ot)),
         cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.askerSayisi} asker`), cip("🕊", "diplomasi", Math.floor(kd.diplomasi)), cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35))].filter((x): x is HTMLDivElement => !!x));
-    // görev kartı
-    if (k) {
+    // görev kartı: şefin görev çubuğu yoktur, onun yerine diplomasi ve toplantı kartı görünür
+    if (k?.oda.benSef) {
+      const fark = new Date(k.sunucuSaati).getTime() - Date.now();
+      this.kart.replaceChildren(h("b", null, "Şef · diplomasi"), h("small", { sinif: "not" }, ` ${Math.floor(k.oda.diplomasi)} puan`),
+        h("div", { sinif: "kart-gorev" }, h("span", { sinif: "not" }, k.oda.toplantiHazir ? "Toplantı yapabilirsin" : "Sonraki toplantı: ", !k.oda.toplantiHazir && h("b", { "data-bitis": k.oda.toplantiBitis ?? "", "data-fark": String(fark) }, "")),
+          h("button", { sinif: "kucuk", disabled: !k.oda.toplantiHazir, onclick: () => this.islem("/api/sef/toplanti") }, "Toplantı yap")));
+    } else if (k) {
       const fark = new Date(k.sunucuSaati).getTime() - Date.now(), a = k.acikGorev;
       this.kart.replaceChildren(h("b", null, "Görevim"), h("small", { sinif: "not" }, " ", "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))),
         a ? h("div", { sinif: "kart-gorev" }, h("span", null, a.ad, " · ", h("b", { "data-bitis": a.bitis, "data-fark": String(fark) }, "")), h("button", { sinif: "kucuk", disabled: !a.hazir, onclick: () => this.islem("/api/gorev/topla") }, "Topla"))

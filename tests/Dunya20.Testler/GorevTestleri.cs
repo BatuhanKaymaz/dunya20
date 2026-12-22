@@ -56,6 +56,22 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Katalogdan_kalkmis_kodlu_acik_gorev_koy_ekranini_bozmaz()
+    {
+        var (c, ad, odaId, sef) = await Koy("avci");
+        using (var k = uyg.Services.CreateScope())   // eski sürümden kalma, artık tanımsız bir görev
+        {
+            var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+            var uid = (await db.Users.SingleAsync(u => u.UserName == ad)).Id;
+            var simdi = uyg.Saat.GetUtcNow();
+            db.Gorevler.Add(new Gorev { OyuncuId = uid, OdaId = odaId, Kod = "danisma", Baslangic = simdi, Bitis = simdi.AddHours(1) });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/api/koy")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sef.GetAsync("/api/koy")).StatusCode);
+    }
+
+    [Fact]
     public async Task Gorev_suresi_dolmadan_toplanamaz_dolunca_ambara_girer()
     {
         var (c, _, _, sef) = await Koy("avci");
@@ -231,23 +247,39 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Contains("diplomasi", (await r.Json()).GetProperty("hata").GetString());
         Assert.Equal(HttpStatusCode.Forbidden, (await sef.Gonder("/api/gorev/basla", new { kod = "kucuk_av" })).StatusCode);
         var gorevler = (await (await sef.GetAsync("/api/koy")).Json()).GetProperty("gorevler").EnumerateArray().Select(g => g.GetProperty("kod").GetString()).ToArray();
-        Assert.Equal(new[] { "danisma", "sef_muzakere" }, gorevler);
+        Assert.Empty(gorevler);                                                      // şefin görev çubuğu yoktur
+        Assert.Equal(HttpStatusCode.NotFound, (await sef.Gonder("/api/gorev/basla", new { kod = "danisma" })).StatusCode);
         var uyeler = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("uyeler").EnumerateArray();
         Assert.Contains(uyeler, u => u.GetProperty("sef").GetBoolean() && u.GetProperty("meslek").GetString() == "sef");
     }
 
     [Fact]
-    public async Task Sef_ve_elci_gorevleri_diplomasi_puani_kazandirir()
+    public async Task Sef_diplomasi_puanini_oylama_acinca_ve_toplanti_yapinca_otomatik_kazanir_elci_gorevle()
     {
         var (elci, _, odaId, sef) = await Koy("elci");
         Assert.Equal(new[] { "elcilik", "elci_muzakere" }, (await (await elci.GetAsync("/api/koy")).Json()).GetProperty("gorevler").EnumerateArray().Select(g => g.GetProperty("kod").GetString()).ToArray());
         Assert.Equal(0, Say(await Koyum(sef), "diplomasi"));
-        await sef.Gonder("/api/gorev/basla", new { kod = "danisma" });
-        uyg.Saat.Advance(TimeSpan.FromHours(4)); await sef.Gonder("/api/gorev/topla");
+        Assert.Equal(HttpStatusCode.Forbidden, (await elci.Gonder("/api/sef/toplanti")).StatusCode);
+        await sef.Gonder("/api/bina-oylama/ac");                                    // oylamayı şef açınca danışma kurulu sayılır
         Assert.Equal(2, Say(await Koyum(sef), "diplomasi"));
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/toplanti")).StatusCode);
+        Assert.Equal(8, Say(await Koyum(sef), "diplomasi"));                        // + müzakere toplantısı
+        var tekrar = await sef.Gonder("/api/sef/toplanti");
+        Assert.Equal(HttpStatusCode.Conflict, tekrar.StatusCode);
+        Assert.Contains("beklenmeli", (await tekrar.Json()).GetProperty("hata").GetString());
+        uyg.Saat.Advance(TimeSpan.FromHours(9));
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/toplanti")).StatusCode);
         await elci.Gonder("/api/gorev/basla", new { kod = "elcilik" });
         uyg.Saat.Advance(TimeSpan.FromHours(4)); await elci.Gonder("/api/gorev/topla");
-        Assert.Equal(5, Say(await Koyum(sef), "diplomasi"));                      // 2 + 3
+        Assert.Equal(17, Say(await Koyum(sef), "diplomasi"));                       // 8 + 6 + 3
+    }
+
+    [Fact]
+    public async Task Insaatcinin_actigi_oylama_diplomasi_puani_vermez()
+    {
+        var (insaatci, _, _, _) = await Koy("insaatci");
+        await insaatci.Gonder("/api/bina-oylama/ac");
+        Assert.Equal(0, Say(await Koyum(insaatci), "diplomasi"));
     }
 
     [Fact]
@@ -260,7 +292,8 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Equal("sef", uyeler.Single(u => u.GetProperty("ad").GetString() == yeniAd).GetProperty("meslek").GetString());
         Assert.Equal("cirak", uyeler.Single(u => u.GetProperty("ad").GetString() == eskiAd).GetProperty("meslek").GetString());
         Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/gorev/basla", new { kod = "meyve" })).StatusCode);   // eski şef artık çırak
-        Assert.Equal(HttpStatusCode.OK, (await yeni.Gonder("/api/gorev/basla", new { kod = "danisma" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await yeni.Gonder("/api/sef/toplanti")).StatusCode);                          // yeni şef toplantı yapabilir
+        Assert.Equal(HttpStatusCode.Forbidden, (await sef.Gonder("/api/sef/toplanti")).StatusCode);                    // eski şef artık yapamaz
     }
 
     [Fact]

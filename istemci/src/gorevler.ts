@@ -4,7 +4,7 @@ import { h } from "./h";
 export type Gorev = { kod: string; ad: string; saat: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null };
 export type Acik = { kod: string; ad: string; bitis: string; hazir: boolean } | null;
 export type Koy = {
-  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; diplomasi: number };
+  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null };
   binalar: { tur: string; ad: string; seviye: number; maks: number }[];
   kesifAgaci: { kod: string; ad: string; bedel: number; onKosul: string | null; etki: string; yapildi: boolean }[];
   gorevler: Gorev[]; acikGorev: Acik; kalanHak: number; sunucuSaati: string;
@@ -21,6 +21,14 @@ export const sure = (sn: number) => { const s = Math.max(0, Math.ceil(sn)); cons
 export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>): HTMLElement {
   const fark = new Date(k.sunucuSaati).getTime() - Date.now();          // sunucu saati ile bu cihazın farkı
   const git = (yol: string, govde?: unknown) => async () => { const r = await gonder(yol, govde); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yenile(); };
+  if (k.oda.benSef) {
+    return h("section", { sinif: "panel" }, h("h2", null, "Şefin işi: diplomasi"),
+      h("p", { sinif: "not" }, "Şefin görev çubuğu yoktur. Diplomasi puanı iki yoldan kendiliğinden işlenir:"),
+      h("ul", { sinif: "liste" }, h("li", null, "🗳 Bina oylaması açmak: danışma kurulu sayılır (+2)"), h("li", null, "🕊 Müzakere toplantısı yapmak (+6, 8 saatte bir)")),
+      h("p", { sinif: "bilgi" }, `Diplomasi puanı: ${Math.floor(k.oda.diplomasi)}`),
+      h("button", { disabled: !k.oda.toplantiHazir, onclick: git("/api/sef/toplanti") }, k.oda.toplantiHazir ? "Müzakere toplantısı yap" : "Toplantı bekleniyor"),
+      !k.oda.toplantiHazir && k.oda.toplantiBitis && h("p", { sinif: "not" }, "Sonraki toplantıya: ", h("b", { "data-bitis": k.oda.toplantiBitis, "data-fark": String(fark) }, "")));
+  }
   const acik = k.acikGorev;
   const kalan = acik ? h("b", { "data-bitis": acik.bitis, "data-fark": String(fark) }, "") : null;
   const ust = acik
