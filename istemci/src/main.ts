@@ -1,9 +1,9 @@
 import "./stil.css";
 import { al, gonder, MESLEKLER, type Oda } from "./api";
-import { avatar, sahne } from "./gorunum";
-import { gorevPaneli, geriSayim, type Koy } from "./gorevler";
+import { avatar } from "./gorunum";
+import { geriSayim, type Koy } from "./gorevler";
 import { h } from "./h";
-import { koyCiz } from "./koy";
+import { OdaEkrani } from "./odaekrani";
 import { Ses } from "./ses";
 import { Sohbet } from "./sohbet";
 
@@ -92,96 +92,26 @@ function odaSecimi() {
         alan("Davet kodu", "kod", "text", { autocapitalize: "characters", maxlength: "8" }), h("button", null, "Katıl")))));
 }
 
-// ---------- oda, köy ve şef paneli ----------
-const CAG_ADI: Record<string, string> = { cag1: "Yontma Taş Çağı", cag2: "Cilalı Taş Çağı" };
-const ETKI: Record<string, string> = {
-  ambar: "Saklanan yiyeceği korur; her seviye ambar gücünü artırır.", av_kulubesi: "Av görevlerinin ödülü her seviyede +%10.",
-  odunluk: "Odun görevlerinin ödülü her seviyede +%10.", sifaci_cadiri: "Şifacıların çadırı; yaralıların iyileşmesi hızlanır.",
-  tas_atolyesi: "Alet yapımının keşif puanı her seviyede +%10.", gozcu_kulesi: "Seferlerin riskini azaltır, baskında savunma sağlar.",
-};
-let secili: string | null = null;
-let sonKoy: Koy | null = null;
-
-function koyPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>): HTMLElement {
-  const o = k.oda;
-  const bilgi = h("div", { sinif: "binabilgi", "aria-live": "polite" });
-  const bilgiYaz = () => {
-    const b = k.binalar.find((x) => x.tur === secili);
-    if (!b) { bilgi.replaceChildren(h("p", { sinif: "not" }, "Bir binaya dokun: seviyesini ve etkisini gör.")); return; }
-    const hedef = o.yukseltHedefi === b.tur;
-    bilgi.replaceChildren(h("b", null, `${b.ad} · ${b.seviye ? `${b.seviye}. seviye` : "henüz kurulmadı"}`), h("p", { sinif: "not" }, ETKI[b.tur] ?? ""),
-      b.seviye >= b.maks ? h("p", { sinif: "bilgi" }, "En üst seviyede.") : o.benSef
-        ? h("button", { sinif: "kucuk", disabled: hedef, onclick: async () => { const r = await gonder("/api/sef/yukselt", { tur: b.tur }); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yenile(); } }, hedef ? "Sıradaki yükseltme bu bina" : "Sıradaki yükseltme bu olsun")
-        : h("p", { sinif: "not" }, hedef ? "İnşaatçılar sıradaki yükseltme olarak bunu yapacak." : "Yükseltilecek binayı şef seçer."));
-  };
-  const cip = (simge: string, ad: string, deger: number | string, az = false) => h("span", { sinif: "ambar" + (az ? " az" : ""), title: ad }, simge, " ", h("b", null, deger), h("small", null, " " + ad));
-  const yill = o.halk * 25, yilO = o.halk * 8;
-  const svgEl = koyCiz({ cag: o.cag, barinak: o.barinak, binalar: k.binalar, calisanlar: k.calisanlar, kesifler: o.kesifler, yukseltHedefi: o.yukseltHedefi }, (tur) => { secili = tur; bilgiYaz(); });
-  bilgiYaz();
-  return h("section", { sinif: "panel koypanel" },
-    h("div", { sinif: "yilbasi" }, h("h2", null, `${o.yil}. yıl · ${CAG_ADI[o.cag] ?? o.cag}`), h("span", { sinif: "not" }, `Gelişim ${o.gelisim}/${o.gelisimHedef}${o.cag === "cag1" ? " · çağ atlamak için Tarım ve Hayvan evcilleştirme de gerekir" : ""}`)),
-    h("div", { sinif: "cubuk", role: "progressbar", "aria-valuenow": String(o.gelisim), "aria-valuemax": String(o.gelisimHedef) }, h("i", { style: `width:${Math.min(100, (o.gelisim / o.gelisimHedef) * 100)}%` })),
-    h("div", { sinif: "ambarlar" }, cip("🍖", "yiyecek", Math.floor(o.yiyecek), o.yiyecek < yill), cip("🪵", "odun", Math.floor(o.odun), o.odun < yilO), cip("🪨", "taş", Math.floor(o.tas)), cip("🌿", "ot", Math.floor(o.ot)),
-      cip("✨", "keşif", Math.floor(o.kesifPuani)), cip("🛖", "barınak", `${o.halk}/${o.barinak}`, o.halk > o.barinak), cip("🙂", "moral", Math.round(o.moral), o.moral < 35)),
-    h("div", { sinif: "koykutu" }, svgEl), bilgi, o.ipucu && h("p", { sinif: "not" }, "👁 " + o.ipucu));
-}
-
-function kesifPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>): HTMLElement {
-  return h("section", { sinif: "panel" }, h("h2", null, "Keşif ağacı"),
-    h("p", { sinif: "not" }, k.oda.benSef ? "Puan yetince keşfi şef seçer (halk oylaması sonraki aşamada)." : "Keşfi şef seçer. Alet yapımıyla puan birikir."),
-    h("ul", { sinif: "liste" }, ...k.kesifAgaci.map((x) => {
-      const kilit = !!x.onKosul && !k.oda.kesifler.includes(x.onKosul), yetmez = k.oda.kesifPuani < x.bedel;
-      return h("li", { sinif: x.yapildi ? "bulundu" : kilit ? "kilitli" : "" }, h("span", { sinif: "kim" }, x.yapildi ? "✅" : kilit ? "🔒" : "✨", h("span", null, x.ad, h("br"), h("small", { sinif: "not" }, x.etki))),
-        !x.yapildi && (k.oda.benSef && !kilit && !yetmez ? h("button", { sinif: "kucuk", onclick: async () => { const r = await gonder("/api/sef/kesif", { kod: x.kod }); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yenile(); } }, `Keşfet · ${x.bedel}`) : h("small", { sinif: "not" }, `${x.bedel} puan`)));
-    })));
-}
-
-function odaSayfasi(o: Oda, k: Koy | null) {
-  const sef = o.benSef;
-  const hataKutusu = hataYeri();
-  const yenile = () => odayiYenile(true);
-  const islem = (yol: string, govde?: unknown) => async () => { const r = await gonder(yol, govde); if (!r.ok) hataKutusu.textContent = r.veri?.hata ?? "Yapılamadı."; else { hataKutusu.textContent = ""; await odayiYenile(true); } };
-  const digerleri = o.uyeler.filter((u) => !u.sef);
-  const uyeSatiri = (u: (typeof o.uyeler)[number]) => {
-    const secim = h("select", { "aria-label": u.ad + " mesleği" }, ...Object.entries(MESLEKLER).filter(([kk]) => kk !== "cirak").map(([kk, t]) => h("option", { value: kk, selected: kk === (u.meslek === "cirak" ? u.tercih : u.meslek) }, t)));
-    return h("li", null, h("span", { sinif: "kim" }, avatar(u.ad), "@" + u.ad, h("small", { sinif: "not" }, u.sef ? "⭐ şef · " : "", MESLEKLER[u.meslek] ?? u.meslek, u.susturuldu ? " · susturuldu" : "", u.tercih && u.meslek === "cirak" ? ` · tercih: ${MESLEKLER[u.tercih]}` : "")),
-      sef && h("span", { sinif: "sefsatir" }, secim,
-        h("button", { sinif: "kucuk", onclick: () => islem("/api/sef/meslek", { hedef: u.ad, meslek: (secim as HTMLSelectElement).value })() }, "Ver"),
-        !u.sef && h("button", { sinif: "kucuk ikincil", onclick: islem("/api/sef/sustur", { hedef: u.ad, sustur: !u.susturuldu }) }, u.susturuldu ? "Sesini aç" : "Sustur"),
-        !u.sef && h("button", { sinif: "kucuk ikincil", onclick: islem("/api/sef/cikar", { hedef: u.ad }) }, "Çıkar")));
-  };
-  const devret = h("select", { "aria-label": "Yeni şef" }, ...digerleri.map((u) => h("option", { value: u.ad }, "@" + u.ad)));
-  const onay = h("input", { type: "checkbox" });
-  sayfa(
-    h("section", { sinif: "oda-baslik" }, h("h1", null, o.ad), h("div", { sinif: "rozetler" }, h("span", { sinif: "rozet" }, "⭐ @" + o.sef), h("span", { sinif: "rozet" }, `${o.uyeler.length}/${o.sinir} kişi`))),
-    k ? koyPaneli(k, hataKutusu, yenile) : h("section", { sinif: "vitrin" }, sahne(o.uyeler.map((u) => u.ad))),
-    h("section", { sinif: "sutunlar" },
-      h("div", { sinif: "sutun" }, k && gorevPaneli(k, hataKutusu, yenile), k && kesifPaneli(k, hataKutusu, yenile)),
-      h("div", { sinif: "sutun" }, ses.kok, sohbet.kok),
-      h("div", { sinif: "sutun" },
-        h("div", { sinif: "panel" }, h("h2", null, "Kabile"), h("ul", { sinif: "liste" }, ...o.uyeler.map(uyeSatiri)), hataKutusu),
-        sef && h("div", { sinif: "panel" }, h("h2", null, "Davet kodu"), h("p", { sinif: "kod" }, o.davetKodu), h("p", { sinif: "not" }, "Arkadaşların bu kodla katılır. Kodu yenilersen eskisi geçersiz olur."),
-          h("button", { sinif: "ikincil kucuk", onclick: islem("/api/sef/davet") }, "Kodu yenile")),
-        sef && digerleri.length > 0 && h("details", { sinif: "panel" }, h("summary", null, "Şefliği devret"),
-          h("label", null, "Yeni şef", devret), h("label", { sinif: "satir" }, onay, "Şefliği bırakıyorum"),
-          h("button", { sinif: "ikincil", onclick: () => { if ((onay as HTMLInputElement).checked) islem("/api/sef/devret", { hedef: (devret as HTMLSelectElement).value })(); } }, "Devret")),
-        h("div", { sinif: "panel" }, h("h2", null, "Kronik"), h("ul", { sinif: "liste" }, ...o.kronik.map((kr) => h("li", null, kr.metin)))),
-        h("button", { sinif: "ikincil", onclick: islem("/api/oda/ayril") }, sef ? "Odadan ayrıl (yalnızsan oda kapanır)" : "Odadan ayrıl"))));
-  geriSayim();
-}
+// ---------- oda: tam ekran oyun ----------
+let ekran: OdaEkrani | null = null;
 
 async function odayiYenile(zorla = false) {
   const [r, kr] = await Promise.all([al<Oda>("/api/oda"), al<Koy>("/api/koy")]);
-  if (r.durum === 404) { sonOda = ""; await sohbet.durdur(); ses.durdur(); return odaSecimi(); }
+  if (r.durum === 404) { sonOda = ""; ekranKapat(); await sohbet.durdur(); ses.durdur(); return odaSecimi(); }
   if (!r.ok) return;
-  sohbet.baslat(kimlik!.kullanici, () => { sonOda = ""; odayiYenile(true); }).catch(() => {});
+  sohbet.baslat(kimlik!.kullanici, () => { sonOda = ""; ekranKapat(); odayiYenile(true); }).catch(() => {});
   const k = kr.ok ? kr.veri : null;
   const imza = JSON.stringify([r.veri, k && { ...k, sunucuSaati: 0 }]);
-  const yazıyor = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLSelectElement;
-  if (imza === sonOda || (!zorla && yazıyor)) return;
-  sonOda = imza; sonKoy = k;
-  odaSayfasi(r.veri, k);
+  if (imza === sonOda && !zorla) return;
+  sonOda = imza;
+  if (!ekran) {
+    ekran = new OdaEkrani(sohbet, ses, () => odayiYenile(true), () => { ekranKapat(); odayiYenile(true); });
+    document.body.classList.add("oyunda");
+    kok.replaceChildren(ekran.kok);
+  }
+  ekran.guncelle(r.veri, k);
 }
+function ekranKapat() { ekran = null; document.body.classList.remove("oyunda"); }
 
 async function basla() {
   const b = await al("/api/ben");

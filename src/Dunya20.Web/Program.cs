@@ -61,8 +61,8 @@ var app = b.Build();
 // Tarayıcının bağlanabileceği yerler: kendimiz ve (varsa) ses sunucusu.
 var sesUrl = b.Configuration["LiveKit:Url"];
 var baglanti = "'self'" + (Uri.TryCreate(sesUrl, UriKind.Absolute, out var su)
-    ? $" {su.Scheme}://{su.Authority} {(su.Scheme == "wss" ? "https" : "http")}://{su.Authority}" : "");
-var csp = $"default-src 'self'; connect-src {baglanti}; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    ? $" {su.Scheme}://{su.Authority} {(su.Scheme == "wss" ? "https" : "http")}://{su.Authority}" : "") + " blob:";
+var csp = $"default-src 'self'; connect-src {baglanti}; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 if (b.Configuration.GetValue("Migrasyon", true))
     using (var kapsam = app.Services.CreateScope()) kapsam.ServiceProvider.GetRequiredService<DunyaDb>().Database.Migrate();
@@ -97,7 +97,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = Dunya20.Web.StatikDosyalar.Saglayici });
 
 HesapUclari.Ekle(app);
 OdaUclari.Ekle(app);

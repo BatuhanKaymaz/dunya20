@@ -11,7 +11,9 @@
     "@fontsource/baloo-2": "5.3.1",
     "@fontsource/nunito": "5.3.1",
     "@microsoft/signalr": "11.0.0",
+    "@types/three": "0.188.0",
     "livekit-client": "2.26.3",
+    "three": "0.188.0",
     "typescript": "7.1.2",
     "vite": "8.4.5"
   }

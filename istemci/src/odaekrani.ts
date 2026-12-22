@@ -1,0 +1,146 @@
+import { gonder, MESLEKLER, type Oda } from "./api";
+import { avatar } from "./gorunum";
+import { geriSayim, gorevPaneli, sure, type Koy } from "./gorevler";
+import { h } from "./h";
+import { Koy3D } from "./koy3d";
+import type { Ses } from "./ses";
+import type { Sohbet } from "./sohbet";
+
+const CAG_ADI: Record<string, string> = { cag1: "Yontma Taş Çağı", cag2: "Cilalı Taş Çağı" };
+const ETKI: Record<string, string> = {
+  ambar: "Saklanan yiyeceği korur; her seviye ambar gücünü artırır.", av_kulubesi: "Av görevlerinin ödülü her seviyede +%10.",
+  odunluk: "Odun görevlerinin ödülü her seviyede +%10.", sifaci_cadiri: "Şifacıların çadırı; yaralıların iyileşmesi hızlanır.",
+  tas_atolyesi: "Alet yapımının keşif puanı her seviyede +%10.", gozcu_kulesi: "Seferlerin riskini azaltır, baskında savunma sağlar.",
+};
+type Cekmece = "gorev" | "sohbet" | "ses" | "kabile" | "kesif" | "sef";
+const RAY: [Cekmece, string, string][] = [["gorev", "📋", "Görevler"], ["sohbet", "💬", "Sohbet"], ["ses", "🎙", "Ses"], ["kabile", "👥", "Kabile"], ["kesif", "✨", "Keşif"], ["sef", "⚙", "Şef"]];
+
+/** Kaydırmasız, tam ekran oyun: 3D köy sahnesi ve üzerinde yüzen paneller. Bir kez kurulur, durum geldikçe güncellenir. */
+export class OdaEkrani {
+  readonly kok = h("div", { sinif: "oyun" });
+  private sahne: Koy3D;
+  private ust = h("div", { sinif: "hud-ust" });
+  private kart = h("div", { sinif: "hud-gorev" });
+  private bina = h("div", { sinif: "hud-bina", hidden: true, "aria-live": "polite" });
+  private cekmece = h("aside", { sinif: "cekmece", hidden: true });
+  private icerik = h("div", { sinif: "cekmece-ic" });
+  private rayDugme = new Map<Cekmece, HTMLButtonElement>();
+  private hata = h("p", { sinif: "hata", role: "alert" });
+  private acik: Cekmece | null = null;
+  private secili: string | null = null;
+  private o: Oda | null = null;
+  private k: Koy | null = null;
+
+  constructor(private sohbet: Sohbet, private ses: Ses, private yenile: () => Promise<void>, private odadanCik: () => void) {
+    this.sahne = new Koy3D((tur) => { this.secili = tur; this.binaYaz(); });
+    const rayEl = h("nav", { sinif: "hud-ray", "aria-label": "Paneller" }, ...RAY.map(([k, simge, ad]) => {
+      const d = h("button", { sinif: "ray-dugme", title: ad, "aria-label": ad, onclick: () => this.ac(this.acik === k ? null : k) }, h("span", null, simge), h("small", null, ad));
+      this.rayDugme.set(k, d); return d;
+    }));
+    const kapat = h("button", { sinif: "kapat", "aria-label": "Paneli kapat", onclick: () => this.ac(null) }, "✕");
+    this.cekmece.append(kapat, this.icerik);
+    this.kok.append(this.sahne.kok, this.ust, this.kart, this.bina, rayEl, this.cekmece);
+  }
+
+  private ac(k: Cekmece | null) {
+    this.acik = k;
+    this.cekmece.hidden = k === null;
+    this.rayDugme.forEach((d, ad) => d.classList.toggle("secili", ad === k));
+    this.doldur();
+  }
+
+  private yazıyor() { const a = document.activeElement; return (a instanceof HTMLInputElement || a instanceof HTMLSelectElement) && this.cekmece.contains(a); }
+
+  private doldur() {
+    const o = this.o, k = this.k;
+    if (!o || !this.acik) return;
+    if (this.acik === "sohbet") this.icerik.replaceChildren(this.sohbet.kok);
+    else if (this.acik === "ses") this.icerik.replaceChildren(this.ses.kok);
+    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
+    else if (this.acik === "kabile") this.icerik.replaceChildren(...this.kabile(o), this.hata);
+    else if (this.acik === "kesif") this.icerik.replaceChildren(k ? this.kesif(k) : h("p"), this.hata);
+    else this.icerik.replaceChildren(...this.sef(o), this.hata);
+  }
+
+  private async islem(yol: string, govde?: unknown) {
+    const r = await gonder(yol, govde);
+    this.hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı.";
+    await this.yenile();
+  }
+
+  private binaYaz() {
+    const b = this.k?.binalar.find((x) => x.tur === this.secili);
+    this.bina.hidden = !b;
+    if (!b || !this.k) return;
+    const hedef = this.k.oda.yukseltHedefi === b.tur;
+    this.bina.replaceChildren(h("button", { sinif: "kapat", "aria-label": "Kapat", onclick: () => { this.secili = null; this.binaYaz(); } }, "✕"),
+      h("b", null, `${b.ad} · ${b.seviye ? `${b.seviye}. seviye` : "henüz kurulmadı"}`), h("p", { sinif: "not" }, ETKI[b.tur] ?? ""),
+      b.seviye >= b.maks ? h("p", { sinif: "bilgi" }, "En üst seviyede.") : this.k.oda.benSef
+        ? h("button", { sinif: "kucuk", disabled: hedef, onclick: () => this.islem("/api/sef/yukselt", { tur: b.tur }) }, hedef ? "Sıradaki yükseltme bu bina" : "Sıradaki yükseltme bu olsun")
+        : h("p", { sinif: "not" }, hedef ? "İnşaatçılar sıradaki yükseltme olarak bunu yapacak." : "Yükseltilecek binayı şef seçer."));
+  }
+
+  // ---------- paneller ----------
+  private kabile(o: Oda): HTMLElement[] {
+    const sef = o.benSef;
+    const uye = (u: Oda["uyeler"][number]) => {
+      const secim = h("select", { "aria-label": u.ad + " mesleği" }, ...Object.entries(MESLEKLER).filter(([kk]) => kk !== "cirak").map(([kk, t]) => h("option", { value: kk, selected: kk === (u.meslek === "cirak" ? u.tercih : u.meslek) }, t)));
+      return h("li", null, h("span", { sinif: "kim" }, avatar(u.ad), "@" + u.ad, h("small", { sinif: "not" }, u.sef ? "⭐ şef · " : "", MESLEKLER[u.meslek] ?? u.meslek, u.susturuldu ? " · susturuldu" : "", u.tercih && u.meslek === "cirak" ? ` · tercih: ${MESLEKLER[u.tercih]}` : "")),
+        sef && h("span", { sinif: "sefsatir" }, secim, h("button", { sinif: "kucuk", onclick: () => this.islem("/api/sef/meslek", { hedef: u.ad, meslek: (secim as HTMLSelectElement).value }) }, "Ver"),
+          !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/sustur", { hedef: u.ad, sustur: !u.susturuldu }) }, u.susturuldu ? "Sesini aç" : "Sustur"),
+          !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/cikar", { hedef: u.ad }) }, "Çıkar")));
+    };
+    return [h("h2", null, `Kabile (${o.uyeler.length}/${o.sinir})`), h("ul", { sinif: "liste" }, ...o.uyeler.map(uye)),
+      h("h2", null, "Kronik"), h("ul", { sinif: "liste" }, ...o.kronik.map((kr) => h("li", null, kr.metin)))];
+  }
+
+  private kesif(k: Koy): HTMLElement {
+    return h("div", null, h("h2", null, "Keşif ağacı"), h("p", { sinif: "not" }, k.oda.benSef ? "Puan yetince keşfi şef seçer (halk oylaması sonraki aşamada)." : "Keşfi şef seçer. Alet yapımıyla puan birikir."),
+      h("ul", { sinif: "liste" }, ...k.kesifAgaci.map((x) => {
+        const kilit = !!x.onKosul && !k.oda.kesifler.includes(x.onKosul), yetmez = k.oda.kesifPuani < x.bedel;
+        return h("li", { sinif: x.yapildi ? "bulundu" : kilit ? "kilitli" : "" }, h("span", { sinif: "kim" }, x.yapildi ? "✅" : kilit ? "🔒" : "✨", h("span", null, x.ad, h("br"), h("small", { sinif: "not" }, x.etki))),
+          !x.yapildi && (k.oda.benSef && !kilit && !yetmez ? h("button", { sinif: "kucuk", onclick: () => this.islem("/api/sef/kesif", { kod: x.kod }) }, `Keşfet · ${x.bedel}`) : h("small", { sinif: "not" }, `${x.bedel} puan`)));
+      })));
+  }
+
+  private sef(o: Oda): HTMLElement[] {
+    const digerleri = o.uyeler.filter((u) => !u.sef);
+    const devret = h("select", { "aria-label": "Yeni şef" }, ...digerleri.map((u) => h("option", { value: u.ad }, "@" + u.ad)));
+    const onay = h("input", { type: "checkbox" });
+    const parca: (HTMLElement | false)[] = [
+      o.benSef && h("div", null, h("h2", null, "Davet kodu"), h("p", { sinif: "kod" }, o.davetKodu), h("p", { sinif: "not" }, "Arkadaşların bu kodla katılır. Kodu yenilersen eskisi geçersiz olur."),
+        h("button", { sinif: "ikincil kucuk", onclick: () => this.islem("/api/sef/davet") }, "Kodu yenile")),
+      o.benSef && digerleri.length > 0 && h("details", null, h("summary", null, "Şefliği devret"), h("label", null, "Yeni şef", devret), h("label", { sinif: "satir" }, onay, "Şefliği bırakıyorum"),
+        h("button", { sinif: "ikincil", onclick: () => { if ((onay as HTMLInputElement).checked) this.islem("/api/sef/devret", { hedef: (devret as HTMLSelectElement).value }); } }, "Devret")),
+      h("button", { sinif: "ikincil", onclick: async () => { const r = await gonder("/api/oda/ayril"); if (!r.ok) this.hata.textContent = r.veri?.hata ?? "Yapılamadı."; else this.odadanCik(); } }, o.benSef ? "Odadan ayrıl (yalnızsan oda kapanır)" : "Odadan ayrıl"),
+    ];
+    return parca.filter((x): x is HTMLElement => !!x);
+  }
+
+  // ---------- durum geldikçe ----------
+  guncelle(o: Oda, k: Koy | null) {
+    this.o = o; this.k = k;
+    this.kok.dataset.cag = k?.oda.cag ?? "cag1";
+    const kd = k?.oda;
+    const cip = (simge: string, ad: string, deger: number | string, az = false) => h("span", { sinif: "ambar" + (az ? " az" : ""), title: ad }, simge, " ", h("b", null, deger));
+    this.ust.replaceChildren(...[
+      h("div", { sinif: "hud-baslik" }, h("b", null, o.ad), h("small", { sinif: "not" }, kd ? `${kd.yil}. yıl · ${CAG_ADI[kd.cag] ?? kd.cag}` : "")),
+      kd && h("div", { sinif: "gelisim", title: `Gelişim ${kd.gelisim}/${kd.gelisimHedef}` }, h("div", { sinif: "cubuk" }, h("i", { style: `width:${Math.min(100, (kd.gelisim / kd.gelisimHedef) * 100)}%` })), h("small", null, `Gelişim ${kd.gelisim}/${kd.gelisimHedef}`)),
+      kd && h("div", { sinif: "ambarlar" }, cip("🍖", "yiyecek", Math.floor(kd.yiyecek), kd.yiyecek < kd.halk * 25), cip("🪵", "odun", Math.floor(kd.odun), kd.odun < kd.halk * 8), cip("🪨", "taş", Math.floor(kd.tas)), cip("🌿", "ot", Math.floor(kd.ot)),
+        cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35))].filter((x): x is HTMLDivElement => !!x));
+    // görev kartı
+    if (k) {
+      const fark = new Date(k.sunucuSaati).getTime() - Date.now(), a = k.acikGorev;
+      this.kart.replaceChildren(h("b", null, "Görevim"), h("small", { sinif: "not" }, " ", "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))),
+        a ? h("div", { sinif: "kart-gorev" }, h("span", null, a.ad, " · ", h("b", { "data-bitis": a.bitis, "data-fark": String(fark) }, "")), h("button", { sinif: "kucuk", disabled: !a.hazir, onclick: () => this.islem("/api/gorev/topla") }, "Topla"))
+          : h("button", { sinif: "kucuk", onclick: () => this.ac("gorev") }, k.kalanHak ? "Görev seç" : "Bugünlük hakkın bitti"));
+    } else this.kart.replaceChildren();
+    if (k) {
+      void this.sahne.guncelle({ cag: k.oda.cag, barinak: k.oda.barinak, halk: k.oda.halk, binalar: k.binalar, yukseltHedefi: k.oda.yukseltHedefi, moral: k.oda.moral, calisanlar: k.calisanlar.map((c) => ({ ad: c.ad, gorev: c.gorev, meslek: c.meslek })) });
+      this.binaYaz();
+    }
+    if (!this.yazıyor()) this.doldur();
+    geriSayim();
+  }
+}
+export { sure };
