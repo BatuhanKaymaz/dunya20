@@ -11,6 +11,7 @@ export type Koy = {
   calisanlar: { ad: string; gorev: string; bitis: string; meslek: string }[];
   uyeler: { ad: string; meslek: string }[];
   meslekler: { kod: string; ad: string; cag: number }[];
+  binaOylamasi: { id: number; acik: boolean; kapanis: string; sonuc: string | null; benimOyum: string | null; secenekler: { tur: string; ad: string; seviye: number; oy: number | null }[] } | null;
 };
 
 const ODUL: Record<string, string> = { yiyecek: "🍖 yiyecek", odun: "🪵 odun", tas: "🪨 taş", ot: "🌿 şifalı ot", kesif: "✨ keşif puanı", barinak: "🛖 barınak", moral: "🙂 moral", bina: "🏗 bina seviyesi", ipucu: "👁 ipucu", sefer: "🧭 keşif ve yiyecek", ordu: "⚔ ordu gücü", devriye: "⚔ ordu gücü ve moral", diplomasi: "🕊 diplomasi puanı" };
@@ -30,7 +31,7 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
     h("p", { sinif: "not" }, "Kalan hakkın: ", h("b", null, "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))), " (günde 2 görev)"), ust,
     h("ul", { sinif: "gorevler" }, ...k.gorevler.map((g) => h("li", { sinif: g.kilit ? "kilitli" : "" },
       h("div", null, h("b", null, g.ad), h("small", { sinif: "not" }, ` · ${g.saat} saat`), h("p", { sinif: "not" }, g.aciklama),
-        h("p", { sinif: "odul" }, g.kod === "bina_yukselt" ? "Ödül: seçilen bina +1 seviye" : `Ödül: ${g.miktar ? g.miktar + " " : ""}${ODUL[g.odul] ?? g.odul}`, g.bedel ? ` · Bedel: ${g.bedelMiktar} ${BEDEL[g.bedel] ?? g.bedel}` : "")),
+        h("p", { sinif: "odul" }, g.kod === "bina_yukselt" ? `Emir: ${k.binalar.find((b) => b.tur === k.oda.yukseltHedefi)?.ad ?? "halk oylamasıyla belirlenir"} +1 seviye` : `Ödül: ${g.miktar ? g.miktar + " " : ""}${ODUL[g.odul] ?? g.odul}`, g.bedel ? ` · Bedel: ${g.bedelMiktar} ${BEDEL[g.bedel] ?? g.bedel}` : "")),
       g.kilit ? h("small", { sinif: "not" }, "🔒 " + g.kilit) : h("button", { sinif: "kucuk", disabled: !!acik || k.kalanHak === 0, onclick: git("/api/gorev/basla", { kod: g.kod }) }, "Başlat")))));
 }
 

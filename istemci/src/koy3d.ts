@@ -180,9 +180,9 @@ export class Koy3D {
     this.kok.append(this.cizici.domElement, this.etiketler.domElement);
     this.sahne.add(this.dunya, this.ates, this.halka, this.hedefHalka, this.halk.grup);
     for (const r of [this.halka, this.hedefHalka]) { r.rotation.x = -Math.PI / 2; r.position.y = 0.08; r.visible = false; }
-    this.kamera.position.set(38, 45, 41);
+    this.kamera.position.set(43, 51, 46);
     this.kontrol = new OrbitControls(this.kamera, this.cizici.domElement);
-    this.kontrol.target.set(4, 0, -1);
+    this.kontrol.target.set(3, 0, -4);
     this.kontrol.enableRotate = false; this.kontrol.screenSpacePanning = false; this.kontrol.enableDamping = true; this.kontrol.dampingFactor = 0.12;
     this.kontrol.minDistance = 26; this.kontrol.maxDistance = 120; this.kontrol.zoomSpeed = 0.9;
     this.kontrol.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
@@ -317,7 +317,7 @@ export class Koy3D {
     // mağara evleri: halk büyüdükçe mağara sayısı artar, gelişim arttıkça mağaralar donanır; Cilalı Taş'ta yanlarına evler eklenir
     const magara = Math.min(5, Math.max(1, Math.ceil(d.halk / 4))), mSev = k || d.gelisim >= 200 ? 3 : d.gelisim >= 100 ? 2 : 1;
     for (let i = 0; i < magara; i++) {
-      const t = magara === 1 ? 0.5 : i / (magara - 1), fi = Math.PI * 1.22 + t * Math.PI * 0.56, R = 27.5;
+      const t = magara === 1 ? 0.5 : i / (magara - 1), fi = Math.PI * 1.22 + t * Math.PI * 0.56, R = 26;
       const x = Math.cos(fi) * R, z = Math.sin(fi) * R, yon = Math.atan2(-x, -z);
       this.ekle(g, { m: i % 2 ? N("cliff_cave_stone") : N("cliff_cave_rock"), x, z, r: yon, s: 5.4 });
       const on = new THREE.Group(); on.position.set(x * (1 - 6.2 / R), 0, z * (1 - 6.2 / R)); on.rotation.y = yon; g.add(on);
@@ -335,7 +335,7 @@ export class Koy3D {
       const [x, z] = ARSA[b.tur]!;
       const grup = new THREE.Group(); grup.position.set(x, 0, z); grup.rotation.y = Math.atan2(-x, -z) + Math.PI; grup.scale.setScalar(1.75); g.add(grup);
       if (b.seviye > 0) for (const p of binaParcalari(b.tur, b.seviye, d.cag)) this.ekle(grup, p);
-      else grup.add(this.bosArsa());          // yazı yok: yalnızca yerde sade bir işaret
+      // kurulmamış arsada hiçbir şey çizilmez; üzerine gelince halka görünür, kazanan bina kurulunca yapı belirir
       const hit = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 8, 16), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
       hit.position.set(x, 3, z); hit.userData.tur = b.tur; g.add(hit); hitler.push(hit);
     }

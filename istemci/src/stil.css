@@ -135,3 +135,4 @@ body.oyunda header,body.oyunda main{display:none}
   .hud-bina{bottom:136px}
   .cekmece{left:8px;right:8px;top:auto;bottom:76px;width:auto;height:62vh;max-height:none}
 }
+.emir{background:rgba(110,231,160,.1);border:1px solid #6ee7a077;border-radius:16px;padding:12px 14px;display:grid;gap:6px}

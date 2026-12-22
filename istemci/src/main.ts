@@ -105,7 +105,7 @@ async function odayiYenile(zorla = false) {
   if (imza === sonOda && !zorla) return;
   sonOda = imza;
   if (!ekran) {
-    ekran = new OdaEkrani(sohbet, ses, () => odayiYenile(true), () => { ekranKapat(); odayiYenile(true); });
+    ekran = new OdaEkrani(kimlik!.kullanici, sohbet, ses, () => odayiYenile(true), () => { ekranKapat(); odayiYenile(true); });
     document.body.classList.add("oyunda");
     kok.replaceChildren(ekran.kok);
   }

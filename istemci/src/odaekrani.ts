@@ -12,8 +12,8 @@ const ETKI: Record<string, string> = {
   odunluk: "Odun görevlerinin ödülü her seviyede +%10.", sifaci_cadiri: "Şifacıların çadırı; yaralıların iyileşmesi hızlanır.",
   tas_atolyesi: "Alet yapımının keşif puanı her seviyede +%10.", gozcu_kulesi: "Seferlerin riskini azaltır, baskında savunma sağlar.", elcilik: "Şef ve elçilerin çalıştığı çadır; diplomasi görevlerinin ödülü her seviyede +%10.", kisla: "Askerlerin talim yeri; talim ve devriye ödülü her seviyede +%10. Savaş gücünü belirler.",
 };
-type Cekmece = "gorev" | "sohbet" | "ses" | "kabile" | "kesif" | "sef";
-const RAY: [Cekmece, string, string][] = [["gorev", "📋", "Görevler"], ["sohbet", "💬", "Sohbet"], ["ses", "🎙", "Ses"], ["kabile", "👥", "Kabile"], ["kesif", "✨", "Keşif"], ["sef", "⚙", "Şef"]];
+type Cekmece = "gorev" | "bina" | "sohbet" | "ses" | "kabile" | "kesif" | "sef";
+const RAY: [Cekmece, string, string][] = [["gorev", "📋", "Görevler"], ["bina", "🏗", "Binalar"], ["sohbet", "💬", "Sohbet"], ["ses", "🎙", "Ses"], ["kabile", "👥", "Kabile"], ["kesif", "✨", "Keşif"], ["sef", "⚙", "Şef"]];
 
 /** Kaydırmasız, tam ekran oyun: 3D köy sahnesi ve üzerinde yüzen paneller. Bir kez kurulur, durum geldikçe güncellenir. */
 export class OdaEkrani {
@@ -31,7 +31,7 @@ export class OdaEkrani {
   private o: Oda | null = null;
   private k: Koy | null = null;
 
-  constructor(private sohbet: Sohbet, private ses: Ses, private yenile: () => Promise<void>, private odadanCik: () => void) {
+  constructor(private kimlik: string, private sohbet: Sohbet, private ses: Ses, private yenile: () => Promise<void>, private odadanCik: () => void) {
     this.sahne = new Koy3D((tur) => { this.secili = tur; this.binaYaz(); });
     const rayEl = h("nav", { sinif: "hud-ray", "aria-label": "Paneller" }, ...RAY.map(([k, simge, ad]) => {
       const d = h("button", { sinif: "ray-dugme", title: ad, "aria-label": ad, onclick: () => this.ac(this.acik === k ? null : k) }, h("span", null, simge), h("small", null, ad));
@@ -57,6 +57,7 @@ export class OdaEkrani {
     if (this.acik === "sohbet") this.icerik.replaceChildren(this.sohbet.kok);
     else if (this.acik === "ses") this.icerik.replaceChildren(this.ses.kok);
     else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
+    else if (this.acik === "bina") this.icerik.replaceChildren(k ? this.binalar(k) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "kabile") this.icerik.replaceChildren(...this.kabile(o), this.hata);
     else if (this.acik === "kesif") this.icerik.replaceChildren(k ? this.kesif(k) : h("p"), this.hata);
     else this.icerik.replaceChildren(...this.sef(o), this.hata);
@@ -75,12 +76,37 @@ export class OdaEkrani {
     const hedef = this.k.oda.yukseltHedefi === b.tur;
     this.bina.replaceChildren(h("button", { sinif: "kapat", "aria-label": "Kapat", onclick: () => { this.secili = null; this.binaYaz(); } }, "✕"),
       h("b", null, `${b.ad} · ${b.seviye ? `${b.seviye}. seviye` : "henüz kurulmadı"}`), h("p", { sinif: "not" }, ETKI[b.tur] ?? ""),
-      b.seviye >= b.maks ? h("p", { sinif: "bilgi" }, "En üst seviyede.") : this.k.oda.benSef
-        ? h("button", { sinif: "kucuk", disabled: hedef, onclick: () => this.islem("/api/sef/yukselt", { tur: b.tur }) }, hedef ? "Sıradaki yükseltme bu bina" : "Sıradaki yükseltme bu olsun")
-        : h("p", { sinif: "not" }, hedef ? "İnşaatçılar sıradaki yükseltme olarak bunu yapacak." : "Yükseltilecek binayı şef seçer."));
+      b.seviye >= b.maks ? h("p", { sinif: "bilgi" }, "En üst seviyede.")
+        : hedef ? h("p", { sinif: "bilgi" }, "Halk bunu seçti: inşaatçılara görev düştü.")
+        : h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("bina") }, "Hangi bina yapılacak? Oylamaya git"));
   }
 
   // ---------- paneller ----------
+  /** Bina oylaması: şef ya da inşaatçı açar, halk oy verir, kazanan inşaatçılara emir olur. */
+  private binalar(k: Koy): HTMLElement {
+    const o = k.oda, v = k.binaOylamasi, ben = k.uyeler.find((u) => u.ad === this.kimlik);
+    const acabilir = o.benSef || ben?.meslek === "insaatci";
+    const fark = new Date(k.sunucuSaati).getTime() - Date.now();
+    const bolum: (HTMLElement | false | null)[] = [h("h2", null, "Binalar"), h("p", { sinif: "not" }, "Hangi binanın kurulacağına ya da yükseltileceğine halk oy verir. Kazanan bina inşaatçılara emir olur.")];
+    if (o.yukseltHedefi) {
+      const ad = k.binalar.find((b) => b.tur === o.yukseltHedefi)?.ad ?? "";
+      bolum.push(h("div", { sinif: "emir" }, h("b", null, `Emir: ${ad}`), h("p", { sinif: "not" }, "Halk seçti. İnşaatçılar “Bina yükselt” görevini yapınca bina yükselir; sonra yeni oylama açılır."),
+        ben?.meslek === "insaatci" && h("button", { sinif: "kucuk", onclick: () => this.ac("gorev") }, "Görevlerime git")));
+    } else if (v?.acik) {
+      bolum.push(h("p", { sinif: "bilgi" }, "Oylama açık · kalan: ", h("b", { "data-bitis": v.kapanis, "data-fark": String(fark) }, "")),
+        h("ul", { sinif: "liste" }, ...v.secenekler.map((s) => h("li", { sinif: v.benimOyum === s.tur ? "bulundu" : "" },
+          h("span", { sinif: "kim" }, h("span", null, s.ad, h("br"), h("small", { sinif: "not" }, s.seviye ? `${s.seviye}. seviye` : "kurulmadı"))),
+          v.benimOyum ? h("small", { sinif: "not" }, `${s.oy ?? 0} oy${v.benimOyum === s.tur ? " · senin oyun" : ""}`)
+            : h("button", { sinif: "kucuk", onclick: () => this.islem("/api/bina-oylama/oy", { tur: s.tur }) }, "Oy ver")))),
+        o.benSef && h("button", { sinif: "ikincil kucuk", onclick: () => this.islem("/api/bina-oylama/kapat") }, "Oylamayı şimdi kapat"));
+    } else {
+      bolum.push(v && !v.sonuc ? h("p", { sinif: "not" }, "Son oylamada oy çıkmadı.") : null,
+        acabilir ? h("button", { onclick: () => this.islem("/api/bina-oylama/ac") }, "Bina oylaması aç") : h("p", { sinif: "not" }, "Oylamayı şef ya da inşaatçı açar."));
+    }
+    bolum.push(h("h3", null, "Köyün binaları"), h("ul", { sinif: "liste" }, ...k.binalar.map((b) => h("li", null, h("span", { sinif: "kim" }, b.ad), h("small", { sinif: "not" }, b.seviye ? "★".repeat(b.seviye) : "kurulmadı")))));
+    return h("div", { style: "display:grid;gap:12px" }, ...bolum.filter((x): x is HTMLElement => !!x));
+  }
+
   private kabile(o: Oda): HTMLElement[] {
     const sef = o.benSef;
     const uye = (u: Oda["uyeler"][number]) => {
