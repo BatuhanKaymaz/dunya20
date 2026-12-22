@@ -39,7 +39,7 @@ function ust(): HTMLElement {
     kimlik?.yonetici && h("button", { sinif: "ikincil kucuk", onclick: () => { yoneticiAcik = !yoneticiAcik; ekranKapat(); ciz(); } }, yoneticiAcik ? "Oyuna dön" : "🛠 Yönetici"),
     kimlik && h("button", { sinif: "ikincil kucuk", onclick: () => void cikisYap() }, "Çıkış"));
 }
-function sayfa(...icerik: Node[]) { kok.replaceChildren(ust(), h("main", null, ...icerik)); }
+function sayfa(...icerik: Node[]) { kok.replaceChildren(ust(), h("main", null, ...icerik, h("p", { sinif: "not", style: "text-align:center" }, h("a", { href: "/gizlilik.html", target: "_blank", rel: "noopener" }, "Gizlilik ve KVKK")))); }
 
 // ---------- giriş, kayıt, şifre sıfırlama ----------
 let sekme: "giris" | "kayit" | "sifirla" = "giris";
@@ -67,7 +67,7 @@ function girisSayfasi() {
     }, kullanici, alan("Şifre (en az 10 karakter)", "sifre", "password", { autocomplete: "new-password", minlength: "10" }),
       h("label", null, "Mesleğin ne olsun? (tercih; mesleği odanın şefi verir)",
         h("select", { name: "tercih" }, h("option", { value: "" }, "Henüz bilmiyorum"), ...ILK_CAG_MESLEKLERI.map((k) => h("option", { value: k }, MESLEKLER[k])))),
-      h("label", { sinif: "satir" }, h("input", { type: "checkbox", name: "yas", required: true }), "13 yaşından büyüğüm"), h("button", null, "Kayıt ol"));
+      h("label", { sinif: "satir" }, h("input", { type: "checkbox", name: "yas", required: true }), "13 yaşından büyüğüm"), h("p", { sinif: "not" }, "Kayıt olarak ", h("a", { href: "/gizlilik.html", target: "_blank", rel: "noopener" }, "Gizlilik ve KVKK aydınlatma metnini"), " okuduğunu kabul edersin."), h("button", null, "Kayıt ol"));
   else
     form = guvenliForm(async (f) => {
       const r = await gonder("/api/sifre-sifirla", { kullanici: f.get("kullanici"), kurtarmaKodu: f.get("kod"), yeniSifre: f.get("sifre") });

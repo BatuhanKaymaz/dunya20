@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 var b = WebApplication.CreateBuilder(args);
 var uretim = b.Environment.IsProduction();
+if (uretim && Dunya20.Web.UretimKontrolu.Hatalar(b.Configuration) is { Count: > 0 } kotu)
+    throw new InvalidOperationException("Yayın ayarları güvenli değil: " + string.Join(" | ", kotu));
 
 b.Services.AddDbContext<DunyaDb>(o => o.UseNpgsql(b.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings:Postgres ayarlanmadı.")));
@@ -66,7 +68,7 @@ b.Services.AddRateLimiter(o =>
 var app = b.Build();
 
 // Proxy arkasında (Render) gerçek istemci IP'si için; yalnızca ayar açıkça açılırsa güvenilir.
-if (b.Configuration.GetValue("GuvenilirProxy", false))
+if (b.Configuration.GetValue("GuvenilirProxy", uretim))   // Render gibi proxy arkasında gerçek IP için; yayında varsayılan açık
 {
     var fh = new ForwardedHeadersOptions { ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto, ForwardLimit = 1 };
     fh.KnownNetworks.Clear(); fh.KnownProxies.Clear();

@@ -9,6 +9,7 @@ public record SikayetIstegi(string? Hedef, string? Neden, long? MesajId);
 public record SikayetKapatIstegi(int Id, string? Karar);
 public record EngelIstegi(string? Hedef, string? Sebep, int Saat);
 public record DuyuruIstegi(string? Metin);
+public record HesapSilIstegi(string? Sifre);
 
 /// <summary>Ayarlardan gelen site yöneticisi kullanıcı adları (Yonetici:Adlar). Hesapları açılışta ayarlanan şifreyle oluşturulur; bu adlar kayıt olunamaz.</summary>
 public sealed class YoneticiListesi(IConfiguration c)
@@ -27,6 +28,25 @@ public static class YoneticiUclari
 
         app.MapGet("/api/duyuru", async (YoneticiKurallari y) => Results.Ok(new { metin = await y.DuyuruAsync() }));
         app.MapPost("/api/sikayet", async (SikayetIstegi i, HttpContext h, YoneticiKurallari y) => Cevap(await y.SikayetEtAsync(Kim(h), i.Hedef, i.Neden, i.MesajId))).RequireAuthorization().RequireRateLimiting("api");
+
+        app.MapPost("/api/hesap-sil", async (HesapSilIstegi i, HttpContext h, UserManager<Kullanici> um, SignInManager<Kullanici> sm, YoneticiKurallari y, YoneticiListesi yl, SohbetBaglantilari t, ISesYonetimi ses, DunyaDb db) =>
+        {
+            var k = await um.GetUserAsync(h.User);
+            if (k is null) return Results.Unauthorized();
+            if (yl.Mi(k.UserName)) return Results.BadRequest(new { hata = "Yönetici hesabı buradan silinemez." });
+            if ((i.Sifre ?? "").Length > 128 || !await um.CheckPasswordAsync(k, i.Sifre ?? ""))
+            {
+                await um.AccessFailedAsync(k);                                      // yanlış şifre girişteki gibi sayılır (kilitlenme)
+                return Results.Json(new { hata = "Şifre yanlış." }, statusCode: 403);
+            }
+            int? odaId = await db.Oyuncular.Where(x => x.Id == k.Id).Select(x => x.OdaId).SingleOrDefaultAsync();
+            var s = await y.HesapSilAsync(k.Id);
+            if (!s.Tamam) return Cevap(s);
+            await t.KoparAsync(k.Id); if (odaId is { } o) await ses.CikarAsync(o, k.Id);
+            await sm.SignOutAsync();
+            var sil = await um.DeleteAsync(k);
+            return sil.Succeeded ? Results.Ok() : Results.Json(new { hata = "Hesap silinemedi." }, statusCode: 500);
+        }).RequireAuthorization().RequireRateLimiting("kimlik");
 
         var g = app.MapGroup("/api/yonetici").RequireAuthorization("Yonetici").RequireRateLimiting("api");
         g.MapGet("/sikayetler", async (YoneticiKurallari y) => Results.Ok(await y.SikayetleriAsync()));

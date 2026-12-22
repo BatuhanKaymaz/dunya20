@@ -214,6 +214,20 @@ export class OdaEkrani {
         h("button", { onclick: () => this.islem("/api/diplomasi/takas", { hedef: Number((hedefSec as HTMLSelectElement).value), verTur: (verTur as HTMLSelectElement).value, verMiktar: Number((verMik as HTMLInputElement).value), isteTur: (isteTur as HTMLSelectElement).value, isteMiktar: Number((isteMik as HTMLInputElement).value) }) }, "Takas teklif et")) : null);
   }
 
+  /// <summary>KVKK: hesabı ve kişisel verileri kalıcı olarak silme (şifre ve onay ister).</summary>
+  private hesapSil(): HTMLElement {
+    const sifre = h("input", { type: "password", autocomplete: "current-password", maxlength: "128", "aria-label": "Şifren" }), onay = h("input", { type: "checkbox" }), hata = h("p", { sinif: "hata", role: "alert" });
+    return h("details", null, h("summary", null, "Hesabımı sil"),
+      h("p", { sinif: "not" }, "Hesabın, mesajların ve kişisel verilerin kalıcı olarak silinir; geri alınamaz. Şefsen şeflik sıradaki üyeye geçer, yalnızsan kabilen kapanır. Ayrıntı: ", h("a", { href: "/gizlilik.html", target: "_blank", rel: "noopener" }, "Gizlilik ve KVKK")),
+      h("label", null, "Şifren", sifre), h("label", { sinif: "satir" }, onay, "Hesabımın kalıcı olarak silinmesini istiyorum"), hata,
+      h("button", { sinif: "ikincil", onclick: async () => {
+        if (!(onay as HTMLInputElement).checked) { hata.textContent = "Onay kutusunu işaretle."; return; }
+        const r = await gonder("/api/hesap-sil", { sifre: (sifre as HTMLInputElement).value });
+        if (!r.ok) { hata.textContent = r.veri?.hata ?? "Silinemedi."; return; }
+        this.cikis();
+      } }, "Hesabımı kalıcı olarak sil"));
+  }
+
   private kesif(k: Koy): HTMLElement {
     const v = k.kesifOylamasi, ben = k.uyeler.find((u) => u.ad === this.kimlik), fark = new Date(k.sunucuSaati).getTime() - Date.now();
     const acabilir = k.oda.benSef || ben?.meslek === "tasusta";
@@ -245,6 +259,7 @@ export class OdaEkrani {
       o.benSef && digerleri.length > 0 && h("details", null, h("summary", null, "Şefliği devret"), h("label", null, "Yeni şef", devret), h("label", { sinif: "satir" }, onay, "Şefliği bırakıyorum"),
         h("button", { sinif: "ikincil", onclick: () => { if ((onay as HTMLInputElement).checked) this.islem("/api/sef/devret", { hedef: (devret as HTMLSelectElement).value }); } }, "Devret")),
       h("button", { sinif: "ikincil", onclick: () => this.cikis() }, "Hesaptan çık"),
+      this.hesapSil(),
       h("button", { sinif: "ikincil", onclick: async () => { const r = await gonder("/api/oda/ayril"); if (!r.ok) this.hata.textContent = r.veri?.hata ?? "Yapılamadı."; else this.odadanCik(); } }, o.benSef ? "Odadan ayrıl (yalnızsan oda kapanır)" : "Odadan ayrıl"),
     ];
     return parca.filter((x): x is HTMLElement => !!x);

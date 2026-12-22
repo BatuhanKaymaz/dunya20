@@ -98,6 +98,31 @@ public sealed class YoneticiKurallari(DunyaDb db, TimeProvider saat)
         o.OdaId = null; o.Meslek = Meslekler.Cirak; o.Susturuldu = false; o.Ustalik = 0;
     }
 
+    // ---------- hesap silme (KVKK: kişisel verilerin silinmesi) ----------
+    /// <summary>Oyuncunun kişisel verilerini siler: odadan çıkarır (şefse devreder), mesajlarını, görevlerini, oylarını, şikâyetlerini siler, adını kronikten arındırır. Kimlik kaydını uç nokta siler.</summary>
+    public async Task<Sonuc> HesapSilAsync(Guid kim)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var ad = await db.Users.Where(u => u.Id == kim).Select(u => u.UserName).SingleOrDefaultAsync();
+        if (ad is null) return Sonuc.Hatali(404, "Hesap bulunamadı.");
+        var odaId = await db.Oyuncular.Where(x => x.Id == kim).Select(x => x.OdaId).SingleOrDefaultAsync();
+        await OdadanCikar(kim);
+        await db.SaveChangesAsync();                                                     // ayrılma kaydı yazıldı; aşağıda ad temizlenecek
+        if (odaId is { } oda)
+        {
+            var desen = "(^|[^a-z0-9_.])" + ad.Replace(".", "\\.") + "([^a-z0-9_.]|$)";
+            await db.Database.ExecuteSqlAsync($"""UPDATE "Kronikler" SET "Metin" = regexp_replace("Metin", {desen}, '\1silinmiş-hesap\2', 'g') WHERE "OdaId" = {oda}""");
+        }
+        await db.Mesajlar.Where(m => m.OyuncuId == kim).ExecuteDeleteAsync();
+        await db.Gorevler.Where(g => g.OyuncuId == kim).ExecuteDeleteAsync();
+        await db.BinaOylari.Where(o => o.OyuncuId == kim).ExecuteDeleteAsync();
+        await db.Sikayetler.Where(s => s.Kimden == kim || s.Hedef == kim).ExecuteDeleteAsync();
+        await db.Oyuncular.Where(o => o.Id == kim).ExecuteDeleteAsync();
+        await tx.CommitAsync();
+        db.ChangeTracker.Clear();                                                        // silinen satırlar takipte kalmasın (kimlik kaydı silinirken çakışır)
+        return Sonuc.Ok;
+    }
+
     // ---------- duyuru ----------
     public async Task<string?> DuyuruAsync() => await db.Duyurular.AsNoTracking().Where(x => x.Id == 1).Select(x => x.Metin).FirstOrDefaultAsync();
 

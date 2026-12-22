@@ -1,12 +1,33 @@
 import { al, gonder } from "./api";
 import { h } from "./h";
 
-/** Bir oyuncuyu (isteğe bağlı bir mesajıyla) yöneticilere şikâyet eder. */
-export async function sikayetEt(hedef: string, mesajId?: number) {
-  const neden = window.prompt(`@${hedef} için şikâyet nedeni (3–300 karakter):`);
-  if (neden === null) return;
-  const r = await gonder("/api/sikayet", { hedef, neden, mesajId });
-  window.alert(r.ok ? "Şikâyetin yöneticilere iletildi." : r.veri?.hata ?? "Gönderilemedi.");
+/** Bir oyuncuyu (isteğe bağlı bir mesajıyla) yöneticilere şikâyet eder: neden seçilir, istenirse açıklama yazılır. */
+export function sikayetEt(hedef: string, mesajId?: number): Promise<void> {
+  return new Promise((bitti) => {
+    const nedenler = ["Hakaret ya da küfür", "Taciz", "Spam", "Hile", "Uygunsuz içerik", "Diğer"];
+    let secim = nedenler[0]!;
+    const detay = h("textarea", { rows: "3", maxlength: "250", placeholder: "Ek açıklama (isteğe bağlı)", "aria-label": "Ek açıklama" });
+    const hata = h("p", { sinif: "hata", role: "alert" });
+    const chips = nedenler.map((n) => h("button", { type: "button", sinif: "gorev-sec" + (n === secim ? " secili" : ""), "aria-pressed": String(n === secim),
+      onclick: () => { secim = n; chips.forEach((c) => { const ac = c.dataset.neden === n; c.classList.toggle("secili", ac); c.setAttribute("aria-pressed", String(ac)); }); } }, n));
+    chips.forEach((c, i) => (c.dataset.neden = nedenler[i]!));
+    const kapat = () => { document.removeEventListener("keydown", tus); perde.remove(); bitti(); };
+    const tus = (e: KeyboardEvent) => { if (e.key === "Escape") kapat(); };
+    const gonderDugme = h("button", { onclick: async () => {
+      gonderDugme.disabled = true;
+      const ek = detay.value.trim(), neden = ek ? `${secim}: ${ek}` : secim;
+      const r = await gonder("/api/sikayet", { hedef, neden, mesajId });
+      if (!r.ok) { hata.textContent = r.veri?.hata ?? "Gönderilemedi."; gonderDugme.disabled = false; return; }
+      kutu.replaceChildren(h("h2", null, "✅ İletildi"), h("p", { sinif: "not" }, "Şikâyetin yöneticilere ulaştı. İncelenecek; teşekkürler."), h("button", { onclick: kapat }, "Tamam"));
+    } }, "Gönder");
+    const kutu = h("div", { sinif: "mini-kutu", role: "dialog", "aria-modal": "true", "aria-label": `@${hedef} şikâyeti` },
+      h("h2", null, `@${hedef} şikâyeti`), h("p", { sinif: "not" }, "Neden şikâyet ediyorsun? Yöneticiler inceleyip karar verir. Yanlış şikâyetler hesabına zarar verebilir."),
+      h("div", { sinif: "sik-nedenler" }, ...chips), detay, hata, h("div", { sinif: "sefsatir" }, gonderDugme, h("button", { sinif: "ikincil kucuk", onclick: kapat }, "Vazgeç")));
+    const perde = h("div", { sinif: "mini-perde", onclick: (e) => { if (e.target === perde) kapat(); } }, kutu);
+    document.addEventListener("keydown", tus);
+    document.body.append(perde);
+    chips[0]!.focus();
+  });
 }
 
 /** Site duyurusu: tüm ekranların üstünde ince bir şerit; dakikada bir yenilenir. */

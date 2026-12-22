@@ -1,0 +1,22 @@
+# Render Blueprint: sırlar (sync: false) Render panelinden elle girilir, bu dosyada yer almaz.
+services:
+  - type: web
+    name: dunya20
+    runtime: docker
+    plan: starter
+    healthCheckPath: /
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__Postgres
+        sync: false
+      - key: Yonetici__Adlar__0
+        sync: false
+      - key: Yonetici__Sifre
+        sync: false
+      - key: LiveKit__Url
+        sync: false
+      - key: LiveKit__ApiKey
+        sync: false
+      - key: LiveKit__ApiSecret
+        sync: false

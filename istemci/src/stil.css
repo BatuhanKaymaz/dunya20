@@ -181,3 +181,4 @@ body.oyunda header,body.oyunda main{display:none}
 textarea{width:100%;min-height:70px;font:inherit;border-radius:14px;padding:10px 14px;background:rgba(255,255,255,.06);color:var(--ink);border:1px solid var(--line)}
 body.duyurulu .oyun{top:34px}
 body.duyurulu header{top:34px}
+.sik-nedenler{display:grid;grid-template-columns:1fr 1fr;gap:6px}
