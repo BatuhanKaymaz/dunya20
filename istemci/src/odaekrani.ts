@@ -26,6 +26,7 @@ export class OdaEkrani {
   private cekmece = h("aside", { sinif: "cekmece", hidden: true });
   private icerik = h("div", { sinif: "cekmece-ic" });
   private rayDugme = new Map<Cekmece, HTMLButtonElement>();
+  private sefYazi: HTMLElement | null = null;
   private hata = h("p", { sinif: "hata", role: "alert" });
   private acik: Cekmece | null = null;
   private ekipSecim: Record<string, string> = {};
@@ -36,7 +37,8 @@ export class OdaEkrani {
   constructor(private kimlik: string, private sohbet: Sohbet, private ses: Ses, private yenile: () => Promise<void>, private odadanCik: () => void) {
     this.sahne = new Koy3D((tur) => { this.secili = tur; this.binaYaz(); });
     const rayEl = h("nav", { sinif: "hud-ray", "aria-label": "Paneller" }, ...RAY.map(([k, simge, ad]) => {
-      const d = h("button", { sinif: "ray-dugme", title: ad, "aria-label": ad, onclick: () => this.ac(this.acik === k ? null : k) }, h("span", null, simge), h("small", null, ad));
+      const yazi = h("small", null, ad), d = h("button", { sinif: "ray-dugme", title: ad, "aria-label": ad, onclick: () => this.ac(this.acik === k ? null : k) }, h("span", null, simge), yazi);
+      if (k === "sef") this.sefYazi = yazi;
       this.rayDugme.set(k, d); return d;
     }));
     const kapat = h("button", { sinif: "kapat", "aria-label": "Paneli kapat", onclick: () => this.ac(null) }, "✕");
@@ -196,6 +198,7 @@ export class OdaEkrani {
   // ---------- durum geldikçe ----------
   guncelle(o: Oda, k: Koy | null) {
     this.o = o; this.k = k;
+    if (this.sefYazi) { const y = o.benSef ? "Şef" : "Ayarlar"; this.sefYazi.textContent = y; this.rayDugme.get("sef")?.setAttribute("aria-label", y); this.rayDugme.get("sef")?.setAttribute("title", y); }
     this.kok.dataset.cag = k?.oda.cag ?? "cag1";
     const kd = k?.oda;
     const cip = (simge: string, ad: string, deger: number | string, az = false) => h("span", { sinif: "ambar" + (az ? " az" : ""), title: ad }, simge, " ", h("b", null, deger));
