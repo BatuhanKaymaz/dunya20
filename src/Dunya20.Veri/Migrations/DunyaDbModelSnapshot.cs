@@ -337,6 +337,13 @@ namespace Dunya20.Veri.Migrations
                     b.Property<decimal>("Odun")
                         .HasColumnType("numeric");
 
+                    b.Property<int>("OlaySezonu")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<string[]>("Olaylar")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<DateTimeOffset>("Olusturma")
                         .HasColumnType("timestamp with time zone");
 

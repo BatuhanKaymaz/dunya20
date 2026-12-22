@@ -10,11 +10,23 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
     TimeSpan YilSuresi => TimeSpan.FromHours(double.TryParse(ayar["Oyun:YilSaati"], System.Globalization.CultureInfo.InvariantCulture, out var sa) && sa > 0 ? sa : 168);
     public const int KisiBasiYiyecek = 25, KisiBasiOdun = 8, EnCokGecikmisYil = 4;
 
+    /// <summary>Gizli olaylar: sezonun belirli yılında, olasılıkla çıkar. Olasılıklar söylenir, sonuçlar söylenmez.</summary>
+    public static readonly (string Kod, string Ad, int Yil, double Ihtimal)[] OlayTablosu = [("sertkis", "Sert kış", 3, 0.6), ("kuraklik", "Kuraklık", 6, 0.4), ("salgin", "Salgın", 8, 0.25)];
+    static int SezonYili(int yil) => (yil - 1) % 10 + 1;                                   // sezon = 10 yıl
+    static bool OlayVar(Oda o, string kod) => o.Olaylar.Contains(kod) && OlayTablosu.First(x => x.Kod == kod).Yil == SezonYili(o.Yil);
+    void OlayAt(Oda o)
+    {
+        var sezon = (o.Yil - 1) / 10;
+        if (o.OlaySezonu == sezon) return;
+        o.OlaySezonu = sezon; o.Olaylar = [.. OlayTablosu.Where(x => zar.Sonraki() < x.Ihtimal).Select(x => x.Kod)];
+    }
+
     public const int GunlukHak = 2, MaxSeviye = 3, CagPuani = 300;
     public const decimal DanismaPuani = 2, ToplantiPuani = 6;
     public static readonly TimeSpan ToplantiBekleme = TimeSpan.FromHours(7), EkipEmriBekleme = TimeSpan.FromHours(7);
     static readonly TimeSpan Gun = TimeSpan.FromHours(24), MiniEnAz = TimeSpan.FromSeconds(3);
 
+    Task<string> Ad(Guid id) => db.Users.Where(u => u.Id == id).Select(u => u.UserName!).SingleAsync();
     Task KilitleOyuncu(Guid id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Oyuncular" WHERE "Id" = {id} FOR UPDATE""");
     Task KilitleOda(int id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Odalar" WHERE "Id" = {id} FOR UPDATE""");
     void Yaz(int odaId, string metin) => db.Kronikler.Add(new Kronik { OdaId = odaId, Metin = metin, Zaman = saat.GetUtcNow() });
@@ -48,6 +60,8 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
     {
         var t = GorevTanimlari.Bul(kod);
         if (t is null) return Sonuc.Hatali(404, "Böyle bir görev yok.");
+        if (o.Durum == "ata") return Sonuc.Hatali(409, "Ata ruhusun: ertesi yıl yeni doğan olarak döneceksin.");
+        if (o.Durum == "hasta") return Sonuc.Hatali(409, "Hastasın: bir şifacının tedavisini bekle.");
         if (!GorevTanimlari.Mesleginki(o.Meslek).Any(g => g.Kod == t.Kod)) return Sonuc.Hatali(403, "Bu görev mesleğine ait değil.");
         if (t.Kesif is { } k && !oda.Kesifler.Contains(k)) return Sonuc.Hatali(409, $"Önce {Kesifler.Bul(k)!.Ad} keşfedilmeli.");
         if (t.Seviye > Ustalik.Seviye(o.Ustalik)) return Sonuc.Hatali(409, $"Ustalık {t.Seviye}. seviye gerekir.");
@@ -122,17 +136,47 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         await KilitleOda(odaId);
         var oda = await db.Odalar.SingleOrDefaultAsync(x => x.Id == odaId);
         if (oda is null) return;
-        if (oda.YilBaslangic is not { } baslangic) { oda.YilBaslangic = simdi; await db.SaveChangesAsync(); await tx.CommitAsync(); return; }
-        var halk = await db.Oyuncular.CountAsync(x => x.OdaId == odaId);
+        if (oda.YilBaslangic is not { } baslangic) { oda.YilBaslangic = simdi; OlayAt(oda); await db.SaveChangesAsync(); await tx.CommitAsync(); return; }
         for (var n = 0; n < EnCokGecikmisYil && simdi - baslangic >= YilSuresi; n++)
         {
             baslangic += YilSuresi;
-            var gerekenY = halk * KisiBasiYiyecek; var gerekenO = halk * KisiBasiOdun;
-            var aclik = oda.Yiyecek < gerekenY; var soguk = oda.Odun < gerekenO;
+            OlayAt(oda);
+            var uyeler = await db.Oyuncular.Where(x => x.OdaId == odaId).OrderBy(x => x.Id).ToListAsync();
+            var eskiAtalar = uyeler.Where(x => x.Durum == "ata").ToList();
+            var yasayan = uyeler.Where(x => x.Durum != "ata").ToList();
+            var halk = yasayan.Count;
+            var gerekenY = halk * KisiBasiYiyecek; var gerekenO = halk * KisiBasiOdun * (OlayVar(oda, "sertkis") ? 1.6m : 1m);
+            var aclikMik = Math.Max(0, gerekenY - oda.Yiyecek); var sogukMik = Math.Max(0, gerekenO - oda.Odun);
+            var aclik = aclikMik > 0; var soguk = sogukMik > 0;
             oda.Yiyecek = Math.Max(0, oda.Yiyecek - gerekenY); oda.Odun = Math.Max(0, oda.Odun - gerekenO);
             decimal moral = aclik ? -12 : oda.Yiyecek >= gerekenY ? 3 : -1;            // açlık −12, stok rahat +3, kıt −1
             moral += soguk ? -6 : 2;                                                    // ateş yeterli +2, yetersiz −6
             if (halk > 0) moral -= Math.Max(0, halk - oda.Barinak) / (decimal)halk * 40;   // barınaksız oranı
+            // ölümler: tedavisiz hastalar, sonra kıtlıktan kayıplar (şef ölmez; en çok %20)
+            var adaylar = yasayan.Where(x => x.Id != oda.SefId).ToList();
+            var olenler = adaylar.Where(x => x.Durum == "hasta").ToList();
+            var kayip = (int)Math.Round(aclikMik / 50 + sogukMik / 24, MidpointRounding.AwayFromZero);
+            kayip = Math.Min(kayip, (int)Math.Ceiling(adaylar.Count * 0.2));
+            olenler.AddRange(adaylar.Where(x => !olenler.Contains(x)).OrderBy(_ => zar.Sonraki()).Take(kayip));
+            foreach (var o in olenler)
+            {
+                o.Durum = "ata"; db.Gorevler.RemoveRange(db.Gorevler.Where(g => g.OyuncuId == o.Id && !g.Toplandi));
+                Yaz(odaId, $"{await Ad(o.Id)} yaşamını yitirdi; ata ruhu oldu.");
+                moral -= 2;
+            }
+            // salgın: yaşayanların %25'i hasta olur (şifacılar tedavi eder)
+            if (OlayVar(oda, "salgin"))
+            {
+                var saglam = yasayan.Where(x => x.Id != oda.SefId && x.Durum == "yasiyor").ToList();
+                foreach (var o in saglam.OrderBy(_ => zar.Sonraki()).Take((int)Math.Ceiling(saglam.Count * 0.25))) o.Durum = "hasta";
+                Yaz(odaId, "Kabilede hastalık yayıldı! Şifacılar tedaviye çağrılıyor.");
+            }
+            // doğum: geçen yılın ata ruhları yeni doğan olarak döner
+            foreach (var o in eskiAtalar)
+            {
+                o.Durum = "yasiyor"; o.Meslek = Meslekler.Cirak; o.Ustalik = 0; o.MeslekDegisimi = null;
+                Yaz(odaId, $"{await Ad(o.Id)} yeni doğan olarak döndü; şef ona meslek verecek.");
+            }
             oda.Moral = Math.Clamp(oda.Moral + moral, 0, 100);
             oda.Suru = Math.Min(1m, oda.Suru + 0.08m);                                  // sürü yılda biraz toparlanır
             Yaz(odaId, $"{oda.Yil}. yıl kapandı: {(aclik ? "KITLIK! " : "")}{(soguk ? "Odun yetmedi. " : "")}yiyecek {oda.Yiyecek:0}, odun {oda.Odun:0}, moral {oda.Moral:0}.");
@@ -187,7 +231,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         var halk = await db.Oyuncular.CountAsync(x => x.OdaId == oda.Id);
         var eskiSeviye = Ustalik.Seviye(oy.Ustalik);
         var cagri = Cagri(oda, halk, t.OdulTuru);
-        var carpan = (1m + Seviye(binalar, t.Bina) * 0.10m) * (oda.Moral < 35 ? 0.85m : 1m) * Ustalik.Carpan(eskiSeviye) * (1m + g.Bonus) * (cagri ? 2m : 1m);
+        var carpan = (1m + Seviye(binalar, t.Bina) * 0.10m) * (oda.Moral < 35 ? 0.85m : 1m) * Ustalik.Carpan(eskiSeviye) * (1m + g.Bonus) * (cagri ? 2m : 1m) * (OlayVar(oda, "kuraklik") ? t.Meslek switch { "toplayici" => 0.5m, "ciftci" => 0.6m, _ => 1m } : 1m);
         decimal uretim = 0;
         switch (t.OdulTuru)
         {
@@ -225,6 +269,11 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (g.Kod == "bina_yukselt") oda.YukseltHedefi = null;     // emir yerine getirildi; sıradaki bina için yeni oylama gerekir
         CagKontrol(oda);
         g.Toplandi = true;
+        if (t.Kod is "yara_sar" or "ilac_kaynat")                                      // şifacı hastaları iyileştirir
+        {
+            foreach (var hasta in await db.Oyuncular.Where(x => x.OdaId == oda.Id && x.Durum == "hasta").OrderBy(x => x.Id).Take(t.Kod == "ilac_kaynat" ? 3 : 1).ToListAsync())
+            { hasta.Durum = "yasiyor"; Yaz(oda.Id, $"{await Ad(hasta.Id)} iyileşti."); }
+        }
         if (GorevTanimlari.Mesleginki(oy.Meslek).Any(x => x.Kod == t.Kod)) oy.Ustalik += Ustalik.GorevPuani(t.Saat);   // eski mesleğin işi yeni mesleğe puan yazmaz
         var yeniSeviye = Ustalik.Seviye(oy.Ustalik);
         if (yeniSeviye > eskiSeviye) Yaz(oda.Id, $"{ad} artık {Ustalik.Unvan(oy.Meslek, yeniSeviye)}!");
@@ -308,7 +357,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             .Join(db.Users, g => g.OyuncuId, u => u.Id, (g, u) => new { g.OyuncuId, g.Kod, g.Bitis, g.Bonus, g.MiniOynandi, g.SefVerdi, Ad = u.UserName! }).ToListAsync();
         acik = [.. acik.Where(a => GorevTanimlari.Bul(a.Kod) is not null)];   // katalogdan kalkmış eski görevler ekranı bozmasın
         var uyeler = await db.Oyuncular.AsNoTracking().Where(x => x.OdaId == odaId)
-            .Join(db.Users, x => x.Id, u => u.Id, (x, u) => new { x.Id, x.Meslek, x.Ustalik, Ad = u.UserName! }).ToListAsync();
+            .Join(db.Users, x => x.Id, u => u.Id, (x, u) => new { x.Id, x.Meslek, x.Ustalik, x.Durum, Ad = u.UserName! }).ToListAsync();
         var simdi = saat.GetUtcNow();
         var kullanilan = await db.Gorevler.CountAsync(g => g.OyuncuId == kim && g.Baslangic > simdi - Gun);
         var benim = acik.FirstOrDefault(a => a.OyuncuId == kim);
@@ -329,14 +378,15 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
+            olasiliklar = OlayTablosu.Where(x => x.Yil >= SezonYili(oda.Yil)).Select(x => new { yil = x.Yil, ad = x.Ad, olasilik = (int)(x.Ihtimal * 100) }),
             ben = new
             {
-                meslek = o.Meslek,
+                meslek = o.Meslek, durum = o.Durum,
                 ustalik = new { puan = benimUstalik, seviye = benimSeviye, sonraki = Ustalik.Sonraki(benimUstalik), onceki = Ustalik.Esikler[benimSeviye - 1], unvan = Ustalik.Unvan(o.Meslek, benimSeviye), minioyun = MiniOyunlar.Turler.GetValueOrDefault(o.Meslek) },
             },
             cagrilar,
             katki = katki.Select(x => new { ad = uyeler.FirstOrDefault(u => u.Id == x.Id)?.Ad, sayi = x.Sayi }).Where(x => x.ad is not null),
-            uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek, seviye = Ustalik.Seviye(u.Ustalik), unvan = Ustalik.Unvan(u.Meslek, Ustalik.Seviye(u.Ustalik)) }),
+            uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek, durum = u.Durum, seviye = Ustalik.Seviye(u.Ustalik), unvan = Ustalik.Unvan(u.Meslek, Ustalik.Seviye(u.Ustalik)) }),
             meslekler = Meslekler.Katalog.Where(m => m.Cag <= Meslekler.CagSirasi(oda.Cag)).Select(m => new { kod = m.Kod, ad = m.Ad, cag = m.Cag }),
             ekipSecenekleri = oda.SefId != kim ? [] : uyeler.Where(u => u.Meslek != Meslekler.Sef).GroupBy(u => u.Meslek).Select(gr => new
             {

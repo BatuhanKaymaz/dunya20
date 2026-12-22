@@ -7,13 +7,14 @@ export type Koy = {
   oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null; ekipEmriHazir: boolean; ekipEmriBitis: string | null; yilBitis: string | null };
   binalar: { tur: string; ad: string; seviye: number; maks: number }[];
   ekipSecenekleri: { meslek: string; kisi: number; gorevler: { kod: string; ad: string; saat: number; seviye: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null }[] }[];
-  ben: { meslek: string; ustalik: { puan: number; seviye: number; sonraki: number | null; onceki: number; unvan: string; minioyun: string | null } };
+  ben: { meslek: string; durum: string; ustalik: { puan: number; seviye: number; sonraki: number | null; onceki: number; unvan: string; minioyun: string | null } };
+  olasiliklar: { yil: number; ad: string; olasilik: number }[];
   cagrilar: { tur: string; mesaj: string }[];
   katki: { ad: string; sayi: number }[];
   kesifAgaci: { kod: string; ad: string; bedel: number; onKosul: string | null; etki: string; yapildi: boolean }[];
   gorevler: Gorev[]; acikGorev: Acik; kalanHak: number; sunucuSaati: string;
   calisanlar: { ad: string; gorev: string; bitis: string; meslek: string }[];
-  uyeler: { ad: string; meslek: string; seviye: number; unvan: string }[];
+  uyeler: { ad: string; meslek: string; durum: string; seviye: number; unvan: string }[];
   meslekler: { kod: string; ad: string; cag: number }[];
   binaOylamasi: { id: number; acik: boolean; kapanis: string; sonuc: string | null; benimOyum: string | null; secenekler: { tur: string; ad: string; seviye: number; oy: number | null }[] } | null;
 };
@@ -52,10 +53,13 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
     h("div", null, h("b", null, g.ad), h("small", { sinif: "not" }, ` · ${g.saat} saat`), g.cagri && !g.kilit ? h("span", { sinif: "rozet" }, "⚡ çift ödül") : null, h("p", { sinif: "not" }, g.aciklama),
       h("p", { sinif: "odul" }, g.kod === "bina_yukselt" ? `Emir: ${k.binalar.find((b) => b.tur === k.oda.yukseltHedefi)?.ad ?? "halk oylamasıyla belirlenir"} +1 seviye` : `Ödül: ${g.miktar ? g.miktar + " " : ""}${ODUL[g.odul] ?? g.odul}`, g.bedel ? ` · Bedel: ${g.bedelMiktar} ${BEDEL[g.bedel] ?? g.bedel}` : "")),
     g.kilit ? h("small", { sinif: "not" }, "🔒 " + g.kilit) : h("button", { sinif: "kucuk", disabled: !!acik || k.kalanHak === 0, onclick: git("/api/gorev/basla", { kod: g.kod }) }, "Başlat"))));
-  return h("section", { sinif: "panel" }, h("h2", null, "Görevim"), ustalik,
+  const durum = k.ben.durum === "ata" ? h("div", { sinif: "cagri", role: "status" }, "👻 Ata ruhusun: görev yapamaz, oy veremezsin ama sohbet edebilirsin. Ertesi yıl yeni doğan olarak döneceksin.")
+    : k.ben.durum === "hasta" ? h("div", { sinif: "cagri", role: "status" }, "🤒 Hastasın: bir şifacının tedavisini bekle. Tedavi edilmezsen bir sonraki yıl sonunda ölürsün.") : null;
+  const tehlike = k.olasiliklar.length ? h("div", null, h("h3", null, "Yaklaşan tehlikeler"), h("ul", { sinif: "liste" }, ...k.olasiliklar.map((o) => h("li", null, h("span", { sinif: "kim" }, `${o.yil}. yıl · ${o.ad}`), h("small", { sinif: "not" }, `ihtimal %${o.olasilik}`))))) : null;
+  return h("section", { sinif: "panel" }, h("h2", null, "Görevim"), durum, ustalik,
     ...k.cagrilar.map((c) => h("div", { sinif: "cagri", role: "status" }, "⚡ " + c.mesaj)),
     h("p", { sinif: "not" }, "Kalan hakkın: ", h("b", null, "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))), " (günde 2 görev)"), ust, liste,
-    k.katki.length ? h("div", null, h("h3", null, "Bu haftanın emektarları"), h("ul", { sinif: "liste" }, ...k.katki.map((x, i) => h("li", null, h("span", { sinif: "kim" }, `${["🥇", "🥈", "🥉"][i] ?? "•"} @${x.ad}`), h("small", { sinif: "not" }, `${x.sayi} görev`))))) : null);
+    k.katki.length ? h("div", null, h("h3", null, "Bu haftanın emektarları"), h("ul", { sinif: "liste" }, ...k.katki.map((x, i) => h("li", null, h("span", { sinif: "kim" }, `${["🥇", "🥈", "🥉"][i] ?? "•"} @${x.ad}`), h("small", { sinif: "not" }, `${x.sayi} görev`))))) : null, tehlike);
 }
 
 /** Geri sayımlar her saniye yalnızca metni günceller; ekran yeniden çizilmez. */

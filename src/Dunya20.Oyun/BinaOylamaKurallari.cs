@@ -45,6 +45,7 @@ public sealed class BinaOylamaKurallari(DunyaDb db, TimeProvider saat)
     {
         var o = await db.Oyuncular.SingleAsync(x => x.Id == kim);
         if (o.OdaId is not { } odaId) return (Sonuc.Hatali(404, "Bir odada değilsin."), null, null);
+        if (o.Durum == "ata") return (Sonuc.Hatali(403, "Ata ruhları bu yıl oy veremez."), null, null);
         await KilitleOda(odaId);
         return (null, o, await db.Odalar.SingleAsync(x => x.Id == odaId));
     }

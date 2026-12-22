@@ -79,6 +79,10 @@ public class Oda
     public DateTimeOffset? SonEkipEmri { get; set; }
     /// <summary>Mevcut oyun yılının başladığı an; ilk köy görünümünde başlar.</summary>
     public DateTimeOffset? YilBaslangic { get; set; }
+    /// <summary>Bu sezon için zar atılan gizli olaylar (sertkis, kuraklik, salgin); sonuç oyunculara söylenmez.</summary>
+    public string[] Olaylar { get; set; } = [];
+    /// <summary>Olayların hangi sezon için atıldığı (her 10 yılda bir yeni sezon); -1 = henüz atılmadı.</summary>
+    public int OlaySezonu { get; set; } = -1;
     /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
     public decimal UretimSayaci { get; set; }
     public List<string> Kesifler { get; set; } = [];

@@ -487,7 +487,7 @@ public class GorevTestleri(Uygulama uyg)
         uyg.Saat.Advance(TimeSpan.FromHours(170));
         var k = await Koyum(c);
         Assert.Equal(0, Say(k, "yiyecek"));
-        Assert.Equal(52, Say(k, "moral"));                                            // 70 − 12 (açlık) − 6 (ateş yetersiz)
+        Assert.Equal(50, Say(k, "moral"));                                            // 70 − 12 (açlık) − 6 (ateş yetersiz) − 2 (bir kayıp)
     }
 
     [Fact]
@@ -500,6 +500,98 @@ public class GorevTestleri(Uygulama uyg)
         var k = await Koyum(c);
         Assert.Equal(4, k.GetProperty("yil").GetInt32());                             // 1 + 3 gecikmiş yıl
         Assert.Equal(1000 - 3 * 50, Say(k, "yiyecek"));
+    }
+
+    // ---------- ölüm, ata ruhu, doğum, gizli olaylar ----------
+    static async Task<JsonElement[]> Uyeler(HttpClient c) => (await (await c.GetAsync("/api/koy")).Json()).GetProperty("uyeler").EnumerateArray().ToArray();
+    static string Durumu(JsonElement[] l, string ad) => l.Single(u => u.GetProperty("ad").GetString() == ad).GetProperty("durum").GetString()!;
+
+    [Fact]
+    public async Task Kitlik_olum_getirir_ata_ruhu_gorev_yapamaz_ertesi_yil_yeni_doguan_doner()
+    {
+        var (c, ad, odaId, sef) = await Koy("avci");
+        await Duzenle(odaId, o => { o.Yiyecek = 0; o.Odun = 100; });
+        await Koyum(c);
+        uyg.Saat.Advance(TimeSpan.FromHours(170));
+        await Koyum(c);                                                                // yıl kapanır: 50 açlık / 50 = 1 kayıp
+        var l = await Uyeler(sef);
+        Assert.Equal("ata", Durumu(l, ad));
+        Assert.Equal("yasiyor", l.Single(u => u.GetProperty("meslek").GetString() == "sef").GetProperty("durum").GetString());   // şef ölmez
+        var r = await c.Gonder("/api/gorev/basla", new { kod = "kucuk_av" });
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode); Assert.Contains("Ata", (await r.Json()).GetProperty("hata").GetString());
+        await Duzenle(odaId, o => { o.Yiyecek = 500; o.Odun = 500; });
+        uyg.Saat.Advance(TimeSpan.FromHours(170));
+        await Koyum(c);                                                                // ertesi yıl doğum
+        l = await Uyeler(sef);
+        Assert.Equal("yasiyor", Durumu(l, ad));
+        Assert.Equal("cirak", l.Single(u => u.GetProperty("ad").GetString() == ad).GetProperty("meslek").GetString());   // şef yeniden meslek verir
+    }
+
+    [Fact]
+    public async Task Ata_ruhu_oy_veremez()
+    {
+        var (c, ad, odaId, sef) = await Koy("avci");
+        await sef.Gonder("/api/bina-oylama/ac");
+        using (var k = uyg.Services.CreateScope())
+        {
+            var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+            (await db.Oyuncular.SingleAsync(o => o.Kullanici!.UserName == ad)).Durum = "ata";
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.Gonder("/api/bina-oylama/oy", new { tur = "ambar" })).StatusCode);
+        // sohbet SignalR üzerinden; SohbetKurallari durum denetlemez, yani ata ruhu yazabilir (SohbetTestleri kapsar)
+    }
+
+    [Fact]
+    public async Task Gizli_olay_sert_kis_3_yilinda_odun_tuketimini_artirir_ve_olasilik_gorunur()
+    {
+        var (c, _, odaId, _) = await Koy("avci");
+        uyg.Zar.Deger = 0.0;                                                           // her olay çıksın
+        try
+        {
+            await Duzenle(odaId, o => { o.Yil = 3; o.Odun = 100; o.Yiyecek = 500; });
+            var ilk = await (await c.GetAsync("/api/koy")).Json();
+            var olasi = ilk.GetProperty("olasiliklar").EnumerateArray().Select(x => x.GetProperty("ad").GetString()).ToArray();
+            Assert.Contains("Sert kış", olasi);                                          // olasılık söylenir
+            Assert.False(ilk.GetProperty("oda").TryGetProperty("sertKis", out _));       // sonuç söylenmez
+            uyg.Saat.Advance(TimeSpan.FromHours(170));
+            var k = await Koyum(c);
+            Assert.Equal(4, k.GetProperty("yil").GetInt32());
+            Assert.Equal(100 - 25.6m, Say(k, "odun"));                                    // 2 kişi × 8 × 1,6
+        }
+        finally { uyg.Zar.Deger = 0.9; }
+    }
+
+    [Fact]
+    public async Task Salgin_8_yilinda_hasta_yapar_sifaci_tedavi_eder_tedavisiz_hasta_olur()
+    {
+        var (sifaci, sad, odaId, sef) = await Koy("sifaci");
+        var (uye, uad, _) = await Yardim.Uye(uyg);
+        var oda = await (await sef.GetAsync("/api/oda")).Json();
+        await uye.Gonder("/api/oda/katil", new { kod = oda.GetProperty("davetKodu").GetString() });
+        await sef.Gonder("/api/sef/meslek", new { hedef = uad, meslek = "avci" });
+        uyg.Zar.Deger = 0.0;
+        try
+        {
+            await Duzenle(odaId, o => { o.Yil = 8; o.Yiyecek = 900; o.Odun = 900; o.Barinak = 3; });
+            await Koyum(sef);
+            uyg.Saat.Advance(TimeSpan.FromHours(170));
+            await Koyum(sef);
+            var l = await Uyeler(sef);
+            var hasta = l.Where(u => u.GetProperty("durum").GetString() == "hasta").ToArray();
+            Assert.Single(hasta);                                                          // 2 üyenin %25'i = 1 kişi (yukarı yuvarlanır)
+            var hastaAd = hasta[0].GetProperty("ad").GetString()!;
+            var hastaIstemci = hastaAd == uad ? uye : sifaci;
+            Assert.Equal(HttpStatusCode.Conflict, (await hastaIstemci.Gonder("/api/gorev/basla", new { kod = hastaAd == uad ? "kucuk_av" : "ot_topla" })).StatusCode);
+            if (hastaAd == uad)                                                            // şifacı "yara sar" görevini yapınca hasta iyileşir
+            {
+                await sifaci.Gonder("/api/gorev/basla", new { kod = "yara_sar" });
+                await Duzenle(odaId, o => o.Ot = 50);
+                uyg.Saat.Advance(TimeSpan.FromHours(4.1)); Assert.Equal(HttpStatusCode.OK, (await sifaci.Gonder("/api/gorev/topla")).StatusCode);
+                Assert.Equal("yasiyor", Durumu(await Uyeler(sef), uad));
+            }
+        }
+        finally { uyg.Zar.Deger = 0.9; }
     }
 
     [Fact]
