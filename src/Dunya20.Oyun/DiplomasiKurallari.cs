@@ -204,7 +204,7 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
     // ---------- vitrin ve kabile arama ----------
     public async Task<Sonuc> VitrinAsync(Guid kim, string? aciklama, bool ittifagaAcik)
     {
-        aciklama = (aciklama ?? "").Trim();
+        aciklama = KufurFiltresi.Temizle((aciklama ?? "").Trim());
         if (aciklama.Length > 140) return Sonuc.Hatali(400, "Tanıtım en çok 140 karakter olabilir.");
         if (await SefOdasi(kim) is not { } id) return Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın.");
         var oda = await db.Odalar.SingleAsync(o => o.Id == id);

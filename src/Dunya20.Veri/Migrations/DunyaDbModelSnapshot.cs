@@ -362,6 +362,11 @@ namespace Dunya20.Veri.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("Kanal")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<string>("Metin")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -575,6 +580,19 @@ namespace Dunya20.Veri.Migrations
                     b.HasIndex("OdaId");
 
                     b.ToTable("Oyuncular");
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.OyuncuEngeli", b =>
+                {
+                    b.Property<Guid>("Engelleyen")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Engellenen")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Engelleyen", "Engellenen");
+
+                    b.ToTable("OyuncuEngelleri");
                 });
 
             modelBuilder.Entity("Dunya20.Veri.Rozet", b =>

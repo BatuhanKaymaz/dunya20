@@ -45,9 +45,12 @@ public class OdaHub(SohbetKurallari sohbet, DunyaDb db, SohbetBaglantilari takip
 
     public override Task OnDisconnectedAsync(Exception? e) { takip.Cikar(Context.ConnectionId); return base.OnDisconnectedAsync(e); }
 
-    public async Task Yaz(string metin)
+    public Task Yaz(string metin) => YazKanal(metin, "oda");
+
+    /// <summary>Kanal seçerek yazar ("oda" ya da "atalar"). SignalR varsayılan parametre desteklemediği için ayrı bir metottur.</summary>
+    public async Task YazKanal(string metin, string kanal)
     {
-        var (s, odaId, mesaj) = await sohbet.GonderAsync(Kim, metin);
+        var (s, odaId, mesaj) = await sohbet.GonderAsync(Kim, metin, kanal);
         if (!s.Tamam) throw new HubException(s.Hata);
         await Clients.Group(SohbetBaglantilari.Grup(odaId)).SendAsync("Mesaj", mesaj);
     }

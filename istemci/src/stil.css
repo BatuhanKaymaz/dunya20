@@ -194,3 +194,4 @@ body.duyurulu header{top:34px}
 .hud-ust .cikis{order:5;margin-left:0;min-height:0;padding:2px 14px}
 .hud-ust.kapali .ambarlar,.hud-ust.kapali .gelisim{display:none}
 .hud-ust.kapali .hud-baslik{margin-right:auto}
+.mesajlar>li.atalar .balon{opacity:.85;font-style:italic;background:rgba(150,130,220,.14)}

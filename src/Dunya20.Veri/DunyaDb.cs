@@ -24,6 +24,7 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
     public DbSet<YilRaporu> YilRaporlari => Set<YilRaporu>();
     public DbSet<Secim> Secimler => Set<Secim>();
     public DbSet<Rozet> Rozetler => Set<Rozet>();
+    public DbSet<OyuncuEngeli> OyuncuEngelleri => Set<OyuncuEngeli>();
     public DbSet<SezonSonucu> SezonSonuclari => Set<SezonSonucu>();
     public DbSet<SecimAday> SecimAdaylari => Set<SecimAday>();
     public DbSet<SecimOyu> SecimOylari => Set<SecimOyu>();
@@ -60,6 +61,8 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
             e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.OdaId, x.Tip }).IsUnique().HasFilter("\"Acik\" = true");          // odada türü başına tek açık oylama
         });
+        m.Entity<OyuncuEngeli>(e => e.HasKey(x => new { x.Engelleyen, x.Engellenen }));
+        m.Entity<Mesaj>(e => e.Property(x => x.Kanal).HasMaxLength(10));
         m.Entity<Rozet>(e => { e.HasIndex(x => x.OyuncuId); e.Property(x => x.Tur).HasMaxLength(10); e.Property(x => x.KabileAdi).HasMaxLength(60); });
         m.Entity<SezonSonucu>(e => { e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade); e.HasIndex(x => new { x.OdaId, x.Sezon }); });
         m.Entity<Secim>(e => { e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade); e.HasIndex(x => x.OdaId).IsUnique().HasFilter("\"Acik\" = true"); e.Property(x => x.Tip).HasMaxLength(10); e.Property(x => x.Sonuc).HasMaxLength(100); });

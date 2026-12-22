@@ -312,4 +312,9 @@ public class Mesaj
     public string Metin { get; set; } = "";
     public DateTimeOffset Zaman { get; set; } = DateTimeOffset.UtcNow;
     public bool Silindi { get; set; }
+    /// <summary>"oda" (herkes) ya da "atalar" (yalnız ata ruhları yazar, herkes okur).</summary>
+    public string Kanal { get; set; } = "oda";
 }
+
+/// <summary>Oyuncunun başka bir oyuncuyu sohbetinde gizlemesi (tek yönlü).</summary>
+public class OyuncuEngeli { public Guid Engelleyen { get; set; } public Guid Engellenen { get; set; } }

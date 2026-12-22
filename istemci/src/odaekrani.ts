@@ -315,6 +315,19 @@ export class OdaEkrani {
     return d;
   }
 
+  /// <summary>Engellediğim oyuncular (Ayarlar); buradan kaldırılır.</summary>
+  private engellenenler(): HTMLElement {
+    const liste = h("div", null, h("small", { sinif: "not" }, "Yükleniyor…"));
+    const yukle = async () => {
+      const r = await al<string[]>("/api/engellediklerim");
+      liste.replaceChildren(r.veri?.length ? h("ul", { sinif: "liste" }, ...r.veri.map((ad) => h("li", null, h("span", { sinif: "kim" }, "@" + ad),
+        h("button", { sinif: "kucuk ikincil", onclick: async () => { await gonder("/api/oyuncu-engel", { hedef: ad, engelle: false }); this.sohbet.engelKaldir(ad); await yukle(); } }, "Engeli kaldır"))))
+        : h("small", { sinif: "not" }, "Kimseyi engellemedin. Sohbette bir mesajın yanındaki 🚫 ile oyuncuyu gizleyebilirsin."));
+    };
+    const d = h("details", { ontoggle: () => { if ((d as HTMLDetailsElement).open) void yukle(); } }, h("summary", null, "🚫 Engellediklerim"), liste);
+    return d;
+  }
+
   /// <summary>Sezon sonu rozetlerim (Ayarlar).</summary>
   private rozetKutusu(): HTMLElement {
     const liste = h("div", null, h("small", { sinif: "not" }, "Yükleniyor…"));
@@ -416,6 +429,7 @@ export class OdaEkrani {
         h("button", { sinif: "ikincil", onclick: () => { if ((onay as HTMLInputElement).checked) this.islem("/api/sef/devret", { hedef: (devret as HTMLSelectElement).value }); } }, "Devret")),
       h("button", { sinif: "ikincil", onclick: () => this.cikis() }, "Hesaptan çık"),
       this.rozetKutusu(),
+      this.engellenenler(),
       this.hesapAyarlari(),
       this.hesapSil(),
       h("button", { sinif: "ikincil", onclick: async () => { const r = await gonder("/api/oda/ayril"); if (!r.ok) this.hata.textContent = r.veri?.hata ?? "Yapılamadı."; else this.odadanCik(); } }, o.benSef ? "Odadan ayrıl (yalnızsan oda kapanır)" : "Odadan ayrıl"),
@@ -428,6 +442,7 @@ export class OdaEkrani {
     const eskiGorev = this.k?.acikGorev;
     this.o = o; this.k = k;
     if (k) void this.masaustuBildirimi(k.bildirimSayisi);
+    this.sohbet.ataMi = k?.ben.durum === "ata";
     if (k?.sonRapor) void this.yilRaporu(k.sonRapor.yil, o.ad);
     if (k?.acikGorev?.sefVerdi && eskiGorev?.kod !== k.acikGorev.kod && this.k) this.bildir(`📣 Şef sana görev verdi: ${k.acikGorev.ad}`);
     if (this.sefYazi) { const y = o.benSef ? "Şef" : "Ayarlar"; this.sefYazi.textContent = y; this.rayDugme.get("sef")?.setAttribute("aria-label", y); this.rayDugme.get("sef")?.setAttribute("title", y); }

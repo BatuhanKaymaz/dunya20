@@ -12,6 +12,7 @@ public record HedefOdaIstegi(int Hedef);
 public record SavasIstegi(int Hedef, string? Taktik);
 public record VitrinIstegi(string? Aciklama, bool IttifagaAcik);
 public record SecimOyIstegi(string? Secim);
+public record OyuncuEngelIstegi(string? Hedef, bool Engelle);
 public record KimlikIstegi(int Id);
 public record TakasIstegi(int Hedef, string? VerTur, decimal VerMiktar, string? IsteTur, decimal IsteMiktar);
 public record EkipIstegi(Dictionary<string, string>? Secimler);
@@ -32,6 +33,27 @@ public static class KoyUclari
         g.MapPost("/secim/guven-ac", async (HttpContext h, SecimKurallari s) => Cevap(await s.GuvenAcAsync(Kim(h))));
         g.MapPost("/secim/aday-ol", async (HttpContext h, SecimKurallari s) => Cevap(await s.AdayOlAsync(Kim(h))));
         g.MapPost("/secim/oy", async (SecimOyIstegi i, HttpContext h, SecimKurallari s) => Cevap(await s.OyAsync(Kim(h), i.Secim)));
+        g.MapPost("/oyuncu-engel", async (OyuncuEngelIstegi i, HttpContext h, DunyaDb db) =>
+        {
+            var kim = Kim(h);
+            var hedef = await db.Users.Where(u => u.NormalizedUserName == (i.Hedef ?? "").Trim().TrimStart('@').ToUpperInvariant()).Select(u => (Guid?)u.Id).FirstOrDefaultAsync();
+            if (hedef is null) return Results.Json(new { hata = "Böyle bir oyuncu yok." }, statusCode: 404);
+            if (hedef == kim) return Results.BadRequest(new { hata = "Kendini engelleyemezsin." });
+            var var_ = await db.OyuncuEngelleri.SingleOrDefaultAsync(e => e.Engelleyen == kim && e.Engellenen == hedef);
+            if (i.Engelle && var_ is null)
+            {
+                if (await db.OyuncuEngelleri.CountAsync(e => e.Engelleyen == kim) >= 200) return Results.Json(new { hata = "En çok 200 oyuncu engellenebilir." }, statusCode: 409);
+                db.OyuncuEngelleri.Add(new OyuncuEngeli { Engelleyen = kim, Engellenen = hedef.Value });
+            }
+            else if (!i.Engelle && var_ is not null) db.OyuncuEngelleri.Remove(var_);
+            await db.SaveChangesAsync();
+            return Results.Ok();
+        });
+        g.MapGet("/engellediklerim", async (HttpContext h, DunyaDb db) =>
+        {
+            var kim = Kim(h);
+            return Results.Ok(await db.OyuncuEngelleri.AsNoTracking().Where(e => e.Engelleyen == kim).Join(db.Users, e => e.Engellenen, u => u.Id, (e, u) => u.UserName).OrderBy(x => x).ToListAsync());
+        });
         g.MapGet("/siralama", async (HttpContext h, DunyaDb db) =>
         {
             var kim = Kim(h);
