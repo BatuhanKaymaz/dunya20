@@ -1,6 +1,6 @@
 import { gonder, MESLEKLER, type Oda } from "./api";
 import { avatar } from "./gorunum";
-import { geriSayim, gorevPaneli, sure, type Koy } from "./gorevler";
+import { geriSayim, gorevPaneli, odulYaz, sure, type Koy } from "./gorevler";
 import { h } from "./h";
 import { Koy3D } from "./koy3d";
 import type { Ses } from "./ses";
@@ -57,7 +57,7 @@ export class OdaEkrani {
     if (!o || !this.acik) return;
     if (this.acik === "sohbet") this.icerik.replaceChildren(this.sohbet.kok);
     else if (this.acik === "ses") this.icerik.replaceChildren(this.ses.kok);
-    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
+    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip")) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "bina") this.icerik.replaceChildren(k ? this.binalar(k) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "kabile") this.icerik.replaceChildren(...this.kabile(o), this.hata);
     else if (this.acik === "ekip") this.icerik.replaceChildren(k ? this.ekip(k) : h("p"), this.hata);
@@ -135,7 +135,7 @@ export class OdaEkrani {
       };
       return h("section", { sinif: "ekip-meslek" }, h("h3", null, `${MESLEKLER[e.meslek] ?? e.meslek} · ${e.kisi} kişi`),
         h("div", { sinif: "gorev-liste" },
-          ...e.gorevler.map((g) => kart(g.kod, g.ad, `${g.saat} sa · ${g.miktar} ${g.odul}${g.bedel ? ` · bedel ${g.bedelMiktar} ${g.bedel}` : ""}`, g.kilit)),
+          ...e.gorevler.map((g) => kart(g.kod, g.ad, `${g.saat} sa · ${odulYaz(g)}`, g.kilit)),
           kart("", "Bu turda atla", "Bu meslekteki kimseye görev verilmez", null)));
     });
     return h("div", { style: "display:grid;gap:12px" }, h("h2", null, "Ekibe görev ver"),
@@ -192,7 +192,7 @@ export class OdaEkrani {
           oy ? h("button", { sinif: "kucuk", onclick: () => this.ac("bina") }, "🗳 Anketi gör / oy ver")
             : h("button", { sinif: "kucuk", disabled: !!k.oda.yukseltHedefi, onclick: () => this.islem("/api/bina-oylama/ac") }, k.oda.yukseltHedefi ? "🗳 Emir bekliyor" : "🗳 Bina anketi aç"),
           h("button", { sinif: "kucuk", disabled: !k.oda.toplantiHazir, onclick: () => this.islem("/api/sef/toplanti") }, k.oda.toplantiHazir ? "🕊 Toplantı yap" : "🕊 Toplantı: bekle"),
-          h("button", { sinif: "kucuk", onclick: () => this.ac("ekip") }, "📣 Ekibe görev ver"),
+          h("button", { sinif: "kucuk", onclick: () => this.ac("ekip") }, "📣 Ekibe görev"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kesif") }, "✨ Keşif seç"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kabile") }, "👥 Meslek ver")),
         h("small", { sinif: "not", hidden: k.oda.toplantiHazir }, "Sonraki toplantı: ", h("b", { "data-bitis": k.oda.toplantiBitis ?? "", "data-fark": String(fark) }, "")),
