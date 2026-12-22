@@ -24,7 +24,7 @@ b.Services.AddIdentityCore<Kullanici>(o =>
     o.Lockout.AllowedForNewUsers = true;
     o.Lockout.MaxFailedAccessAttempts = 5;
     o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-    o.User.RequireUniqueEmail = false;
+    o.User.RequireUniqueEmail = true;
     o.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyz0123456789_.";
 }).AddEntityFrameworkStores<DunyaDb>().AddSignInManager().AddDefaultTokenProviders();
 
@@ -53,8 +53,8 @@ b.Services.AddSingleton(TimeProvider.System);
 b.Services.AddSingleton<Dunya20.Oyun.IRastgele, Dunya20.Oyun.SistemRastgele>();
 b.Services.AddSingleton<SohbetBaglantilari>();
 b.Services.AddSignalR();
-b.Services.AddHttpClient();
-b.Services.AddSingleton<Dunya20.Web.IGoogleOAuth, Dunya20.Web.GoogleOAuth>();
+if (!string.IsNullOrEmpty(b.Configuration["Eposta:Sunucu"])) b.Services.AddSingleton<Dunya20.Web.IEpostaGondericisi, Dunya20.Web.SmtpEposta>();
+else b.Services.AddSingleton<Dunya20.Web.IEpostaGondericisi, Dunya20.Web.DosyaEposta>();
 b.Services.AddSingleton<ISesYonetimi, LiveKitSes>();
 b.Services.AddRateLimiter(o =>
 {
@@ -96,7 +96,7 @@ if (!string.IsNullOrEmpty(b.Configuration["Yonetici:Sifre"]))
         foreach (var ad in kapsam.ServiceProvider.GetRequiredService<Dunya20.Web.Uclar.YoneticiListesi>().Adlar)
         {
             if (await um.FindByNameAsync(ad) is not null) continue;
-            var k = new Kullanici { UserName = ad, YasOnay = true };
+            var k = new Kullanici { UserName = ad, YasOnay = true, Email = b.Configuration[$"Yonetici:Eposta"] is { Length: > 0 } ye && ye.Contains('@') ? ye : ad + "@yonetici.yerel", EmailConfirmed = true };
             if (!(await um.CreateAsync(k, b.Configuration["Yonetici:Sifre"]!)).Succeeded) continue;
             db.Oyuncular.Add(new Oyuncu { Id = k.Id });
             await db.SaveChangesAsync();
@@ -149,7 +149,7 @@ HesapUclari.Ekle(app);
 OdaUclari.Ekle(app);
 KoyUclari.Ekle(app);
 YoneticiUclari.Ekle(app);
-GoogleUclari.Ekle(app);
+EpostaUclari.Ekle(app);
 app.MapHub<OdaHub>("/hub/oda");
 app.Run();
 

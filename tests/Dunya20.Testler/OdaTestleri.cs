@@ -75,7 +75,7 @@ public class OdaTestleri(Uygulama uyg)
             var odaId = db.Odalar.Single(o => o.DavetKodu == kod).Id;
             for (var i = 0; i < 29; i++)
             {
-                var k = new Kullanici { UserName = Yardim.Ad() };
+                var ad0 = Yardim.Ad(); var k = new Kullanici { UserName = ad0, Email = ad0 + "@deneme.test" };
                 await um.CreateAsync(k);
                 db.Oyuncular.Add(new Oyuncu { Id = k.Id, OdaId = odaId, OdayaKatilma = DateTimeOffset.UtcNow });
             }
@@ -184,8 +184,8 @@ public class OdaTestleri(Uygulama uyg)
     public async Task Kayitta_tercih_kaydedilir()
     {
         var c = uyg.Istemci(); var ad = Yardim.Ad();
-        Assert.Equal(HttpStatusCode.BadRequest, (await c.Gonder("/api/kayit", new { kullanici = ad, sifre = Yardim.Sifre, yas = true, tercih = "kral" })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/kayit", new { kullanici = ad, sifre = Yardim.Sifre, yas = true, tercih = "sifaci" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.Gonder("/api/kayit", new { kullanici = ad, eposta = ad + "@deneme.test", sifre = Yardim.Sifre, yas = true, tercih = "kral" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/kayit", new { kullanici = ad, eposta = ad + "@deneme.test", sifre = Yardim.Sifre, yas = true, tercih = "sifaci" })).StatusCode);
         await c.Gonder("/api/giris", new { kullanici = ad, sifre = Yardim.Sifre });
         Assert.Equal("sifaci", (await (await c.GetAsync("/api/ben")).Json()).GetProperty("tercih").GetString());
     }

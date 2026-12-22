@@ -25,13 +25,19 @@ Bu rehber siteyi internete açmak için gerekenleri sıralar. **Hesap açma ve �
 
 Yayın ortamında demo/zayıf şifre ya da geliştirme anahtarı varsa **uygulama başlamayı reddeder** (`UretimKontrolu`); hata mesajı hangi ayarın düzeltileceğini söyler.
 
-## 2b. Google ile giriş (isteğe bağlı)
-1. <https://console.cloud.google.com> → proje oluştur → **APIs & Services → OAuth consent screen**: uygulama adı, destek e-postası, gizlilik politikası bağlantısı (`https://SİTEN/gizlilik.html`). Yayın durumunu **"In production"** yap (yoksa yalnızca eklediğin test kullanıcıları girebilir).
-2. **Credentials → Create credentials → OAuth client ID → Web application**.
-3. **Authorized redirect URIs**: `https://SİTEN/api/google/donus` (yerel deneme için ayrıca `http://localhost:5080/api/google/donus`).
-4. Çıkan **Client ID** ve **Client secret** değerlerini Render ortam değişkenlerine gir (`Google__ClientId`, `Google__ClientSecret`). Gizli anahtarı sohbete ya da depoya yazma.
-5. Yalnızca `openid` kapsamı istenir (e-posta/ad alınmaz); Google'ın ek doğrulama süreci gerektirmez.
-6. Yerel denemede: `src/Dunya20.Web/appsettings.Local.ornek.json` dosyasını `appsettings.Local.json` olarak kopyala ve iki değeri yaz. Bu dosya `.gitignore`'dadır, depoya girmez. Sunucuyu yeniden başlat; giriş sayfasında "Google ile giriş yap" düğmesi görünür.
+## 2b. E-posta gönderimi (zorunlu)
+Kayıtta kullanıcılar kendi e-postalarını girer; doğrulama ve şifre sıfırlama bağlantıları e-postayla gider. Bunun için bir **SMTP** hizmeti gerekir (ör. Brevo ücretsiz plan, Resend, Mailgun ya da Gmail uygulama şifresi).
+
+| Değişken | Değer |
+|---|---|
+| `Eposta__Sunucu` | SMTP sunucu adı (ör. `smtp-relay.brevo.com`) |
+| `Eposta__Port` | Genelde `587` |
+| `Eposta__Kullanici` / `Eposta__Sifre` | SMTP hesabının kullanıcı adı ve şifresi (sırdır) |
+| `Eposta__Gonderen` | Gönderen adres (ör. `no-reply@siten.com`; hizmetin doğruladığı bir adres olmalı) |
+| `SiteAdresi` | Bağlantılarda kullanılacak adres, ör. `https://siten.com` (boşsa istekten alınır) |
+
+Ayarlı değilse **yayın ortamında uygulama başlamaz**. Yerelde (Development) e-postalar gönderilmez; `src/Dunya20.Web/eposta-kutusu/` klasörüne `.txt` olarak yazılır ve sunucu günlüğünde bağlantı görünür. Yerel SMTP denemesi için `appsettings.Local.ornek.json` dosyasını `appsettings.Local.json` olarak kopyala (depoya girmez).
+Alıcılara spam görünmemesi için gönderen alan adında SPF/DKIM ayarını SMTP hizmetinin yönergesine göre yap.
 
 ## 3. Yayından önce kontrol listesi
 - [ ] `istemci/public/gizlilik.html` içindeki **köşeli parantezli** yerleri doldur (yayıncı adı, adres, e-posta, hizmet sağlayıcılar, tarih) ve bir hukuk danışmanına okut.

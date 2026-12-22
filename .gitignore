@@ -14,3 +14,4 @@ src/Dunya20.Web/wwwroot/*
 !src/Dunya20.Web/wwwroot/.gitkeep
 
 appsettings.Local.json
+eposta-kutusu/

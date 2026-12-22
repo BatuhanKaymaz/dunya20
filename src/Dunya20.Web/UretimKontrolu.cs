@@ -12,7 +12,7 @@ public static class UretimKontrolu
         var sifre = c["Yonetici:Sifre"];
         if (yoneticiVar && string.IsNullOrEmpty(sifre)) hatalar.Add("Yonetici:Adlar var ama Yonetici:Sifre ayarlanmamış (ortam değişkeni Yonetici__Sifre).");
         else if (!string.IsNullOrEmpty(sifre) && (sifre.Length < 12 || BilinenZayifSifreler.Contains(sifre))) hatalar.Add("Yonetici:Sifre en az 12 karakter olmalı ve demo şifrelerinden biri olmamalı.");
-        if (!string.IsNullOrEmpty(c["Google:ClientId"]) != !string.IsNullOrEmpty(c["Google:ClientSecret"])) hatalar.Add("Google:ClientId ve Google:ClientSecret birlikte ayarlanmalı.");
+        if (string.IsNullOrEmpty(c["Eposta:Sunucu"]) || string.IsNullOrEmpty(c["Eposta:Gonderen"])) hatalar.Add("Eposta:Sunucu ve Eposta:Gonderen ayarlanmalı (doğrulama ve şifre sıfırlama e-postaları için SMTP).");
         if (!string.IsNullOrEmpty(c["LiveKit:Url"]))
         {
             if (c["LiveKit:ApiKey"] is null or "devkey") hatalar.Add("LiveKit:ApiKey geliştirme anahtarı (devkey) olamaz.");

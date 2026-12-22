@@ -24,7 +24,7 @@ public class HesapTestleri(Uygulama uyg)
     public async Task Ayni_ad_buyuk_harfle_de_reddedilir()
     {
         var (_, ad, _) = await Yardim.Uye(uyg);
-        var r = await uyg.Istemci().Gonder("/api/kayit", new { kullanici = ad.ToUpperInvariant(), sifre = Yardim.Sifre, yas = true });
+        var r = await uyg.Istemci().Gonder("/api/kayit", new { kullanici = ad.ToUpperInvariant(), eposta = "baska" + ad + "@deneme.test", sifre = Yardim.Sifre, yas = true });
         Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
     }
 
@@ -36,7 +36,7 @@ public class HesapTestleri(Uygulama uyg)
     [InlineData("gecerli_ad", "deneme-sifresi-1", false)]
     public async Task Gecersiz_kayit_reddedilir(string ad, string sifre, bool yas)
     {
-        var r = await uyg.Istemci().Gonder("/api/kayit", new { kullanici = ad, sifre, yas });
+        var r = await uyg.Istemci().Gonder("/api/kayit", new { kullanici = ad, eposta = "gecerli@deneme.test", sifre, yas });
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
 

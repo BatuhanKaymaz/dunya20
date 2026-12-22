@@ -15,6 +15,7 @@ public sealed class Uygulama : WebApplicationFactory<Program>, IAsyncLifetime
     public SahteSes Ses { get; } = new();
     public FakeTimeProvider Saat { get; } = new(DateTimeOffset.UtcNow);
     public SahteRastgele Zar { get; } = new();
+    public SahteEposta Eposta { get; } = new();
     readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgres:17").Build();
 
     public async Task InitializeAsync() => await _db.StartAsync();
@@ -29,7 +30,7 @@ public sealed class Uygulama : WebApplicationFactory<Program>, IAsyncLifetime
         b.UseSetting("LiveKit:Url", "ws://ses.test:7880");
         b.UseSetting("LiveKit:ApiKey", "devkey");
         b.UseSetting("LiveKit:ApiSecret", "secret-secret-secret-secret-secret-12");
-        b.ConfigureServices(h => { h.AddSingleton<ISesYonetimi>(Ses); h.AddSingleton<TimeProvider>(Saat); h.AddSingleton<IRastgele>(Zar); });
+        b.ConfigureServices(h => { h.AddSingleton<ISesYonetimi>(Ses); h.AddSingleton<TimeProvider>(Saat); h.AddSingleton<IRastgele>(Zar); h.AddSingleton<IEpostaGondericisi>(Eposta); });
     }
 
     public HttpClient Istemci() => CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
@@ -37,6 +38,16 @@ public sealed class Uygulama : WebApplicationFactory<Program>, IAsyncLifetime
 
 [CollectionDefinition("uygulama")]
 public class UygulamaKoleksiyonu : ICollectionFixture<Uygulama> { }
+
+/// <summary>Gönderilen e-postaları bellekte tutar; testler bağlantıyı buradan okur.</summary>
+public sealed class SahteEposta : IEpostaGondericisi
+{
+    public record Posta(string Kime, string Konu, string Govde);
+    readonly System.Collections.Concurrent.ConcurrentQueue<Posta> _kutu = new();
+    public Task GonderAsync(string kime, string konu, string govde) { _kutu.Enqueue(new Posta(kime.ToLowerInvariant(), konu, govde)); return Task.CompletedTask; }
+    public Posta? Son(string kime) => _kutu.Reverse().FirstOrDefault(p => p.Kime == kime.ToLowerInvariant());
+    public int Say(string kime) => _kutu.Count(p => p.Kime == kime.ToLowerInvariant());
+}
 
 /// <summary>LiveKit'e giden moderasyon çağrılarını kaydeder.</summary>
 public sealed class SahteSes : ISesYonetimi

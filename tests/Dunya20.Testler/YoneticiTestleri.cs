@@ -22,7 +22,7 @@ public class YoneticiTestleri(Uygulama uyg)
         Assert.False((await (await u.GetAsync("/api/ben")).Json()).GetProperty("yonetici").GetBoolean());
         Assert.Equal(HttpStatusCode.Forbidden, (await u.GetAsync("/api/yonetici/sikayetler")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await u.Gonder("/api/yonetici/engelle", new { hedef = "x" })).StatusCode);
-        var kayit = await uyg.Istemci().Gonder("/api/kayit", new { kullanici = "yonetici.test", sifre = "baska-sifre-12345", yas = true });
+        var kayit = await uyg.Istemci().Gonder("/api/kayit", new { kullanici = "yonetici.test", eposta = "kapmaya.calisan@deneme.test", sifre = "baska-sifre-12345", yas = true });
         Assert.Equal(HttpStatusCode.BadRequest, kayit.StatusCode);                    // yönetici adı kapılamaz
         Assert.Equal(HttpStatusCode.Unauthorized, (await uyg.Istemci().GetAsync("/api/yonetici/sikayetler")).StatusCode);
     }

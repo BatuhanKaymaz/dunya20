@@ -11,8 +11,8 @@ public class UretimKontrolTestleri
     [Fact]
     public void Temiz_uretim_ayari_hata_vermez()
     {
-        Assert.Empty(UretimKontrolu.Hatalar(Ayar(("Yonetici:Adlar:0", "siteyoneticisi"), ("Yonetici:Sifre", "uzun-ve-ozel-bir-sifre-91"), ("LiveKit:Url", "wss://ses.ornek.com"), ("LiveKit:ApiKey", "APIabcdef"), ("LiveKit:ApiSecret", "x9Qm2vLr7TkP4sWz8Bn3Dc6Fh1Jy5Ug0Aa"))));
-        Assert.Empty(UretimKontrolu.Hatalar(Ayar()));                                  // yönetici ve ses ayarı yoksa kontrol edilecek bir şey yok
+        Assert.Empty(UretimKontrolu.Hatalar(Ayar(("Yonetici:Adlar:0", "siteyoneticisi"), ("Yonetici:Sifre", "uzun-ve-ozel-bir-sifre-91"), ("Eposta:Sunucu", "smtp.ornek.com"), ("Eposta:Gonderen", "no-reply@ornek.com"), ("LiveKit:Url", "wss://ses.ornek.com"), ("LiveKit:ApiKey", "APIabcdef"), ("LiveKit:ApiSecret", "x9Qm2vLr7TkP4sWz8Bn3Dc6Fh1Jy5Ug0Aa"))));
+        Assert.Contains(UretimKontrolu.Hatalar(Ayar()), x => x.Contains("Eposta"));    // e-posta (SMTP) yayında zorunlu
     }
 
     [Fact]
@@ -24,6 +24,6 @@ public class UretimKontrolTestleri
         Assert.Contains(h, x => x.Contains("LiveKit:ApiSecret"));
         Assert.Contains(UretimKontrolu.Hatalar(Ayar(("Yonetici:Adlar:0", "admin2"), ("Yonetici:Sifre", "kisa-sifre"))), x => x.Contains("12"));
         Assert.Contains(UretimKontrolu.Hatalar(Ayar(("Yonetici:Adlar:0", "admin2"))), x => x.Contains("Yonetici:Sifre"));
-        Assert.Contains(UretimKontrolu.Hatalar(Ayar(("Google:ClientId", "x.apps.googleusercontent.com"))), x => x.Contains("Google:ClientSecret"));   // yarım Google ayarı   // yönetici adı var ama şifre ayarı yok
+
     }
 }

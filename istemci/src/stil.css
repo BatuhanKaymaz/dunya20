@@ -184,6 +184,3 @@ body.duyurulu header{top:34px}
 .sik-nedenler{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 @media(max-width:1180px){.ambarlar{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:thin}.ambarlar>*{flex:none}.hud-ust .cikis{margin-left:0}}
 @media(max-height:600px){.ray-dugme small{display:none}.hud-ray{gap:4px}}
-.google-kutu{display:grid;gap:6px;justify-items:center;margin-bottom:10px}
-.google-dugme{display:block;width:100%;box-sizing:border-box;text-align:center;padding:12px 18px;border-radius:999px;background:#fff;color:#1f1f1f;font-weight:800;text-decoration:none;box-shadow:0 8px 22px -12px #000}
-.google-dugme:hover{filter:brightness(.95)}

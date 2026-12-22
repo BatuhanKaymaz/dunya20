@@ -12,8 +12,6 @@ public class Kullanici : IdentityUser<Guid>
     public bool Engelli { get; set; }
     public DateTimeOffset? EngelBitis { get; set; }
     public string? EngelSebebi { get; set; }
-    /// <summary>Google hesabının anonim kimliği (sub); e-posta ya da ad saklanmaz. Google ile açılan hesabın şifresi yoktur.</summary>
-    public string? GoogleKimligi { get; set; }
 }
 
 /// <summary>Oyuncu şikâyeti: yöneticiler inceler, karar yazıp kapatır.</summary>

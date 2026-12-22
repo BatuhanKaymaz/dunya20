@@ -219,7 +219,7 @@ export class OdaEkrani {
     const sifre = h("input", { type: "password", autocomplete: "current-password", maxlength: "128", "aria-label": "Şifren" }), onay = h("input", { type: "checkbox" }), hata = h("p", { sinif: "hata", role: "alert" });
     return h("details", null, h("summary", null, "Hesabımı sil"),
       h("p", { sinif: "not" }, "Hesabın, mesajların ve kişisel verilerin kalıcı olarak silinir; geri alınamaz. Şefsen şeflik sıradaki üyeye geçer, yalnızsan kabilen kapanır. Ayrıntı: ", h("a", { href: "/gizlilik.html", target: "_blank", rel: "noopener" }, "Gizlilik ve KVKK")),
-      h("label", null, "Şifren (Google ile açtıysan kullanıcı adını yaz)", sifre), h("label", { sinif: "satir" }, onay, "Hesabımın kalıcı olarak silinmesini istiyorum"), hata,
+      h("label", null, "Şifren", sifre), h("label", { sinif: "satir" }, onay, "Hesabımın kalıcı olarak silinmesini istiyorum"), hata,
       h("button", { sinif: "ikincil", onclick: async () => {
         if (!(onay as HTMLInputElement).checked) { hata.textContent = "Onay kutusunu işaretle."; return; }
         const r = await gonder("/api/hesap-sil", { sifre: (sifre as HTMLInputElement).value });

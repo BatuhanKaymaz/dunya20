@@ -19,7 +19,7 @@ public static class Yardim
     public static async Task<(HttpClient istemci, string ad, string kurtarma)> Uye(Uygulama uyg, string? ad = null)
     {
         var c = uyg.Istemci(); ad ??= Ad();
-        var kayit = await c.Gonder("/api/kayit", new { kullanici = ad, sifre = Sifre, yas = true });
+        var kayit = await c.Gonder("/api/kayit", new { kullanici = ad, eposta = ad + "@deneme.test", sifre = Sifre, yas = true });
         kayit.EnsureSuccessStatusCode();
         var kod = (await kayit.Json()).GetProperty("kurtarmaKodu").GetString()!;
         (await c.Gonder("/api/giris", new { kullanici = ad, sifre = Sifre })).EnsureSuccessStatusCode();
