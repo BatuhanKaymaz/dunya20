@@ -2,6 +2,7 @@ import { gonder } from "./api";
 import { h } from "./h";
 
 export type Gorev = { kod: string; ad: string; saat: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null; seviye: number; cagri: boolean };
+export type Takas = { id: number; oda: number; ad: string; verTur: string; verMiktar: number; isteTur: string; isteMiktar: number };
 export type Acik = { kod: string; ad: string; bitis: string; hazir: boolean; bonus: number; miniOynandi: boolean; sefVerdi: boolean } | null;
 export type Koy = {
   oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null; ekipEmriHazir: boolean; ekipEmriBitis: string | null; yilBitis: string | null };
@@ -16,6 +17,12 @@ export type Koy = {
   calisanlar: { ad: string; gorev: string; bitis: string; meslek: string }[];
   uyeler: { ad: string; meslek: string; durum: string; seviye: number; unvan: string }[];
   meslekler: { kod: string; ad: string; cag: number }[];
+  diplomasi: {
+    komsular: { id: number; ad: string; cag: string; halk: number; ordu: number; kalkan: boolean; ittifak: string }[];
+    ittifaklar: { aktif: { id: number; oda: number; ad: string }[]; gelen: { id: number; oda: number; ad: string }[]; gonderilen: { id: number; oda: number; ad: string }[] };
+    takaslar: { gelen: Takas[]; gonderilen: Takas[] };
+    kalkanBitis: string | null;
+  };
   kesifOylamasi: Koy["binaOylamasi"];
   binaOylamasi: { id: number; acik: boolean; kapanis: string; sonuc: string | null; benimOyum: string | null; secenekler: { tur: string; ad: string; seviye: number; oy: number | null }[] } | null;
 };

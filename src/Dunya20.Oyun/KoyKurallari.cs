@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dunya20.Oyun;
 
 /// <summary>Görevler, ortak ambar, bina yükseltme, keşif ve çağ. Süreler sunucu saatiyle; her değişiklik oda satırı kilitlenerek yapılır.</summary>
-public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, BinaOylamaKurallari binaOylama, Microsoft.Extensions.Configuration.IConfiguration ayar)
+public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, BinaOylamaKurallari binaOylama, DiplomasiKurallari diplomasi, Microsoft.Extensions.Configuration.IConfiguration ayar)
 {
     /// <summary>Bir oyun yılının gerçek süresi (varsayılan 1 hafta; test döneminde kısaltılır).</summary>
     TimeSpan YilSuresi => TimeSpan.FromHours(double.TryParse(ayar["Oyun:YilSaati"], System.Globalization.CultureInfo.InvariantCulture, out var sa) && sa > 0 ? sa : 168);
@@ -332,6 +332,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (o.OdaId is not { } odaId) return null;
         await binaOylama.SuresiDolanlariKapatAsync(odaId);
         await YilKapanisiAsync(odaId);
+        await diplomasi.TakasSuresiAsync(odaId);
         var oda = await db.Odalar.AsNoTracking().SingleAsync(x => x.Id == odaId);
         var binalar = await db.Binalar.AsNoTracking().Where(b => b.OdaId == odaId).ToListAsync();
         var acik = await db.Gorevler.AsNoTracking().Where(g => g.OdaId == odaId && !g.Toplandi)
@@ -360,6 +361,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
             olasiliklar = OlayTablosu.Where(x => x.Yil >= SezonYili(oda.Yil)).Select(x => new { yil = x.Yil, ad = x.Ad, olasilik = (int)(x.Ihtimal * 100) }),
+            diplomasi = oda.SefId == kim ? await diplomasi.DurumAsync(oda) : DiplomasiKurallari.Bos(),
             ben = new
             {
                 meslek = o.Meslek, durum = o.Durum,

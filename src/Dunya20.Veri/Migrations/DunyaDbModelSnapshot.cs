@@ -161,6 +161,37 @@ namespace Dunya20.Veri.Migrations
                     b.ToTable("Gorevler");
                 });
 
+            modelBuilder.Entity("Dunya20.Veri.Ittifak", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Durum")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("OdaA")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OdaB")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Zaman")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OdaB");
+
+                    b.HasIndex("OdaA", "OdaB");
+
+                    b.ToTable("Ittifaklar");
+                });
+
             modelBuilder.Entity("Dunya20.Veri.Kronik", b =>
                 {
                     b.Property<long>("Id")
@@ -328,6 +359,9 @@ namespace Dunya20.Veri.Migrations
                     b.Property<string>("Ipucu")
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("Kalkan")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<decimal>("KesifPuani")
                         .HasColumnType("numeric");
 
@@ -361,6 +395,9 @@ namespace Dunya20.Veri.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset?>("SonEkipEmri")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("SonSaldiri")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset?>("SonToplanti")
@@ -435,6 +472,53 @@ namespace Dunya20.Veri.Migrations
                     b.HasIndex("OdaId");
 
                     b.ToTable("Oyuncular");
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.Takas", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AlanOda")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Durum")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("IsteMiktar")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("IsteTur")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("VerMiktar")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("VerTur")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("VerenOda")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Zaman")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlanOda");
+
+                    b.HasIndex("VerenOda");
+
+                    b.ToTable("Takaslar");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -622,6 +706,21 @@ namespace Dunya20.Veri.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Dunya20.Veri.Ittifak", b =>
+                {
+                    b.HasOne("Dunya20.Veri.Oda", null)
+                        .WithMany()
+                        .HasForeignKey("OdaA")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Dunya20.Veri.Oda", null)
+                        .WithMany()
+                        .HasForeignKey("OdaB")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Dunya20.Veri.Mesaj", b =>
                 {
                     b.HasOne("Dunya20.Veri.Oda", "Oda")
@@ -649,6 +748,21 @@ namespace Dunya20.Veri.Migrations
                     b.Navigation("Kullanici");
 
                     b.Navigation("Oda");
+                });
+
+            modelBuilder.Entity("Dunya20.Veri.Takas", b =>
+                {
+                    b.HasOne("Dunya20.Veri.Oda", null)
+                        .WithMany()
+                        .HasForeignKey("AlanOda")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Dunya20.Veri.Oda", null)
+                        .WithMany()
+                        .HasForeignKey("VerenOda")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

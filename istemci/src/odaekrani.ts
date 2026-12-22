@@ -1,7 +1,7 @@
 import { gonder, MESLEKLER, type Oda } from "./api";
 import { avatar } from "./gorunum";
 import { miniOyun } from "./minioyun";
-import { geriSayim, gorevPaneli, odulYaz, sure, type Koy } from "./gorevler";
+import { geriSayim, gorevPaneli, odulYaz, sure, type Koy, type Takas } from "./gorevler";
 import { h } from "./h";
 import { Koy3D } from "./koy3d";
 import type { Ses } from "./ses";
@@ -13,7 +13,7 @@ const ETKI: Record<string, string> = {
   odunluk: "Odun görevlerinin ödülü her seviyede +%10.", sifaci_cadiri: "Şifacıların çadırı; yaralıların iyileşmesi hızlanır.",
   tas_atolyesi: "Alet yapımının keşif puanı her seviyede +%10.", gozcu_kulesi: "Seferlerin riskini azaltır, baskında savunma sağlar.", elcilik: "Şef ve elçilerin çalıştığı çadır; diplomasi görevlerinin ödülü her seviyede +%10.", kisla: "Askerlerin talim yeri; talim ve devriye ödülü her seviyede +%10. Savaş gücünü belirler.",
 };
-type Cekmece = "gorev" | "bina" | "sohbet" | "ses" | "kabile" | "kesif" | "sef" | "ekip";
+type Cekmece = "gorev" | "bina" | "sohbet" | "ses" | "kabile" | "kesif" | "sef" | "ekip" | "diplo";
 const RAY: [Cekmece, string, string][] = [["gorev", "📋", "Görevler"], ["bina", "🏗", "Binalar"], ["sohbet", "💬", "Sohbet"], ["ses", "🎙", "Ses"], ["kabile", "👥", "Kabile"], ["kesif", "✨", "Keşif"], ["sef", "⚙", "Şef"]];
 
 /** Kaydırmasız, tam ekran oyun: 3D köy sahnesi ve üzerinde yüzen paneller. Bir kez kurulur, durum geldikçe güncellenir. */
@@ -63,6 +63,7 @@ export class OdaEkrani {
     else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur)) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "bina") this.icerik.replaceChildren(k ? this.binalar(k) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "kabile") this.icerik.replaceChildren(...this.kabile(o), this.hata);
+    else if (this.acik === "diplo") this.icerik.replaceChildren(k ? this.diplomasi(k) : h("p"), this.hata);
     else if (this.acik === "ekip") this.icerik.replaceChildren(k ? this.ekip(k) : h("p"), this.hata);
     else if (this.acik === "kesif") this.icerik.replaceChildren(k ? this.kesif(k) : h("p"), this.hata);
     else this.icerik.replaceChildren(...this.sef(o), this.hata);
@@ -177,6 +178,37 @@ export class OdaEkrani {
       !k.oda.ekipEmriHazir && h("small", { sinif: "not" }, "Sonraki ekip emri: ", h("b", { "data-bitis": k.oda.ekipEmriBitis ?? "", "data-fark": String(new Date(k.sunucuSaati).getTime() - Date.now()) }, "")));
   }
 
+  /// <summary>Kabileler arası diplomasi: ittifak, takas ve savaş (yalnızca şef).</summary>
+  private diplomasi(k: Koy): HTMLElement {
+    const d = k.diplomasi, puan = Math.floor(k.oda.diplomasi), fark = new Date(k.sunucuSaati).getTime() - Date.now();
+    const TUR: Record<string, string> = { yiyecek: "🍖 yiyecek", odun: "🪵 odun", tas: "🪨 taş", ot: "🌿 ot" };
+    const turSec = (ad: string, varsayilan: string) => h("select", { "aria-label": ad }, ...Object.entries(TUR).map(([v, y]) => h("option", { value: v, selected: v === varsayilan }, y)));
+    const hedefSec = h("select", { "aria-label": "Kabile" }, ...d.komsular.map((x) => h("option", { value: String(x.id) }, x.ad)));
+    const verTur = turSec("Vereceğin", "odun"), isteTur = turSec("İstediğin", "tas");
+    const verMik = h("input", { type: "number", min: "1", max: "1000", value: "10", "aria-label": "Vereceğin miktar" }), isteMik = h("input", { type: "number", min: "1", max: "1000", value: "10", "aria-label": "İstediğin miktar" });
+    const takas = (t: Takas, gelen: boolean) => h("li", null, h("span", { sinif: "kim" }, `${t.ad}: ${t.verMiktar} ${TUR[t.verTur] ?? t.verTur} ⇄ ${t.isteMiktar} ${TUR[t.isteTur] ?? t.isteTur}`),
+      gelen ? h("span", { sinif: "sefsatir" }, h("button", { sinif: "kucuk", onclick: () => this.islem("/api/diplomasi/takas-kabul", { id: t.id }) }, "Kabul"), h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/diplomasi/takas-reddet", { id: t.id }) }, "Reddet"))
+        : h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/diplomasi/takas-reddet", { id: t.id }) }, "Geri çek"));
+    const ittifak = (x: { id: number; ad: string }, rol: "gelen" | "gonderilen" | "aktif") => h("li", null, h("span", { sinif: "kim" }, `🤝 ${x.ad}`),
+      rol === "gelen" ? h("span", { sinif: "sefsatir" }, h("button", { sinif: "kucuk", onclick: () => this.islem("/api/diplomasi/ittifak-kabul", { id: x.id }) }, "Kabul"), h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/diplomasi/ittifak-bitir", { id: x.id }) }, "Reddet"))
+        : h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/diplomasi/ittifak-bitir", { id: x.id }) }, rol === "aktif" ? "İttifakı bitir" : "Geri çek"));
+    const bolum = (baslik: string, liste: HTMLElement[]) => liste.length ? h("div", null, h("h3", null, baslik), h("ul", { sinif: "liste" }, ...liste)) : null;
+    return h("div", { style: "display:grid;gap:12px" }, h("h2", null, "Diplomasi"),
+      h("p", { sinif: "bilgi" }, `🕊 ${puan} diplomasi puanı · ittifak 3, takas 1, savaş 5 puan`),
+      d.kalkanBitis ? h("p", { sinif: "bilgi" }, "🛡 Kalkanın var: kalan ", h("b", { "data-bitis": d.kalkanBitis, "data-fark": String(fark) }, "")) : null,
+      bolum("Gelen teklifler", [...d.ittifaklar.gelen.map((x) => ittifak(x, "gelen")), ...d.takaslar.gelen.map((t) => takas(t, true))]),
+      bolum("Müttefikler", d.ittifaklar.aktif.map((x) => ittifak(x, "aktif"))),
+      bolum("Gönderdiğin teklifler", [...d.ittifaklar.gonderilen.map((x) => ittifak(x, "gonderilen")), ...d.takaslar.gonderilen.map((t) => takas(t, false))]),
+      h("h3", null, "Komşu kabileler"),
+      d.komsular.length ? h("ul", { sinif: "liste" }, ...d.komsular.map((x) => h("li", null,
+        h("span", { sinif: "kim" }, h("span", null, x.ad, h("br"), h("small", { sinif: "not" }, `${x.halk} kişi · ordu ~${x.ordu}${x.kalkan ? " · 🛡 kalkanlı" : ""}${x.ittifak === "aktif" ? " · müttefik" : ""}`))),
+        h("span", { sinif: "sefsatir" },
+          x.ittifak === "yok" ? h("button", { sinif: "kucuk", onclick: () => this.islem("/api/diplomasi/ittifak", { hedef: x.id }) }, "İttifak") : null,
+          x.ittifak !== "aktif" ? h("button", { sinif: "kucuk ikincil", disabled: x.kalkan, onclick: () => { if (confirm(`${x.ad} kabilesine savaş ilan edilsin mi? (5 diplomasi puanı)`)) void this.islem("/api/diplomasi/savas", { hedef: x.id }); } }, "⚔ Savaş") : null)))) : h("p", { sinif: "not" }, "Henüz başka kabile yok."),
+      d.komsular.length ? h("div", { sinif: "ekip-meslek" }, h("h3", null, "Takas teklifi (1 puan)"), hedefSec, h("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:6px" }, verMik, verTur, isteMik, isteTur),
+        h("button", { onclick: () => this.islem("/api/diplomasi/takas", { hedef: Number((hedefSec as HTMLSelectElement).value), verTur: (verTur as HTMLSelectElement).value, verMiktar: Number((verMik as HTMLInputElement).value), isteTur: (isteTur as HTMLSelectElement).value, isteMiktar: Number((isteMik as HTMLInputElement).value) }) }, "Takas teklif et")) : null);
+  }
+
   private kesif(k: Koy): HTMLElement {
     const v = k.kesifOylamasi, ben = k.uyeler.find((u) => u.ad === this.kimlik), fark = new Date(k.sunucuSaati).getTime() - Date.now();
     const acabilir = k.oda.benSef || ben?.meslek === "tasusta";
@@ -240,6 +272,7 @@ export class OdaEkrani {
           h("button", { sinif: "kucuk", disabled: !k.oda.toplantiHazir, onclick: () => this.islem("/api/sef/toplanti") }, k.oda.toplantiHazir ? "🕊 Toplantı yap" : "🕊 Toplantı: bekle"),
           h("button", { sinif: "kucuk", onclick: () => this.ac("ekip") }, "📣 Ekibe görev"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kesif") }, "✨ Keşif oylaması"),
+          h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("diplo") }, "🌍 Diplomasi"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kabile") }, "👥 Meslek ver")),
         h("small", { sinif: "not", hidden: k.oda.toplantiHazir }, "Sonraki toplantı: ", h("b", { "data-bitis": k.oda.toplantiBitis ?? "", "data-fark": String(fark) }, "")),
         h("small", { sinif: "not", hidden: k.oda.ekipEmriHazir }, "Sonraki ekip emri: ", h("b", { "data-bitis": k.oda.ekipEmriBitis ?? "", "data-fark": String(fark) }, "")));

@@ -1,0 +1,211 @@
+using Dunya20.Veri;
+using Microsoft.EntityFrameworkCore;
+
+namespace Dunya20.Oyun;
+
+/// <summary>Kabileler arası diplomasi: ittifak, takas ve savaş. Yalnızca şef yapar; ilgili iki oda satırı sıralı kilitlenir.</summary>
+public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele zar)
+{
+    public const decimal IttifakPuani = 3, TakasPuani = 1, SavasPuani = 5, Ganimet = 0.2m;
+    public static readonly TimeSpan SavasBekleme = TimeSpan.FromHours(8), KalkanSuresi = TimeSpan.FromHours(24), TakasSuresi = TimeSpan.FromHours(48);
+    static readonly string[] Turler = ["yiyecek", "odun", "tas", "ot"];
+
+    static decimal Mevcut(Oda o, string t) => t switch { "yiyecek" => o.Yiyecek, "odun" => o.Odun, "tas" => o.Tas, _ => o.Ot };
+    static void Ekle(Oda o, string t, decimal m) { switch (t) { case "yiyecek": o.Yiyecek += m; break; case "odun": o.Odun += m; break; case "tas": o.Tas += m; break; default: o.Ot += m; break; } }
+    void Yaz(int odaId, string metin) => db.Kronikler.Add(new Kronik { OdaId = odaId, Metin = metin, Zaman = saat.GetUtcNow() });
+
+    /// <summary>İki odayı id sırasıyla kilitler (kilit sırası aynı olduğu için kilitlenme olmaz).</summary>
+    async Task Kilitle(params int[] ids)
+    {
+        foreach (var id in ids.Distinct().OrderBy(x => x)) await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Odalar" WHERE "Id" = {id} FOR UPDATE""");
+    }
+
+    async Task<int?> SefOdasi(Guid kim) => await db.Odalar.Where(o => o.SefId == kim).Select(o => (int?)o.Id).SingleOrDefaultAsync();
+
+    // ---------- ittifak ----------
+    public async Task<Sonuc> IttifakTeklifAsync(Guid kim, int hedef)
+    {
+        if (await SefOdasi(kim) is not { } benim) return Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın.");
+        if (hedef == benim) return Sonuc.Hatali(400, "Kendinle ittifak kuramazsın.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await Kilitle(benim, hedef);
+        var a = await db.Odalar.SingleAsync(o => o.Id == benim);
+        var b = await db.Odalar.SingleOrDefaultAsync(o => o.Id == hedef);
+        if (b is null) return Sonuc.Hatali(404, "Böyle bir kabile yok.");
+        if (await db.Ittifaklar.AnyAsync(x => (x.OdaA == benim && x.OdaB == hedef) || (x.OdaA == hedef && x.OdaB == benim))) return Sonuc.Hatali(409, "Bu kabileyle zaten bir ittifak ya da teklif var.");
+        if (a.DiplomasiPuani < IttifakPuani) return Sonuc.Hatali(409, $"Diplomasi puanı yetmiyor ({IttifakPuani} gerekir).");
+        a.DiplomasiPuani -= IttifakPuani;
+        db.Ittifaklar.Add(new Ittifak { OdaA = benim, OdaB = hedef, Zaman = saat.GetUtcNow() });
+        Yaz(benim, $"İttifak teklifi gönderildi: {b.Ad}."); Yaz(hedef, $"{a.Ad} kabilesi ittifak teklif etti.");
+        await db.SaveChangesAsync(); await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    public async Task<Sonuc> IttifakKabulAsync(Guid kim, int id)
+    {
+        if (await SefOdasi(kim) is not { } benim) return Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var t = await db.Ittifaklar.SingleOrDefaultAsync(x => x.Id == id);
+        if (t is null) return Sonuc.Hatali(404, "Teklif bulunamadı.");
+        await Kilitle(t.OdaA, t.OdaB);
+        t = await db.Ittifaklar.SingleAsync(x => x.Id == id);
+        if (t.OdaB != benim) return Sonuc.Hatali(403, "Bu teklifi yalnızca teklif alan kabilenin şefi kabul edebilir.");
+        if (t.Durum != "teklif") return Sonuc.Hatali(409, "Bu teklif artık geçerli değil.");
+        t.Durum = "aktif";
+        var a = await db.Odalar.SingleAsync(o => o.Id == t.OdaA); var b = await db.Odalar.SingleAsync(o => o.Id == t.OdaB);
+        Yaz(a.Id, $"{b.Ad} ile ittifak kuruldu!"); Yaz(b.Id, $"{a.Ad} ile ittifak kuruldu!");
+        await db.SaveChangesAsync(); await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    /// <summary>Teklifi reddeder/geri çeker ya da aktif ittifaktan çıkar; iki tarafın şefi de yapabilir.</summary>
+    public async Task<Sonuc> IttifakBitirAsync(Guid kim, int id)
+    {
+        if (await SefOdasi(kim) is not { } benim) return Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var t = await db.Ittifaklar.SingleOrDefaultAsync(x => x.Id == id);
+        if (t is null || (t.OdaA != benim && t.OdaB != benim)) return Sonuc.Hatali(404, "Teklif bulunamadı.");
+        await Kilitle(t.OdaA, t.OdaB);
+        var aktifti = t.Durum == "aktif";
+        db.Ittifaklar.Remove(t);
+        if (aktifti) { Yaz(t.OdaA, "İttifak sona erdi."); Yaz(t.OdaB, "İttifak sona erdi."); }
+        await db.SaveChangesAsync(); await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    // ---------- takas ----------
+    public async Task<Sonuc> TakasTeklifAsync(Guid kim, int hedef, string? verTur, decimal verMik, string? isteTur, decimal isteMik)
+    {
+        if (verTur is null || isteTur is null || !Turler.Contains(verTur) || !Turler.Contains(isteTur) || verTur == isteTur || verMik is <= 0 or > 1000 || isteMik is <= 0 or > 1000)
+            return Sonuc.Hatali(400, "Geçersiz takas teklifi.");
+        if (await SefOdasi(kim) is not { } benim) return Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın.");
+        if (hedef == benim) return Sonuc.Hatali(400, "Kendinle takas yapamazsın.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await Kilitle(benim, hedef);
+        var a = await db.Odalar.SingleAsync(o => o.Id == benim);
+        var b = await db.Odalar.SingleOrDefaultAsync(o => o.Id == hedef);
+        if (b is null) return Sonuc.Hatali(404, "Böyle bir kabile yok.");
+        if (await db.Takaslar.CountAsync(x => x.VerenOda == benim && x.Durum == "acik") >= 5) return Sonuc.Hatali(409, "En çok 5 açık takas teklifin olabilir.");
+        if (a.DiplomasiPuani < TakasPuani) return Sonuc.Hatali(409, $"Diplomasi puanı yetmiyor ({TakasPuani} gerekir).");
+        if (Mevcut(a, verTur) < verMik) return Sonuc.Hatali(409, "Ambarında bu kadar yok.");
+        a.DiplomasiPuani -= TakasPuani; Ekle(a, verTur, -verMik);                       // mal emanete alınır
+        db.Takaslar.Add(new Takas { VerenOda = benim, AlanOda = hedef, VerTur = verTur, VerMiktar = verMik, IsteTur = isteTur, IsteMiktar = isteMik, Zaman = saat.GetUtcNow() });
+        Yaz(hedef, $"{a.Ad} kabilesi takas teklif etti: {verMik:0} {verTur} karşılığı {isteMik:0} {isteTur}.");
+        await db.SaveChangesAsync(); await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    public async Task<Sonuc> TakasKabulAsync(Guid kim, int id)
+    {
+        if (await SefOdasi(kim) is not { } benim) return Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var t = await db.Takaslar.SingleOrDefaultAsync(x => x.Id == id);
+        if (t is null) return Sonuc.Hatali(404, "Teklif bulunamadı.");
+        await Kilitle(t.VerenOda, t.AlanOda);
+        t = await db.Takaslar.SingleAsync(x => x.Id == id);
+        if (t.AlanOda != benim) return Sonuc.Hatali(403, "Bu teklifi yalnızca teklif alan kabilenin şefi kabul edebilir.");
+        if (t.Durum != "acik") return Sonuc.Hatali(409, "Bu teklif artık geçerli değil.");
+        var veren = await db.Odalar.SingleAsync(o => o.Id == t.VerenOda); var alan = await db.Odalar.SingleAsync(o => o.Id == t.AlanOda);
+        if (Mevcut(alan, t.IsteTur) < t.IsteMiktar) return Sonuc.Hatali(409, "Ambarında istenen mal yetmiyor.");
+        Ekle(alan, t.IsteTur, -t.IsteMiktar); Ekle(alan, t.VerTur, t.VerMiktar);
+        Ekle(veren, t.IsteTur, t.IsteMiktar);                                            // verdiği mal zaten emanetteydi
+        t.Durum = "kabul";
+        Yaz(veren.Id, $"{alan.Ad} takas teklifini kabul etti."); Yaz(alan.Id, $"{veren.Ad} ile takas yapıldı.");
+        await db.SaveChangesAsync(); await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    /// <summary>Teklif alan reddeder ya da teklif eden geri çeker; emanet geri verilir.</summary>
+    public async Task<Sonuc> TakasReddetAsync(Guid kim, int id)
+    {
+        if (await SefOdasi(kim) is not { } benim) return Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var t = await db.Takaslar.SingleOrDefaultAsync(x => x.Id == id);
+        if (t is null || (t.VerenOda != benim && t.AlanOda != benim)) return Sonuc.Hatali(404, "Teklif bulunamadı.");
+        await Kilitle(t.VerenOda, t.AlanOda);
+        t = await db.Takaslar.SingleAsync(x => x.Id == id);
+        if (t.Durum != "acik") return Sonuc.Hatali(409, "Bu teklif artık geçerli değil.");
+        Ekle(await db.Odalar.SingleAsync(o => o.Id == t.VerenOda), t.VerTur, t.VerMiktar);
+        t.Durum = t.VerenOda == benim ? "iptal" : "red";
+        await db.SaveChangesAsync(); await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    /// <summary>48 saati geçen açık teklifler kendiliğinden iptal olur, emanet iade edilir.</summary>
+    public async Task TakasSuresiAsync(int odaId)
+    {
+        var esik = saat.GetUtcNow() - TakasSuresi;
+        if (!await db.Takaslar.AnyAsync(x => x.VerenOda == odaId && x.Durum == "acik" && x.Zaman < esik)) return;
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await Kilitle(odaId);
+        var oda = await db.Odalar.SingleAsync(o => o.Id == odaId);
+        foreach (var t in await db.Takaslar.Where(x => x.VerenOda == odaId && x.Durum == "acik" && x.Zaman < esik).ToListAsync()) { Ekle(oda, t.VerTur, t.VerMiktar); t.Durum = "sure"; }
+        await db.SaveChangesAsync(); await tx.CommitAsync();
+    }
+
+    // ---------- savaş ----------
+    static decimal Guc(Oda o) => o.OrduGucu;
+
+    public async Task<Sonuc> SavasAsync(Guid kim, int hedef)
+    {
+        if (await SefOdasi(kim) is not { } benim) return Sonuc.Hatali(403, "Bu işlem için odanın şefi olmalısın.");
+        if (hedef == benim) return Sonuc.Hatali(400, "Kendi kabilene savaş açamazsın.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await Kilitle(benim, hedef);
+        var a = await db.Odalar.SingleAsync(o => o.Id == benim);
+        var b = await db.Odalar.SingleOrDefaultAsync(o => o.Id == hedef);
+        if (b is null) return Sonuc.Hatali(404, "Böyle bir kabile yok.");
+        var simdi = saat.GetUtcNow();
+        if (await db.Ittifaklar.AnyAsync(x => x.Durum == "aktif" && ((x.OdaA == benim && x.OdaB == hedef) || (x.OdaA == hedef && x.OdaB == benim)))) return Sonuc.Hatali(409, "Müttefikine saldıramazsın; önce ittifakı bitirmelisin.");
+        if (a.Kalkan > simdi) return Sonuc.Hatali(409, "Kalkanın sürerken saldıramazsın.");
+        if (a.SonSaldiri is { } son && simdi - son < SavasBekleme) return Sonuc.Hatali(409, $"Yeni saldırı için {Math.Ceiling((SavasBekleme - (simdi - son)).TotalMinutes)} dakika beklenmeli.");
+        if (b.Kalkan > simdi) return Sonuc.Hatali(409, "Bu kabilenin kalkanı var; saldırılamaz.");
+        if (a.DiplomasiPuani < SavasPuani) return Sonuc.Hatali(409, $"Savaş ilanı için {SavasPuani} diplomasi puanı gerekir.");
+        if (Guc(a) <= 0) return Sonuc.Hatali(409, "Ordun yok; önce askerler talim yapmalı.");
+        a.DiplomasiPuani -= SavasPuani; a.SonSaldiri = simdi;
+        var saldiri = Guc(a) * (0.8m + 0.4m * (decimal)zar.Sonraki());
+        var savunma = Guc(b) * 1.1m * (0.8m + 0.4m * (decimal)zar.Sonraki());               // savunana %10 avantaj
+        var kazanan = saldiri > savunma ? a : b; var yenilen = kazanan == a ? b : a;
+        var yiyecek = Math.Floor(yenilen.Yiyecek * Ganimet); var odun = Math.Floor(yenilen.Odun * Ganimet);
+        yenilen.Yiyecek -= yiyecek; yenilen.Odun -= odun; kazanan.Yiyecek += yiyecek; kazanan.Odun += odun;
+        yenilen.Kalkan = simdi + KalkanSuresi; yenilen.OrduGucu *= 0.7m; kazanan.OrduGucu *= 0.85m;
+        yenilen.Moral = Math.Max(0, yenilen.Moral - 10); kazanan.Moral = Math.Min(100, kazanan.Moral + 5);
+        var ozet = $"{a.Ad} → {b.Ad} savaşı: {kazanan.Ad} kazandı (ganimet {yiyecek:0} yiyecek, {odun:0} odun).";
+        Yaz(a.Id, ozet); Yaz(b.Id, ozet);
+        await db.SaveChangesAsync(); await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    // ---------- köy ekranı için ----------
+    public static object Bos() => new { komsular = Array.Empty<object>(), ittifaklar = new { aktif = Array.Empty<object>(), gelen = Array.Empty<object>(), gonderilen = Array.Empty<object>() }, takaslar = new { gelen = Array.Empty<object>(), gonderilen = Array.Empty<object>() }, kalkanBitis = (DateTimeOffset?)null };
+
+    public async Task<object> DurumAsync(Oda oda)
+    {
+        var simdi = saat.GetUtcNow();
+        var ben = oda.Id;
+        var ittifaklar = await db.Ittifaklar.AsNoTracking().Where(x => x.OdaA == ben || x.OdaB == ben).ToListAsync();
+        var odalar = await db.Odalar.AsNoTracking().Where(o => o.Id != ben).OrderByDescending(o => o.Id).Take(50)
+            .Select(o => new { o.Id, o.Ad, o.Cag, o.OrduGucu, o.Kalkan, Halk = db.Oyuncular.Count(p => p.OdaId == o.Id) }).ToListAsync();
+        var adlar = odalar.ToDictionary(o => o.Id, o => o.Ad);
+        string Ad(int id) => adlar.GetValueOrDefault(id) ?? db.Odalar.AsNoTracking().Where(o => o.Id == id).Select(o => o.Ad).FirstOrDefault() ?? "?";
+        string Durum(int id)
+        {
+            var t = ittifaklar.FirstOrDefault(x => x.OdaA == id || x.OdaB == id);
+            return t is null ? "yok" : t.Durum == "aktif" ? "aktif" : t.OdaA == ben ? "gonderdin" : "geldi";
+        }
+        var takaslar = await db.Takaslar.AsNoTracking().Where(x => x.Durum == "acik" && (x.VerenOda == ben || x.AlanOda == ben)).ToListAsync();
+        object Tk(Takas t, int diger) => new { id = t.Id, oda = diger, ad = Ad(diger), verTur = t.VerTur, verMiktar = t.VerMiktar, isteTur = t.IsteTur, isteMiktar = t.IsteMiktar };
+        return new
+        {
+            komsular = odalar.Select(o => new { id = o.Id, ad = o.Ad, cag = o.Cag, halk = o.Halk, ordu = (int)(Math.Round(o.OrduGucu / 10) * 10), kalkan = o.Kalkan > simdi, ittifak = Durum(o.Id) }),
+            ittifaklar = new
+            {
+                aktif = ittifaklar.Where(x => x.Durum == "aktif").Select(x => new { id = x.Id, oda = x.OdaA == ben ? x.OdaB : x.OdaA, ad = Ad(x.OdaA == ben ? x.OdaB : x.OdaA) }),
+                gelen = ittifaklar.Where(x => x.Durum == "teklif" && x.OdaB == ben).Select(x => new { id = x.Id, oda = x.OdaA, ad = Ad(x.OdaA) }),
+                gonderilen = ittifaklar.Where(x => x.Durum == "teklif" && x.OdaA == ben).Select(x => new { id = x.Id, oda = x.OdaB, ad = Ad(x.OdaB) }),
+            },
+            takaslar = new { gelen = takaslar.Where(x => x.AlanOda == ben).Select(x => Tk(x, x.VerenOda)), gonderilen = takaslar.Where(x => x.VerenOda == ben).Select(x => Tk(x, x.AlanOda)) },
+            kalkanBitis = oda.Kalkan > simdi ? oda.Kalkan : null,
+        };
+    }
+}

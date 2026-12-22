@@ -83,6 +83,9 @@ public class Oda
     public string[] Olaylar { get; set; } = [];
     /// <summary>Olayların hangi sezon için atıldığı (her 10 yılda bir yeni sezon); -1 = henüz atılmadı.</summary>
     public int OlaySezonu { get; set; } = -1;
+    /// <summary>Savaşta yenilince 24 saat saldırıdan korur.</summary>
+    public DateTimeOffset? Kalkan { get; set; }
+    public DateTimeOffset? SonSaldiri { get; set; }
     /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
     public decimal UretimSayaci { get; set; }
     public List<string> Kesifler { get; set; } = [];
@@ -91,6 +94,30 @@ public class Oda
 }
 
 /// <summary>Hangi binanın kurulacağına ya da yükseltileceğine halk karar verir; kazanan "emir" olur ve inşaatçılara görev düşer.</summary>
+/// <summary>İki kabile arası ittifak: teklif (OdaA → OdaB) kabul edilince aktif olur.</summary>
+public class Ittifak
+{
+    public int Id { get; set; }
+    public int OdaA { get; set; }
+    public int OdaB { get; set; }
+    public string Durum { get; set; } = "teklif";
+    public DateTimeOffset Zaman { get; set; }
+}
+
+/// <summary>Kabileler arası takas teklifi; veren tarafın malı teklif süresince emanettedir.</summary>
+public class Takas
+{
+    public int Id { get; set; }
+    public int VerenOda { get; set; }
+    public int AlanOda { get; set; }
+    public string VerTur { get; set; } = "";
+    public decimal VerMiktar { get; set; }
+    public string IsteTur { get; set; } = "";
+    public decimal IsteMiktar { get; set; }
+    public string Durum { get; set; } = "acik";
+    public DateTimeOffset Zaman { get; set; }
+}
+
 public class BinaOylamasi
 {
     public int Id { get; set; }
