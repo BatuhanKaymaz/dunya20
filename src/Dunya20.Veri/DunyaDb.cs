@@ -47,7 +47,7 @@ public class DunyaDb(DbContextOptions<DunyaDb> secenek) : IdentityDbContext<Kull
         m.Entity<BinaOylamasi>(e =>
         {
             e.HasOne<Oda>().WithMany().HasForeignKey(x => x.OdaId).OnDelete(DeleteBehavior.Cascade);
-            e.HasIndex(x => x.OdaId).IsUnique().HasFilter("\"Acik\" = true");          // odada tek açık oylama
+            e.HasIndex(x => new { x.OdaId, x.Tip }).IsUnique().HasFilter("\"Acik\" = true");          // odada türü başına tek açık oylama
         });
         m.Entity<BinaOyu>(e =>
         {

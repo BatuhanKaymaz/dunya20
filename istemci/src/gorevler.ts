@@ -16,6 +16,7 @@ export type Koy = {
   calisanlar: { ad: string; gorev: string; bitis: string; meslek: string }[];
   uyeler: { ad: string; meslek: string; durum: string; seviye: number; unvan: string }[];
   meslekler: { kod: string; ad: string; cag: number }[];
+  kesifOylamasi: Koy["binaOylamasi"];
   binaOylamasi: { id: number; acik: boolean; kapanis: string; sonuc: string | null; benimOyum: string | null; secenekler: { tur: string; ad: string; seviye: number; oy: number | null }[] } | null;
 };
 

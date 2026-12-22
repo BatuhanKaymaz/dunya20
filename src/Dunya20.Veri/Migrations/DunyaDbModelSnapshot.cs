@@ -77,9 +77,13 @@ namespace Dunya20.Veri.Migrations
                     b.Property<string>("Sonuc")
                         .HasColumnType("text");
 
+                    b.Property<string>("Tip")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("OdaId")
+                    b.HasIndex("OdaId", "Tip")
                         .IsUnique()
                         .HasFilter("\"Acik\" = true");
 

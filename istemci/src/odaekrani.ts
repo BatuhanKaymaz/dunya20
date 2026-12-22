@@ -178,11 +178,23 @@ export class OdaEkrani {
   }
 
   private kesif(k: Koy): HTMLElement {
-    return h("div", null, h("h2", null, "Keşif ağacı"), h("p", { sinif: "not" }, k.oda.benSef ? "Puan yetince keşfi şef seçer (halk oylaması sonraki aşamada)." : "Keşfi şef seçer. Alet yapımıyla puan birikir."),
+    const v = k.kesifOylamasi, ben = k.uyeler.find((u) => u.ad === this.kimlik), fark = new Date(k.sunucuSaati).getTime() - Date.now();
+    const acabilir = k.oda.benSef || ben?.meslek === "tasusta";
+    const oylama = v?.acik
+      ? h("div", { style: "display:grid;gap:8px" }, h("p", { sinif: "bilgi" }, "Oylama açık · kalan: ", h("b", { "data-bitis": v.kapanis, "data-fark": String(fark) }, "")),
+          h("ul", { sinif: "liste" }, ...v.secenekler.map((s) => h("li", { sinif: v.benimOyum === s.tur ? "bulundu" : "" },
+            h("span", { sinif: "kim" }, h("span", null, s.ad, h("br"), h("small", { sinif: "not" }, `${s.seviye} puan`))),
+            v.benimOyum ? h("small", { sinif: "not" }, `${s.oy ?? 0} oy${v.benimOyum === s.tur ? " · senin oyun" : ""}`)
+              : h("button", { sinif: "kucuk", onclick: () => this.islem("/api/kesif-oylama/oy", { tur: s.tur }) }, "Oy ver")))),
+          k.oda.benSef && h("button", { sinif: "ikincil kucuk", onclick: () => this.islem("/api/kesif-oylama/kapat") }, "Oylamayı şimdi kapat"))
+      : h("div", { style: "display:grid;gap:8px" }, v?.sonuc ? h("p", { sinif: "bilgi" }, `Son oylama: ${k.kesifAgaci.find((x) => x.kod === v.sonuc)?.ad ?? v.sonuc}`) : null,
+          acabilir ? h("button", { onclick: () => this.islem("/api/kesif-oylama/ac") }, "Keşif oylaması aç") : h("p", { sinif: "not" }, "Oylamayı şef ya da taş ustası açar."));
+    return h("div", { style: "display:grid;gap:12px" }, h("h2", null, "Keşif ağacı"),
+      h("p", { sinif: "not" }, `Keşif puanı: ${Math.floor(k.oda.kesifPuani)}. Hangi keşfin yapılacağına halk oy verir; kazanan, puan yetiyorsa yapılır. Alet yapımıyla puan birikir.`), oylama,
       h("ul", { sinif: "liste" }, ...k.kesifAgaci.map((x) => {
-        const kilit = !!x.onKosul && !k.oda.kesifler.includes(x.onKosul), yetmez = k.oda.kesifPuani < x.bedel;
+        const kilit = !!x.onKosul && !k.oda.kesifler.includes(x.onKosul);
         return h("li", { sinif: x.yapildi ? "bulundu" : kilit ? "kilitli" : "" }, h("span", { sinif: "kim" }, x.yapildi ? "✅" : kilit ? "🔒" : "✨", h("span", null, x.ad, h("br"), h("small", { sinif: "not" }, x.etki))),
-          !x.yapildi && (k.oda.benSef && !kilit && !yetmez ? h("button", { sinif: "kucuk", onclick: () => this.islem("/api/sef/kesif", { kod: x.kod }) }, `Keşfet · ${x.bedel}`) : h("small", { sinif: "not" }, `${x.bedel} puan`)));
+          !x.yapildi && h("small", { sinif: "not" }, `${x.bedel} puan`));
       })));
   }
 
@@ -227,7 +239,7 @@ export class OdaEkrani {
             : h("button", { sinif: "kucuk", disabled: !!k.oda.yukseltHedefi, onclick: () => this.islem("/api/bina-oylama/ac") }, k.oda.yukseltHedefi ? "🗳 Emir bekliyor" : "🗳 Bina anketi aç"),
           h("button", { sinif: "kucuk", disabled: !k.oda.toplantiHazir, onclick: () => this.islem("/api/sef/toplanti") }, k.oda.toplantiHazir ? "🕊 Toplantı yap" : "🕊 Toplantı: bekle"),
           h("button", { sinif: "kucuk", onclick: () => this.ac("ekip") }, "📣 Ekibe görev"),
-          h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kesif") }, "✨ Keşif seç"),
+          h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kesif") }, "✨ Keşif oylaması"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kabile") }, "👥 Meslek ver")),
         h("small", { sinif: "not", hidden: k.oda.toplantiHazir }, "Sonraki toplantı: ", h("b", { "data-bitis": k.oda.toplantiBitis ?? "", "data-fark": String(fark) }, "")),
         h("small", { sinif: "not", hidden: k.oda.ekipEmriHazir }, "Sonraki ekip emri: ", h("b", { "data-bitis": k.oda.ekipEmriBitis ?? "", "data-fark": String(fark) }, "")));

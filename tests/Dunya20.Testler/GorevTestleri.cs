@@ -151,17 +151,33 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
-    public async Task Kesif_puan_ve_on_kosul_ister_ve_gelisim_puani_verir()
+    public async Task Kesif_halk_oylamasiyla_secilir_puan_ve_on_kosul_ister_gelisim_verir()
     {
         var (c, _, odaId, sef) = await Koy("tasusta");
-        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/sef/kesif", new { kod = "tarim" })).StatusCode);          // ön koşul: çömlek
+        Assert.Equal(HttpStatusCode.Conflict, (await c.Gonder("/api/kesif-oylama/ac")).StatusCode);                          // 10 puan: hiçbir keşfe yetmez
         await Duzenle(odaId, o => o.KesifPuani = 100);
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/kesif", new { kod = "comlek" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/sef/kesif", new { kod = "comlek" })).StatusCode);        // bir kez
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/kesif-oylama/ac")).StatusCode);                                // taş ustası açabilir
+        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/kesif-oylama/ac")).StatusCode);                        // zaten açık
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.Gonder("/api/kesif-oylama/oy", new { tur = "tarim" })).StatusCode); // ön koşul (çömlek) yok: seçenekte değil
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/kesif-oylama/oy", new { tur = "comlek" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/kesif-oylama/oy", new { tur = "comlek" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/kesif-oylama/oy", new { tur = "comlek" })).StatusCode);   // bir oy
+        uyg.Saat.Advance(TimeSpan.FromHours(25));
         var k = await Koyum(c);
         Assert.Equal(80, Say(k, "kesifPuani"));
         Assert.Equal(15, k.GetProperty("gelisim").GetInt32());
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/kesif", new { kod = "tarim" })).StatusCode);
+        Assert.Contains("comlek", k.GetProperty("kesifler").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/kesif-oylama/ac")).StatusCode);                              // şimdi tarım seçilebilir
+        var sec = (await (await sef.GetAsync("/api/koy")).Json()).GetProperty("kesifOylamasi").GetProperty("secenekler").EnumerateArray().Select(x => x.GetProperty("tur").GetString()).ToArray();
+        Assert.Contains("tarim", sec); Assert.DoesNotContain("comlek", sec);
+    }
+
+    [Fact]
+    public async Task Kesif_oylamasini_yalniz_sef_ya_da_tas_ustasi_acar()
+    {
+        var (c, _, odaId, _) = await Koy("avci");
+        await Duzenle(odaId, o => o.KesifPuani = 100);
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.Gonder("/api/kesif-oylama/ac")).StatusCode);
     }
 
     [Fact]

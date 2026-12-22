@@ -24,7 +24,9 @@ public static class KoyUclari
         g.MapPost("/gorev/mini", async (MiniIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.MiniAsync(Kim(h), i.Skor)));
         g.MapPost("/sef/toplanti", async (HttpContext h, KoyKurallari k) => Cevap(await k.ToplantiAsync(Kim(h))));
         g.MapPost("/sef/ekip-gorevi", async (EkipIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.EkipGoreviAsync(Kim(h), i.Secimler)));
-        g.MapPost("/sef/kesif", async (KesifIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.KesfetAsync(Kim(h), i.Kod)));
+        g.MapPost("/kesif-oylama/ac", async (HttpContext h, BinaOylamaKurallari b) => Cevap(await b.AcAsync(Kim(h), "kesif")));
+        g.MapPost("/kesif-oylama/oy", async (BinaIstegi i, HttpContext h, BinaOylamaKurallari b) => Cevap(await b.OyAsync(Kim(h), i.Tur, "kesif")));
+        g.MapPost("/kesif-oylama/kapat", async (HttpContext h, BinaOylamaKurallari b) => Cevap(await b.KapatAsync(Kim(h), "kesif")));
         g.MapPost("/bina-oylama/ac", async (HttpContext h, BinaOylamaKurallari b) => Cevap(await b.AcAsync(Kim(h))));
         g.MapPost("/bina-oylama/oy", async (BinaIstegi i, HttpContext h, BinaOylamaKurallari b) => Cevap(await b.OyAsync(Kim(h), i.Tur)));
         g.MapPost("/bina-oylama/kapat", async (HttpContext h, BinaOylamaKurallari b) => Cevap(await b.KapatAsync(Kim(h))));

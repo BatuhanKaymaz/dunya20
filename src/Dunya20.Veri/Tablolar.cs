@@ -99,6 +99,8 @@ public class BinaOylamasi
     public DateTimeOffset Acilis { get; set; }
     public DateTimeOffset Kapanis { get; set; }
     public string? Sonuc { get; set; }
+    /// <summary>"bina" ya da "kesif".</summary>
+    public string Tip { get; set; } = "bina";
     public List<string> Secenekler { get; set; } = [];
 }
 

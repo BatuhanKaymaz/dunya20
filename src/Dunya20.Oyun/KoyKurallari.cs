@@ -289,13 +289,14 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         "tas_atolyesi" => "Taş atölyesi", "gozcu_kulesi" => "Gözcü kulesi", "kisla" => "Kışla", "elcilik" => "Elçilik çadırı", _ => tur,
     };
 
-    void CagKontrol(Oda oda)
+    void CagKontrol(Oda oda) { if (CagKontrolu(oda) is { } m) Yaz(oda.Id, m); }
+
+    /// <summary>Çağ eşiği aşıldıysa odanın çağını ilerletir ve kronik metnini döndürür.</summary>
+    public static string? CagKontrolu(Oda oda)
     {
         if (oda.Cag == "cag1" && oda.GelisimPuani >= CagPuani && oda.Kesifler.Contains("tarim") && oda.Kesifler.Contains("evcil"))
-        {
-            oda.Cag = "cag2";
-            Yaz(oda.Id, "Kabile Cilalı Taş Çağı'na geçti! Köy dönüşüyor.");
-        }
+        { oda.Cag = "cag2"; return "Kabile Cilalı Taş Çağı'na geçti! Köy dönüşüyor."; }
+        return null;
     }
 
     // ---------- şef: keşif ve yükseltme hedefi (halk oylaması gelene kadar şef seçer) ----------
@@ -319,26 +320,6 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             return Sonuc.Hatali(409, $"Bir sonraki toplantı için {Math.Ceiling((ToplantiBekleme - (simdi - son)).TotalMinutes)} dakika beklenmeli.");
         oda.SonToplanti = simdi; oda.DiplomasiPuani += ToplantiPuani;
         Yaz(oda.Id, $"Şef müzakere toplantısı yaptı (+{ToplantiPuani} diplomasi).");
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return Sonuc.Ok;
-    }
-
-    public async Task<Sonuc> KesfetAsync(Guid kim, string? kod)
-    {
-        await using var tx = await db.Database.BeginTransactionAsync();
-        var (hata, oda) = await Sef(kim);
-        if (hata is not null) return hata;
-        var k = Kesifler.Bul(kod);
-        if (k is null) return Sonuc.Hatali(400, "Böyle bir keşif yok.");
-        if (oda!.Kesifler.Contains(k.Kod)) return Sonuc.Hatali(409, "Bu keşif zaten yapıldı.");
-        if (k.OnKosul is { } on && !oda.Kesifler.Contains(on)) return Sonuc.Hatali(409, $"Önce {Kesifler.Bul(on)!.Ad} keşfedilmeli.");
-        if (oda.KesifPuani < k.Bedel) return Sonuc.Hatali(409, $"Keşif puanı yetmiyor ({k.Bedel} gerekir).");
-        oda.KesifPuani -= k.Bedel;
-        oda.Kesifler = [.. oda.Kesifler, k.Kod];
-        oda.GelisimPuani += 15;
-        Yaz(oda.Id, $"Keşif: {k.Ad}.");
-        CagKontrol(oda);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Sonuc.Ok;
@@ -398,6 +379,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 }),
             }).ToList<object>(),
             binaOylamasi = await binaOylama.DurumAsync(odaId, kim),
+            kesifOylamasi = await binaOylama.DurumAsync(odaId, kim, "kesif"),
             binalar = GorevTanimlari.BinaTurleri.Select(t => new { tur = t, ad = BinaAdi(t), seviye = Seviye(binalar, t), maks = MaxSeviye }),
             kesifAgaci = Kesifler.Hepsi.Select(k => new { k.Kod, k.Ad, k.Bedel, k.OnKosul, k.Etki, yapildi = oda.Kesifler.Contains(k.Kod) }),
             gorevler = GorevTanimlari.Mesleginki(o.Meslek).Select(g => new
