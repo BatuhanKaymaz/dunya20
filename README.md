@@ -12,7 +12,6 @@ Tasarım: [DUNYA20-oyun-tasarim-belgesi.md](DUNYA20-oyun-tasarim-belgesi.md) (g�
 | `src/Dunya20.Veri` | EF Core tabloları ve göçler (PostgreSQL) |
 | `tests/Dunya20.Testler` | xUnit testleri; gerçek PostgreSQL kapsayıcısı kullanır |
 | `istemci/` | TypeScript ön yüz (Vite), `wwwroot`a derlenir |
-| `web/` | **Eski** Next.js + Supabase denemesi; C# sürümü bunun yerini aldı |
 
 ## Bilgisayarda çalıştırma (Docker açık olmalı)
 
