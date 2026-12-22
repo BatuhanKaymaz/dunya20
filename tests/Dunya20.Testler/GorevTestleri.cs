@@ -458,6 +458,50 @@ public class GorevTestleri(Uygulama uyg)
         Assert.True((await (await c.GetAsync("/api/koy")).Json()).GetProperty("acikGorev").GetProperty("sefVerdi").GetBoolean());
     }
 
+    // ---------- yıl kapanışı ----------
+    [Fact]
+    public async Task Yil_dolunca_kisi_basi_yiyecek_ve_odun_tuketilir_yil_ilerler_rapor_yazilir()
+    {
+        var (c, _, odaId, sef) = await Koy("avci");
+        await Duzenle(odaId, o => { o.Yiyecek = 100; o.Odun = 30; o.Barinak = 2; });
+        await Koyum(c);                                                              // yıl sayacı başlar
+        uyg.Saat.Advance(TimeSpan.FromHours(100));
+        var once = await Koyum(c);
+        Assert.Equal(1, once.GetProperty("yil").GetInt32()); Assert.Equal(100, Say(once, "yiyecek"));   // yıl henüz dolmadı
+        uyg.Saat.Advance(TimeSpan.FromHours(70));
+        var sonra = await Koyum(c);
+        Assert.Equal(2, sonra.GetProperty("yil").GetInt32());
+        Assert.Equal(50, Say(sonra, "yiyecek"));                                      // 100 − 2 kişi × 25
+        Assert.Equal(14, Say(sonra, "odun"));                                         // 30 − 2 kişi × 8
+        Assert.Equal(75, Say(sonra, "moral"));                                        // 70 + 3 (stok rahat) + 2 (ateş yeterli); barınak yeter
+        var kronik = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("kronik").EnumerateArray().Select(k => k.GetProperty("metin").GetString()).ToArray();
+        Assert.Contains(kronik, m => m!.Contains("1. yıl kapandı"));
+    }
+
+    [Fact]
+    public async Task Kitlikta_yiyecek_sifirlanir_ve_moral_duser()
+    {
+        var (c, _, odaId, _) = await Koy("avci");
+        await Duzenle(odaId, o => { o.Yiyecek = 10; o.Odun = 5; o.Moral = 70; o.Barinak = 2; });
+        await Koyum(c);
+        uyg.Saat.Advance(TimeSpan.FromHours(170));
+        var k = await Koyum(c);
+        Assert.Equal(0, Say(k, "yiyecek"));
+        Assert.Equal(52, Say(k, "moral"));                                            // 70 − 12 (açlık) − 6 (ateş yetersiz)
+    }
+
+    [Fact]
+    public async Task Gecikmis_yillar_ziyaret_edilince_hepsi_islenir()
+    {
+        var (c, _, odaId, _) = await Koy("avci");
+        await Duzenle(odaId, o => { o.Yiyecek = 1000; o.Odun = 1000; });
+        await Koyum(c);
+        uyg.Saat.Advance(TimeSpan.FromDays(25));                                      // oturum çerezi 30 gün; 25 gün = 3 gecikmiş yıl
+        var k = await Koyum(c);
+        Assert.Equal(4, k.GetProperty("yil").GetInt32());                             // 1 + 3 gecikmiş yıl
+        Assert.Equal(1000 - 3 * 50, Say(k, "yiyecek"));
+    }
+
     [Fact]
     public void Her_meslegin_en_az_uc_gecerli_gorevi_vardir_kodlar_benzersizdir()
     {

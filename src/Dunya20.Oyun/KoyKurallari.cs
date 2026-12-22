@@ -4,8 +4,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Dunya20.Oyun;
 
 /// <summary>Görevler, ortak ambar, bina yükseltme, keşif ve çağ. Süreler sunucu saatiyle; her değişiklik oda satırı kilitlenerek yapılır.</summary>
-public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, BinaOylamaKurallari binaOylama)
+public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, BinaOylamaKurallari binaOylama, Microsoft.Extensions.Configuration.IConfiguration ayar)
 {
+    /// <summary>Bir oyun yılının gerçek süresi (varsayılan 1 hafta; test döneminde kısaltılır).</summary>
+    TimeSpan YilSuresi => TimeSpan.FromHours(double.TryParse(ayar["Oyun:YilSaati"], System.Globalization.CultureInfo.InvariantCulture, out var sa) && sa > 0 ? sa : 168);
+    public const int KisiBasiYiyecek = 25, KisiBasiOdun = 8, EnCokGecikmisYil = 4;
+
     public const int GunlukHak = 2, MaxSeviye = 3, CagPuani = 300;
     public const decimal DanismaPuani = 2, ToplantiPuani = 6;
     public static readonly TimeSpan ToplantiBekleme = TimeSpan.FromHours(7), EkipEmriBekleme = TimeSpan.FromHours(7);
@@ -105,6 +109,38 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Sonuc.Ok;
+    }
+
+    // ---------- yıl kapanışı ----------
+    /// <summary>Yıl süresi dolduysa (tembel olarak, ilk bakışta) tüketimi, moralı ve raporu işler; en çok 4 gecikmiş yıl.</summary>
+    public async Task YilKapanisiAsync(int odaId)
+    {
+        var simdi = saat.GetUtcNow();
+        var temel = await db.Odalar.AsNoTracking().Where(x => x.Id == odaId).Select(x => x.YilBaslangic).SingleOrDefaultAsync();
+        if (temel is { } t0 && simdi - t0 < YilSuresi) return;
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await KilitleOda(odaId);
+        var oda = await db.Odalar.SingleOrDefaultAsync(x => x.Id == odaId);
+        if (oda is null) return;
+        if (oda.YilBaslangic is not { } baslangic) { oda.YilBaslangic = simdi; await db.SaveChangesAsync(); await tx.CommitAsync(); return; }
+        var halk = await db.Oyuncular.CountAsync(x => x.OdaId == odaId);
+        for (var n = 0; n < EnCokGecikmisYil && simdi - baslangic >= YilSuresi; n++)
+        {
+            baslangic += YilSuresi;
+            var gerekenY = halk * KisiBasiYiyecek; var gerekenO = halk * KisiBasiOdun;
+            var aclik = oda.Yiyecek < gerekenY; var soguk = oda.Odun < gerekenO;
+            oda.Yiyecek = Math.Max(0, oda.Yiyecek - gerekenY); oda.Odun = Math.Max(0, oda.Odun - gerekenO);
+            decimal moral = aclik ? -12 : oda.Yiyecek >= gerekenY ? 3 : -1;            // açlık −12, stok rahat +3, kıt −1
+            moral += soguk ? -6 : 2;                                                    // ateş yeterli +2, yetersiz −6
+            if (halk > 0) moral -= Math.Max(0, halk - oda.Barinak) / (decimal)halk * 40;   // barınaksız oranı
+            oda.Moral = Math.Clamp(oda.Moral + moral, 0, 100);
+            oda.Suru = Math.Min(1m, oda.Suru + 0.08m);                                  // sürü yılda biraz toparlanır
+            Yaz(odaId, $"{oda.Yil}. yıl kapandı: {(aclik ? "KITLIK! " : "")}{(soguk ? "Odun yetmedi. " : "")}yiyecek {oda.Yiyecek:0}, odun {oda.Odun:0}, moral {oda.Moral:0}.");
+            oda.Yil++;
+        }
+        oda.YilBaslangic = simdi - baslangic >= YilSuresi ? simdi : baslangic;           // çok eski kabilede birikmiş yıllar silinir
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
     }
 
     /// <summary>Ambar kişi başı eşiğin altına inince ilgili görevler çift ödül verir.</summary>
@@ -265,6 +301,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         var o = await db.Oyuncular.AsNoTracking().SingleAsync(x => x.Id == kim);
         if (o.OdaId is not { } odaId) return null;
         await binaOylama.SuresiDolanlariKapatAsync(odaId);
+        await YilKapanisiAsync(odaId);
         var oda = await db.Odalar.AsNoTracking().SingleAsync(x => x.Id == odaId);
         var binalar = await db.Binalar.AsNoTracking().Where(b => b.OdaId == odaId).ToListAsync();
         var acik = await db.Gorevler.AsNoTracking().Where(g => g.OdaId == odaId && !g.Toplandi)
@@ -286,7 +323,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         {
             oda = new
             {
-                yil = oda.Yil, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = CagPuani,
+                yil = oda.Yil, yilBitis = oda.YilBaslangic + YilSuresi, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = CagPuani,
                 yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
                 barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
                 orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),

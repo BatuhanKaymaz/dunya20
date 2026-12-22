@@ -367,6 +367,9 @@ namespace Dunya20.Veri.Migrations
                     b.Property<int>("Yil")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("YilBaslangic")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<decimal>("Yiyecek")
                         .HasColumnType("numeric");
 

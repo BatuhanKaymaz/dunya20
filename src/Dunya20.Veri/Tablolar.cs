@@ -77,6 +77,8 @@ public class Oda
     public decimal DiplomasiPuani { get; set; }
     public DateTimeOffset? SonToplanti { get; set; }
     public DateTimeOffset? SonEkipEmri { get; set; }
+    /// <summary>Mevcut oyun yılının başladığı an; ilk köy görünümünde başlar.</summary>
+    public DateTimeOffset? YilBaslangic { get; set; }
     /// <summary>Üretilen kaynağın henüz puana çevrilmemiş kısmı (her 100 birim = 1 gelişim puanı).</summary>
     public decimal UretimSayaci { get; set; }
     public List<string> Kesifler { get; set; } = [];
