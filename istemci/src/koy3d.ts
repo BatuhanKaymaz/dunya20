@@ -221,7 +221,26 @@ const bayrak = (renk: number, boy = 5): THREE.Object3D => {
 };
 
 // ---------- bina kompozisyonları: seviye büyüdükçe daha çok parça, daha büyük yapı ----------
+const TEMEL_RENK = [0, 0, 0x8a7d68, 0x9a8f7e, 0x8d8f94, 0x77797e, 0x6d6a66, 0x5d6168, 0x4c5560];
+const FENER_RENK = [0, 0, 0xffb347, 0xffb347, 0xffc65a, 0xffd27a, 0xffe29a, 0xfff0c2, 0xcfeaff];
+
+/** Çağa göre bina süsü: taş temel (2. çağdan), fener direkleri (4.), sütunlu giriş (6.), cam-çelik yan panel (8.). Seviye 2'den sonra görünür; her bina kendi türüne göre ölçeklenir. */
+function cagSusu(tur: string, s: number, cag: string): Yer[] {
+  const e = Number(cag.replace("cag", "")) || 1;
+  if (e < 2 || tur === "gozcu_kulesi" && e < 3) return [];
+  const boy = tur === "gozcu_kulesi" ? 3.6 : tur === "kisla" ? 9 : 6, out: Yer[] = [];
+  out.push({ m: "", o: () => { const g = new THREE.Group(); g.add(kutuM(boy, 0.25, boy * 0.85, TEMEL_RENK[e] ?? 0x888888, 0, 0, 0, 1)); return g; }, x: 0, z: 0.6, s: 1 });
+  if (e >= 4 && s >= 2) for (const sx of [-1, 1]) out.push({ m: "", o: () => { const g = new THREE.Group(); g.add(silM(0.08, 0.1, 2.4, 0x3b3a38, 0, 0, 0, 8)); const l = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshStandardMaterial({ color: FENER_RENK[e] ?? 0xffe9b0, emissive: FENER_RENK[e] ?? 0xffe9b0, emissiveIntensity: 0.9 })); l.position.y = 2.55; g.add(l); return g; }, x: sx * (boy / 2 + 0.6), z: boy * 0.42 + 0.6, s: 1 });
+  if (e >= 6 && s >= 2) for (const sx of [-1, 1]) out.push({ m: "", o: () => { const g = new THREE.Group(); g.add(silM(0.28, 0.32, 3.2, 0xd9d2c3, 0, 0.25, 0, 12)); return g; }, x: sx * 1.6, z: boy * 0.42 + 0.4, s: 1 });
+  if (e >= 8 && s >= 3) out.push({ m: "", o: () => { const g = new THREE.Group(); const c = kutuM(boy * 0.7, 2.6, 0.12, 0x9fd3f0, 0, 0.3, 0, 0.1); (c.material as THREE.MeshStandardMaterial).transparent = true; (c.material as THREE.MeshStandardMaterial).opacity = 0.55; g.add(c); return g; }, x: 0, z: -boy * 0.45, s: 1 });
+  return out;
+}
+
 function binaParcalari(tur: string, s: number, cag: string): Yer[] {
+  return [...cagSusu(tur, s, cag), ...binaIc(tur, s, cag)];
+}
+
+function binaIc(tur: string, s: number, cag: string): Yer[] {
   const k = cag !== "cag1";
   const kulube = k ? "ev" : S("tent-canvas");
   switch (tur) {

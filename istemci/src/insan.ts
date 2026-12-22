@@ -122,6 +122,31 @@ export class Insan {
     else if (meslek === "sovalye") { const k = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), mat(0xb8bcc6, 0.4, 0.65)); k.position.y = 0.22; bas.add(k); const t = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3, 6), mat(0xc0362c)); t.position.set(0, 0.5, -0.02); bas.add(t); }
     else if (meslek === "denizci") { const k = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), mat(0x2a4a7a)); k.position.y = 0.24; bas.add(k); }
     else if (meslek === "doktor") { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.1, 14), mat(0xf4f4f4)); k.position.y = 0.38; bas.add(k); }
+    else this.digerBaslik(bas, meslek);
+  }
+
+  /** Sonraki çağ mesleklerinin başlıkları: silindir şapka, hasır şapka, tülbent, kep, sarık, mezuniyet kepi, kulaklık. */
+  private digerBaslik(bas: THREE.Group, meslek: string) {
+    const kubbe = (r: number, renk: number, y: number, oran = 0.5) => { const k = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI * oran), mat(renk)); k.position.y = y; bas.add(k); };
+    const kenar = (r: number, renk: number, y: number, h = 0.03) => { const k = silindir(r, r, h, mat(renk), 18); k.position.y = y; bas.add(k); };
+    switch (meslek) {
+      case "banker": case "bankaci": case "ekonomist": case "borsaci": case "girisimci": {     // silindir şapka (girişimci/borsacı daha açık renk)
+        const renk = meslek === "girisimci" ? 0x2f5f9a : meslek === "borsaci" ? 0x1f6f4a : 0x1c1c22;
+        kenar(0.26, renk, 0.27); const t = silindir(0.17, 0.17, 0.3, mat(renk), 14); t.position.y = 0.42; bas.add(t); break;
+      }
+      case "ciftci": case "ciftlikci": kenar(0.33, 0xd8c070, 0.26, 0.025); kubbe(0.19, 0xd8c070, 0.26, 0.45); break;     // hasır şapka
+      case "dokumaci": case "sifaci": kubbe(0.2, meslek === "sifaci" ? 0xe8e4d4 : 0xb48fd0, 0.24, 0.55); break;                // tülbent
+      case "comlekci": case "demirci": case "zirhci": case "bronzusta": case "darphaneci": case "tasusta": {                   // deri başlık/bandana
+        const k = silindir(0.205, 0.205, 0.07, mat(meslek === "comlekci" ? 0xa8583a : 0x3a2a1c), 16); k.position.y = 0.25; bas.add(k); break;
+      }
+      case "tuccar": case "sarraf": { kubbe(0.22, meslek === "tuccar" ? 0xc0362c : 0x6a3a8f, 0.26, 0.55); const t = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 18), mat(0xe8dcc0)); t.rotation.x = Math.PI / 2; t.position.y = 0.28; bas.add(t); break; }   // sarık
+      case "yargic": case "katip": case "vergici": case "vergimemuru": case "vergiuzmani": case "muhasebeci": kenar(0.2, 0x2a2a32, 0.26, 0.05); break;   // yassı kep
+      case "filozof": { kubbe(0.2, 0xe8e4d4, 0.24, 0.5); const sakal = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.3, 8), mat(0xe8e4d4)); sakal.position.set(0, -0.2, 0.14); sakal.rotation.x = Math.PI; bas.add(sakal); break; }
+      case "mimar": kubbe(0.21, 0x7a6a50, 0.24, 0.5); break;
+      case "gazeteci": { kubbe(0.2, 0x5a6b52, 0.24, 0.5); const siper = kutu(0.3, 0.02, 0.16, mat(0x5a6b52)); siper.position.set(0, 0.25, 0.22); bas.add(siper); break; }
+      case "ogretmen": { const k = kutu(0.46, 0.04, 0.46, mat(0x1c1c22)); k.position.y = 0.32; bas.add(k); const t = kutu(0.2, 0.1, 0.2, mat(0x1c1c22)); t.position.y = 0.26; bas.add(t); break; }   // mezuniyet kepi
+      case "yazilimci": { const t = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.025, 6, 20, Math.PI), mat(0x222831)); t.position.y = 0.05; bas.add(t); for (const x of [-1, 1]) { const k = silindir(0.06, 0.06, 0.06, mat(0xd9534f), 10); k.rotation.z = Math.PI / 2; k.position.set(x * 0.21, 0.05, 0); bas.add(k); } break; }   // kulaklık
+    }
   }
 
   /** Ustalık göstergesi: seviye 2 bronz, 3 gümüş, 4 altın kuşak; 5. seviyede başa tüy eklenir. */
@@ -134,6 +159,9 @@ export class Insan {
 
   private sirt(govde: THREE.Group, meslek: string, k2: boolean) {
     if (meslek === "toplayici") { const s = silindir(0.2, 0.15, 0.38, mat(0x9a7a45), 10); s.position.set(0, 0.3, -0.3); govde.add(s); }
+    if (["demirci", "zirhci", "bronzusta", "darphaneci", "comlekci", "tasusta", "fabrikaci", "makinist"].includes(meslek)) { const onluk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.04), mat(0x4a3a2c, 1)); onluk.position.set(0, 0.0, 0.26); govde.add(onluk); }   // önlük
+    if (["doktor", "ogretmen", "muhendis", "yazilimci"].includes(meslek)) { const onluk = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.04), mat(0xf2f2f2, 1)); onluk.position.set(0, 0.02, 0.255); govde.add(onluk); }   // önlük/gömlek
+    if (["yargic", "filozof", "sarraf", "banker", "bankaci"].includes(meslek)) { const cuppe = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.9, 0.06), mat(meslek === "yargic" ? 0x1c1c22 : 0x4a2c63, 0.9)); cuppe.position.set(0, -0.1, -0.24); govde.add(cuppe); }   // cüppe/pelerin
     if (meslek === "avci") { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.55, 0.06), mat(0x5a3d26, 1)); p.position.set(0, 0.35, -0.24); p.rotation.x = 0.1; govde.add(p); }
     if (meslek === "sef") { const kep = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.7, 0.05), mat(0x5a3d26, 1)); kep.position.set(0, 0.28, -0.26); kep.rotation.x = 0.08; govde.add(kep); }
     if (meslek === "elci") { const el = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.55, 0.05), mat(0xe8dcc0)); el.position.set(0, 0.3, -0.25); govde.add(el); }
