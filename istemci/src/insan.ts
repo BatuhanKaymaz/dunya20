@@ -44,9 +44,9 @@ export class Insan {
 
   constructor(ad: string, meslek: string, cag: string, seviye = 1) {
     this.meslek = meslek;
-    const h = ozet(ad), k2 = cag === "cag2";
+    const h = ozet(ad), k2 = cag !== "cag1";
     const ten = mat(TEN[h % TEN.length]!), sac = mat(SAC[(h >>> 5) % SAC.length]!, 0.9);
-    const gomlek = mat(GOMLEK[meslek] ?? GOMLEK.cirak!), pantolon = mat(k2 ? 0x4a3d33 : 0x6b4a2a, 0.95), kemer = mat(0x3a2a1c);
+    const gomlek = mat(GOMLEK[meslek] ?? (0x707070 + (ozet(meslek) % 0x80) * 0x010203)), pantolon = mat(k2 ? 0x4a3d33 : 0x6b4a2a, 0.95), kemer = mat(0x3a2a1c);
     const kalca = pivot(0, 0.95, 0), govde = pivot(0, 0.02, 0), bas = pivot(0, 0.72, 0);
     const d = { kalca, govde, bas, kolS: pivot(-0.3, 0.6, 0), kolSd: pivot(0, -0.34, 0), kolR: pivot(0.3, 0.6, 0), kolRd: pivot(0, -0.34, 0), bacS: pivot(-0.12, 0, 0), bacSd: pivot(0, -0.42, 0), bacR: pivot(0.12, 0, 0), bacRd: pivot(0, -0.42, 0) };
     this.d = d;

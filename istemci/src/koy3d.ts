@@ -81,14 +81,19 @@ function magaraOnu(sev: number, k: boolean, sef = false): Yer[] {
 }
 
 // ---------- kodla üretilen eşyalar: kerpiç ev, talim mankeni, bayrak ----------
+/** Çağa göre ev görünümü: duvar, çatı rengi ve kat sayısı. */
+const EV_CAG: Record<number, [number, number]> = { 2: [0xc89c68, 0xd9b24c], 3: [0xd2a074, 0xb5542e], 4: [0x9a9a98, 0x6a4a3a], 5: [0xeae2d0, 0xc0562f], 6: [0xb8a98c, 0x5a4a3a], 7: [0x8a4a3a, 0x3a3a40], 8: [0xd8dce2, 0x4a5568] };
+let evCag = 2;
 const ev = (): THREE.Object3D => {
-  const g = new THREE.Group(), duvarM = new THREE.MeshStandardMaterial({ color: 0xc89c68, roughness: 1 }), catiM = new THREE.MeshStandardMaterial({ color: 0xd9b24c, roughness: 1 });
+  const [duvarR, catiR] = EV_CAG[evCag] ?? EV_CAG[2]!, kat = (evCag >= 5 ? 1 : 0) + (evCag >= 7 ? 1 : 0);
+  const g = new THREE.Group(), duvarM = new THREE.MeshStandardMaterial({ color: duvarR, roughness: 1 }), catiM = new THREE.MeshStandardMaterial({ color: catiR, roughness: 1 });
   const duvar = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.05, 1.4), duvarM); duvar.position.y = 0.52;
+  for (let i = 1; i <= kat; i++) { const ust = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.05, 1.4), duvarM); ust.position.y = 0.52 + 1.05 * i; g.add(ust); }
   const sh = new THREE.Shape(); sh.moveTo(-1.05, 0); sh.lineTo(1.05, 0); sh.lineTo(0, 0.85); sh.closePath();
-  const cati = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 1.75, bevelEnabled: false }), catiM); cati.position.set(0, 1.0, -0.87);
+  const cati = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 1.75, bevelEnabled: false }), catiM); cati.position.set(0, 1.0 + 1.05 * kat, -0.87);
   const kapi = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.7, 0.05), new THREE.MeshStandardMaterial({ color: 0x4a2a14, roughness: 1 })); kapi.position.set(0, 0.36, 0.71);
   const pencere = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.26, 0.05), new THREE.MeshStandardMaterial({ color: 0x2a3640, roughness: 0.6 })); pencere.position.set(0.55, 0.62, 0.71);
-  const baca = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.5, 0.22), new THREE.MeshStandardMaterial({ color: 0x8a8f99, roughness: 1 })); baca.position.set(-0.55, 1.55, -0.2);
+  const baca = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.5, 0.22), new THREE.MeshStandardMaterial({ color: 0x8a8f99, roughness: 1 })); baca.position.set(-0.55, 1.55 + 1.05 * kat, -0.2);
   g.add(duvar, cati, kapi, pencere, baca); g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 };
@@ -111,7 +116,7 @@ const bayrak = (renk: number, boy = 5): THREE.Object3D => {
 
 // ---------- bina kompozisyonları: seviye büyüdükçe daha çok parça, daha büyük yapı ----------
 function binaParcalari(tur: string, s: number, cag: string): Yer[] {
-  const k = cag === "cag2";
+  const k = cag !== "cag1";
   const kulube = k ? "ev" : S("tent-canvas");
   switch (tur) {
     case "ambar":
@@ -258,7 +263,7 @@ export class Koy3D {
     this.kontrol.update();
     this.halk.adim(dt, t);
     const titrek = 1 + Math.sin(t * 17) * 0.08 + Math.sin(t * 9.3) * 0.06;
-    this.ates.intensity = (this.sonDurum?.cag === "cag2" ? 60 : 160) * titrek;
+    this.ates.intensity = (this.sonDurum?.cag !== "cag1" ? 60 : 160) * titrek;
     this.alevler.forEach((s, i) => { const w = 1.9 - i * 0.4 + Math.sin(t * (7 + i * 2)) * 0.22; s.scale.set(w, w * 1.35, 1); s.position.x = Math.sin(t * (3 + i)) * 0.12; });
     this.cizici.render(this.sahne, this.kamera);
     if ((this.kare++ & 1) === 0) this.etiketler.render(this.sahne, this.kamera);   // etiketler (DOM) iki karede bir
@@ -300,10 +305,13 @@ export class Koy3D {
   private ekle(ust: THREE.Object3D, y: Yer) { this.bekleyenler.push(koy(ust, y)); }
 
   private kur(g: THREE.Group, d: KoyDurum, etiketler: CSS2DObject[], hitler: THREE.Object3D[]) {
-    const k = d.cag === "cag2", rnd = tohum(7);
+    const era = Number(d.cag.replace("cag", "")) || 1, k = era >= 2, rnd = tohum(7);
+    evCag = era;
+    const GOKYUZU = [0x141a3c, 0x8cc8ee, 0xf0c890, 0xa9bcd0, 0x9fd4f0, 0xb4c6d6, 0xa8a49a, 0x8fd0f5], ZEMIN = [0x6a7448, 0x6c9a40, 0x8a9a45, 0x667a48, 0x6fa046, 0x5f8a42, 0x5a6a50, 0x5aa04a];
+    const gok = GOKYUZU[era - 1] ?? GOKYUZU[1]!, yer = ZEMIN[era - 1] ?? ZEMIN[1]!;
     // ışık ve gökyüzü
-    this.sahne.background = new THREE.Color(k ? 0x8cc8ee : 0x141a3c);
-    this.sahne.fog = new THREE.Fog(k ? 0x8cc8ee : 0x141a3c, 90, 190);
+    this.sahne.background = new THREE.Color(gok);
+    this.sahne.fog = new THREE.Fog(gok, 90, 190);
     for (const o of [...this.iskelet.children]) this.iskelet.remove(o);
     this.sahne.remove(this.iskelet);
     this.iskelet = new THREE.Group();
@@ -316,7 +324,7 @@ export class Koy3D {
     this.ates.color.set(k ? 0xffa850 : 0xff8a3c); this.ates.position.set(0, 2, 9.5);
 
     // zemin
-    const zemin = new THREE.Mesh(new THREE.CircleGeometry(120, 72), new THREE.MeshStandardMaterial({ color: k ? 0x6c9a40 : 0x6a7448, roughness: 1 }));
+    const zemin = new THREE.Mesh(new THREE.CircleGeometry(120, 72), new THREE.MeshStandardMaterial({ color: yer, roughness: 1 }));
     zemin.rotation.x = -Math.PI / 2; zemin.receiveShadow = true; g.add(zemin);
     const meydan = new THREE.Mesh(new THREE.CircleGeometry(36, 64), new THREE.MeshStandardMaterial({ color: k ? 0xb9a173 : 0x8f7552, roughness: 1 }));
     meydan.rotation.x = -Math.PI / 2; meydan.position.y = 0.02; meydan.receiveShadow = true; g.add(meydan);

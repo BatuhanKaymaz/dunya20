@@ -25,6 +25,13 @@ public static class Meslekler
         new("sifaci", "Şifacı", 1), new("tasusta", "Taş ustası", 1), new("izci", "İzci", 1), new("asker", "Asker", 1), new("elci", "Elçi", 1),
         // 2. Cilalı Taş
         new("ciftci", "Çiftçi", 2), new("comlekci", "Çömlekçi", 2), new("dokumaci", "Dokumacı", 2),
+        // 3–8. çağlar (yol haritası): her çağ kendi mesleklerini açar
+        new("madenci", "Madenci", 3), new("bronzusta", "Tunç ustası", 3), new("tuccar", "Tüccar", 3), new("katip", "Katip", 3), new("denizci", "Denizci", 3),
+        new("demirci", "Demirci", 4), new("zirhci", "Zırhçı", 4), new("ciftlikci", "Çiftlik yöneticisi", 4), new("vergici", "Vergi toplayıcı", 4),
+        new("mimar", "Mimar", 5), new("yargic", "Yargıç", 5), new("filozof", "Filozof", 5), new("darphaneci", "Darphane ustası", 5),
+        new("loncaci", "Loncacı", 6), new("sovalye", "Şövalye", 6), new("sarraf", "Sarraf", 6), new("vergimemuru", "Vergi memuru", 6),
+        new("fabrikaci", "Fabrika işçisi", 7), new("makinist", "Makinist", 7), new("muhendis", "Mühendis", 7), new("banker", "Banker", 7), new("gazeteci", "Gazeteci", 7),
+        new("ekonomist", "Ekonomist", 8), new("bankaci", "Bankacı", 8), new("borsaci", "Borsa uzmanı", 8), new("girisimci", "Girişimci", 8), new("muhasebeci", "Muhasebeci", 8), new("yazilimci", "Yazılımcı", 8), new("doktor", "Doktor", 8), new("ogretmen", "Öğretmen", 8), new("vergiuzmani", "Vergi uzmanı", 8),
     ];
     public static string[] Hepsi => Katalog.Select(m => m.Kod).ToArray();
     public static bool Gecerli(string m) => Katalog.Any(x => x.Kod == m);
@@ -69,6 +76,8 @@ public class Oda
     public decimal KesifPuani { get; set; }
     public int Barinak { get; set; }
     public decimal Moral { get; set; } = 70;
+    /// <summary>Hazine (para): ticaret, vergi ve ekonomi meslekleri üretir ve harcar.</summary>
+    public decimal Hazine { get; set; }
     public decimal Suru { get; set; } = 1;
     public int GelisimPuani { get; set; }
     /// <summary>Askerlerin talim ve devriyeleriyle biriken savunma/saldırı gücü (savaşta kullanılacak).</summary>

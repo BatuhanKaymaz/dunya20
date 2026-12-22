@@ -7,7 +7,7 @@ import { Koy3D } from "./koy3d";
 import type { Ses } from "./ses";
 import type { Sohbet } from "./sohbet";
 
-const CAG_ADI: Record<string, string> = { cag1: "Yontma Taş Çağı", cag2: "Cilalı Taş Çağı" };
+const CAG_ADI: Record<string, string> = { cag1: "Yontma Taş Çağı", cag2: "Cilalı Taş Çağı", cag3: "Tunç Çağı", cag4: "Demir Çağı", cag5: "Antik Çağ", cag6: "Orta Çağ", cag7: "Sanayi Çağı", cag8: "Günümüz" };
 const ETKI: Record<string, string> = {
   ambar: "Saklanan yiyeceği korur; her seviye ambar gücünü artırır.", av_kulubesi: "Av görevlerinin ödülü her seviyede +%10.",
   odunluk: "Odun görevlerinin ödülü her seviyede +%10.", sifaci_cadiri: "Şifacıların çadırı; yaralıların iyileşmesi hızlanır.",
@@ -181,7 +181,7 @@ export class OdaEkrani {
   /// <summary>Kabileler arası diplomasi: ittifak, takas ve savaş (yalnızca şef).</summary>
   private diplomasi(k: Koy): HTMLElement {
     const d = k.diplomasi, puan = Math.floor(k.oda.diplomasi), fark = new Date(k.sunucuSaati).getTime() - Date.now();
-    const TUR: Record<string, string> = { yiyecek: "🍖 yiyecek", odun: "🪵 odun", tas: "🪨 taş", ot: "🌿 ot" };
+    const TUR: Record<string, string> = { yiyecek: "🍖 yiyecek", odun: "🪵 odun", tas: "🪨 taş", ot: "🌿 ot", hazine: "💰 hazine" };
     const turSec = (ad: string, varsayilan: string) => h("select", { "aria-label": ad }, ...Object.entries(TUR).map(([v, y]) => h("option", { value: v, selected: v === varsayilan }, y)));
     const hedefSec = h("select", { "aria-label": "Kabile" }, ...d.komsular.map((x) => h("option", { value: String(x.id) }, x.ad)));
     const verTur = turSec("Vereceğin", "odun"), isteTur = turSec("İstediğin", "tas");
@@ -259,7 +259,7 @@ export class OdaEkrani {
       kd && h("div", { sinif: "gelisim", title: `Gelişim ${kd.gelisim}/${kd.gelisimHedef}` }, h("div", { sinif: "cubuk" }, h("i", { style: `width:${Math.min(100, (kd.gelisim / kd.gelisimHedef) * 100)}%` })), h("small", null, `Gelişim ${kd.gelisim}/${kd.gelisimHedef}`)),
       kd && k && k.cagrilar.length > 0 && h("div", { sinif: "cagri", title: k.cagrilar.map((c) => c.mesaj).join(" ") }, "⚡ " + k.cagrilar[0]!.mesaj.split("!")[0] + "!"),
       kd && h("div", { sinif: "ambarlar" }, cip("🍖", "yiyecek", Math.floor(kd.yiyecek), kd.yiyecek < kd.halk * 25), cip("🪵", "odun", Math.floor(kd.odun), kd.odun < kd.halk * 8), cip("🪨", "taş", Math.floor(kd.tas)), cip("🌿", "ot", Math.floor(kd.ot)),
-        cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.askerSayisi} asker`), cip("🕊", "diplomasi", Math.floor(kd.diplomasi)), cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35)),
+        cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.askerSayisi} asker`), cip("🕊", "diplomasi", Math.floor(kd.diplomasi)), kd.cag !== "cag1" && kd.cag !== "cag2" ? cip("💰", "hazine", Math.floor(kd.hazine)) : false, cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35)),
       h("button", { sinif: "ikincil kucuk cikis", onclick: () => this.cikis() }, "Çıkış")].filter((x): x is HTMLDivElement => !!x));
     // görev kartı: şefin görev çubuğu yoktur, onun yerine diplomasi ve toplantı kartı görünür
     if (k?.oda.benSef) {

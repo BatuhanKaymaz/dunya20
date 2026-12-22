@@ -30,10 +30,10 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
     Task KilitleOyuncu(Guid id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Oyuncular" WHERE "Id" = {id} FOR UPDATE""");
     Task KilitleOda(int id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Odalar" WHERE "Id" = {id} FOR UPDATE""");
     void Yaz(int odaId, string metin) => db.Kronikler.Add(new Kronik { OdaId = odaId, Metin = metin, Zaman = saat.GetUtcNow() });
-    static string Ad(string tur) => tur switch { "yiyecek" => "Yiyecek", "odun" => "Odun", "tas" => "Taş", "ot" => "Şifalı ot", _ => tur };
+    static string Ad(string tur) => tur switch { "yiyecek" => "Yiyecek", "odun" => "Odun", "tas" => "Taş", "ot" => "Şifalı ot", "hazine" => "Hazine", _ => tur };
 
-    static decimal Mevcut(Oda o, string tur) => tur switch { "yiyecek" => o.Yiyecek, "odun" => o.Odun, "tas" => o.Tas, "ot" => o.Ot, _ => 0 };
-    static void Dus(Oda o, string tur, decimal m) { switch (tur) { case "yiyecek": o.Yiyecek -= m; break; case "odun": o.Odun -= m; break; case "tas": o.Tas -= m; break; case "ot": o.Ot -= m; break; } }
+    static decimal Mevcut(Oda o, string tur) => tur switch { "yiyecek" => o.Yiyecek, "odun" => o.Odun, "tas" => o.Tas, "ot" => o.Ot, "hazine" => o.Hazine, _ => 0 };
+    static void Dus(Oda o, string tur, decimal m) { switch (tur) { case "yiyecek": o.Yiyecek -= m; break; case "odun": o.Odun -= m; break; case "tas": o.Tas -= m; break; case "ot": o.Ot -= m; break; case "hazine": o.Hazine -= m; break; } }
 
     static int Seviye(List<Bina> binalar, string? tur) => binalar.FirstOrDefault(b => b.Tur == tur)?.Seviye ?? 0;
 
@@ -245,6 +245,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             case "tas": oda.Tas += t.Odul * carpan; uretim += t.Odul * carpan; break;
             case "ot": var ot = t.Odul * carpan * (oda.Kesifler.Contains("ot") ? 1.5m : 1m); oda.Ot += ot; uretim += ot; break;
             case "kesif": oda.KesifPuani += t.Odul * carpan; break;
+            case "hazine": oda.Hazine += t.Odul * carpan; uretim += t.Odul * carpan; break;
             case "barinak": oda.Barinak += 1; break;
             case "moral": oda.Moral = Math.Min(100, oda.Moral + t.Odul); break;
             case "ordu": oda.OrduGucu += t.Odul * carpan; break;
@@ -269,9 +270,9 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (g.Kod == "bina_yukselt") oda.YukseltHedefi = null;     // emir yerine getirildi; sıradaki bina için yeni oylama gerekir
         CagKontrol(oda);
         g.Toplandi = true;
-        if (t.Kod is "yara_sar" or "ilac_kaynat")                                      // şifacı hastaları iyileştirir
+        if (t.Kod is "yara_sar" or "ilac_kaynat" or "hasta_bak" or "ameliyat")                                      // şifacı hastaları iyileştirir
         {
-            foreach (var hasta in await db.Oyuncular.Where(x => x.OdaId == oda.Id && x.Durum == "hasta").OrderBy(x => x.Id).Take(t.Kod == "ilac_kaynat" ? 3 : 1).ToListAsync())
+            foreach (var hasta in await db.Oyuncular.Where(x => x.OdaId == oda.Id && x.Durum == "hasta").OrderBy(x => x.Id).Take(t.Kod is "ilac_kaynat" or "ameliyat" ? 3 : 1).ToListAsync())
             { hasta.Durum = "yasiyor"; Yaz(oda.Id, $"{await Ad(hasta.Id)} iyileşti."); }
         }
         if (GorevTanimlari.Mesleginki(oy.Meslek).Any(x => x.Kod == t.Kod)) oy.Ustalik += Ustalik.GorevPuani(t.Saat);   // eski mesleğin işi yeni mesleğe puan yazmaz
@@ -291,12 +292,25 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
 
     void CagKontrol(Oda oda) { if (CagKontrolu(oda) is { } m) Yaz(oda.Id, m); }
 
-    /// <summary>Çağ eşiği aşıldıysa odanın çağını ilerletir ve kronik metnini döndürür.</summary>
+    /// <summary>Çağlar: bir çağa geçmek için gelişim puanı eşiği ve gereken keşifler.</summary>
+    public static readonly (string Kod, string Ad, int Esik, string[] Kesifler)[] Caglar =
+    [
+        ("cag1", "Yontma Taş Çağı", 0, []), ("cag2", "Cilalı Taş Çağı", CagPuani, ["tarim", "evcil"]), ("cag3", "Tunç Çağı", 700, ["tunc"]),
+        ("cag4", "Demir Çağı", 1300, ["demir"]), ("cag5", "Antik Çağ", 2000, ["para", "yasa"]), ("cag6", "Orta Çağ", 2800, ["lonca"]),
+        ("cag7", "Sanayi Çağı", 3700, ["fabrika"]), ("cag8", "Günümüz", 4700, ["elektrik"]),
+    ];
+
+    /// <summary>Eşik ve keşifler tamsa odanın çağını ilerletir (art arda atlayabilir) ve kronik metnini döndürür.</summary>
     public static string? CagKontrolu(Oda oda)
     {
-        if (oda.Cag == "cag1" && oda.GelisimPuani >= CagPuani && oda.Kesifler.Contains("tarim") && oda.Kesifler.Contains("evcil"))
-        { oda.Cag = "cag2"; return "Kabile Cilalı Taş Çağı'na geçti! Köy dönüşüyor."; }
-        return null;
+        string? mesaj = null;
+        while (Caglar.FirstOrDefault(c => Meslekler.CagSirasi(c.Kod) == Meslekler.CagSirasi(oda.Cag) + 1) is { Kod: not null } sonraki
+               && oda.GelisimPuani >= sonraki.Esik && sonraki.Kesifler.All(oda.Kesifler.Contains))
+        {
+            oda.Cag = sonraki.Kod;
+            mesaj = $"Kabile yeni bir çağa geçti: {sonraki.Ad}! Köy dönüşüyor, yeni meslekler açıldı.";
+        }
+        return mesaj;
     }
 
     // ---------- şef: keşif ve yükseltme hedefi (halk oylaması gelene kadar şef seçer) ----------
@@ -354,7 +368,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         {
             oda = new
             {
-                yil = oda.Yil, yilBitis = oda.YilBaslangic + YilSuresi, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = CagPuani,
+                yil = oda.Yil, yilBitis = oda.YilBaslangic + YilSuresi, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = Caglar.FirstOrDefault(c => Meslekler.CagSirasi(c.Kod) == Meslekler.CagSirasi(oda.Cag) + 1).Esik is var e and > 0 ? e : oda.GelisimPuani, cagAdi = Caglar.First(c => c.Kod == oda.Cag).Ad, hazine = oda.Hazine,
                 yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
                 barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
                 orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),

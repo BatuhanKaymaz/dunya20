@@ -356,6 +356,9 @@ namespace Dunya20.Veri.Migrations
                     b.Property<int>("GelisimPuani")
                         .HasColumnType("integer");
 
+                    b.Property<decimal>("Hazine")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("Ipucu")
                         .HasColumnType("text");
 

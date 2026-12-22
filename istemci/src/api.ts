@@ -12,6 +12,10 @@ export const gonder = <T = any>(yol: string, govde: unknown = {}) =>
 
 export const MESLEKLER: Record<string, string> = {
   cirak: "Çırak", avci: "Avcı", toplayici: "Toplayıcı", oduncu: "Oduncu", insaatci: "İnşaatçı", sifaci: "Şifacı", tasusta: "Taş ustası", izci: "İzci", asker: "Asker", elci: "Elçi", sef: "Şef", ciftci: "Çiftçi", comlekci: "Çömlekçi", dokumaci: "Dokumacı",
+  madenci: "Madenci", bronzusta: "Tunç ustası", tuccar: "Tüccar", katip: "Katip", denizci: "Denizci", demirci: "Demirci", zirhci: "Zırhçı", ciftlikci: "Çiftlik yöneticisi", vergici: "Vergi toplayıcı",
+  mimar: "Mimar", yargic: "Yargıç", filozof: "Filozof", darphaneci: "Darphane ustası", loncaci: "Loncacı", sovalye: "Şövalye", sarraf: "Sarraf", vergimemuru: "Vergi memuru",
+  fabrikaci: "Fabrika işçisi", makinist: "Makinist", muhendis: "Mühendis", banker: "Banker", gazeteci: "Gazeteci", ekonomist: "Ekonomist", bankaci: "Bankacı", borsaci: "Borsa uzmanı",
+  girisimci: "Girişimci", muhasebeci: "Muhasebeci", yazilimci: "Yazılımcı", doktor: "Doktor", ogretmen: "Öğretmen", vergiuzmani: "Vergi uzmanı",
 };
 /** Kayıtta seçilebilen meslekler: herkes İlk Çağ'da başlar. */
 export const ILK_CAG_MESLEKLERI = ["avci", "toplayici", "oduncu", "insaatci", "sifaci", "tasusta", "izci", "asker", "elci"];

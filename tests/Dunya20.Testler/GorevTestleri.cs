@@ -610,10 +610,62 @@ public class GorevTestleri(Uygulama uyg)
         finally { uyg.Zar.Deger = 0.9; }
     }
 
+    // ---------- çağlar ve ileri meslekler ----------
+    [Fact]
+    public async Task Cag_esigi_ve_kesif_tamsa_Tunc_Cagina_gecilir_yeni_meslekler_acilir()
+    {
+        var (c, _, odaId, sef) = await Koy("cirak");
+        await Duzenle(odaId, o => { o.Cag = "cag2"; o.GelisimPuani = 650; o.Kesifler = ["tarim", "evcil", "comlek", "mizrak", "kerpic", "maden"]; });
+        var once = await sef.Gonder("/api/sef/meslek", new { hedef = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("uyeler").EnumerateArray().Single(u => !u.GetProperty("sef").GetBoolean()).GetProperty("ad").GetString(), meslek = "madenci" });
+        Assert.Equal(HttpStatusCode.Conflict, once.StatusCode); Assert.Contains("henüz açılmadı", (await once.Json()).GetProperty("hata").GetString());
+        await Duzenle(odaId, o => { o.GelisimPuani = 700; o.Kesifler = [.. o.Kesifler, "tunc"]; });
+        await c.Gonder("/api/gorev/basla", new { kod = "meyve" });
+        uyg.Saat.Advance(TimeSpan.FromHours(1.1)); await c.Gonder("/api/gorev/topla");
+        var k = await Koyum(c);
+        Assert.Equal("cag3", k.GetProperty("cag").GetString());
+        Assert.Equal("Tunç Çağı", k.GetProperty("cagAdi").GetString());
+        var ad = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("uyeler").EnumerateArray().Single(u => !u.GetProperty("sef").GetBoolean()).GetProperty("ad").GetString();
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/meslek", new { hedef = ad, meslek = "tuccar" })).StatusCode);
+        var gorevler = (await (await c.GetAsync("/api/koy")).Json()).GetProperty("gorevler").EnumerateArray().Select(g => g.GetProperty("kod").GetString()).ToArray();
+        Assert.Equal(new[] { "pazar_kur", "kervan_hazirla", "uzak_ticaret" }, gorevler);
+        await c.Gonder("/api/gorev/basla", new { kod = "pazar_kur" });
+        uyg.Saat.Advance(TimeSpan.FromHours(2.1)); await c.Gonder("/api/gorev/topla");
+        Assert.Equal(4, Say(await Koyum(c), "hazine"));                              // tüccar hazine kazanır
+    }
+
+    [Fact]
+    public async Task Cag_esigi_tamam_ama_kesif_eksikse_cag_atlanmaz()
+    {
+        var (c, _, odaId, _) = await Koy("avci");
+        await Duzenle(odaId, o => { o.Cag = "cag2"; o.GelisimPuani = 900; o.Kesifler = ["tarim", "evcil"]; });   // tunç keşfi yok
+        await c.Gonder("/api/gorev/basla", new { kod = "kucuk_av" });
+        uyg.Saat.Advance(TimeSpan.FromHours(1.1)); await c.Gonder("/api/gorev/topla");
+        Assert.Equal("cag2", (await Koyum(c)).GetProperty("cag").GetString());
+    }
+
+    [Fact]
+    public async Task Gunumuz_mesleklerinden_doktor_hastalari_iyilestirir()
+    {
+        var (c, ad, odaId, sef) = await Koy("cirak");
+        var (hasta, hastaAd, _) = await Yardim.Uye(uyg);
+        await hasta.Gonder("/api/oda/katil", new { kod = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("davetKodu").GetString() });
+        await Duzenle(odaId, o => { o.Cag = "cag8"; o.Ot = 0; });
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/meslek", new { hedef = ad, meslek = "doktor" })).StatusCode);
+        using (var k = uyg.Services.CreateScope())
+        {
+            var db = k.ServiceProvider.GetRequiredService<DunyaDb>();
+            (await db.Oyuncular.SingleAsync(o => o.Kullanici!.UserName == hastaAd)).Durum = "hasta";
+            await db.SaveChangesAsync();
+        }
+        await c.Gonder("/api/gorev/basla", new { kod = "hasta_bak" });
+        uyg.Saat.Advance(TimeSpan.FromHours(4.1)); Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/gorev/topla")).StatusCode);
+        Assert.Equal("yasiyor", Durumu(await Uyeler(sef), hastaAd));
+    }
+
     [Fact]
     public void Her_meslegin_en_az_uc_gecerli_gorevi_vardir_kodlar_benzersizdir()
     {
-        var turler = new[] { "yiyecek", "odun", "tas", "ot", "kesif", "barinak", "moral", "ordu", "diplomasi", "devriye", "ipucu", "sefer", "bina" };
+        var turler = new[] { "yiyecek", "odun", "tas", "ot", "kesif", "barinak", "moral", "ordu", "diplomasi", "devriye", "ipucu", "sefer", "bina", "hazine" };
         var hepsi = Dunya20.Oyun.GorevTanimlari.Hepsi;
         Assert.Equal(hepsi.Length, hepsi.Select(g => g.Kod).Distinct().Count());
         Assert.All(hepsi, g => Assert.Contains(g.OdulTuru, turler));

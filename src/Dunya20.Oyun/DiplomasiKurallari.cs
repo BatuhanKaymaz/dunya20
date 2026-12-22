@@ -8,10 +8,10 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
 {
     public const decimal IttifakPuani = 3, TakasPuani = 1, SavasPuani = 5, Ganimet = 0.2m;
     public static readonly TimeSpan SavasBekleme = TimeSpan.FromHours(8), KalkanSuresi = TimeSpan.FromHours(24), TakasSuresi = TimeSpan.FromHours(48);
-    static readonly string[] Turler = ["yiyecek", "odun", "tas", "ot"];
+    static readonly string[] Turler = ["yiyecek", "odun", "tas", "ot", "hazine"];
 
-    static decimal Mevcut(Oda o, string t) => t switch { "yiyecek" => o.Yiyecek, "odun" => o.Odun, "tas" => o.Tas, _ => o.Ot };
-    static void Ekle(Oda o, string t, decimal m) { switch (t) { case "yiyecek": o.Yiyecek += m; break; case "odun": o.Odun += m; break; case "tas": o.Tas += m; break; default: o.Ot += m; break; } }
+    static decimal Mevcut(Oda o, string t) => t switch { "yiyecek" => o.Yiyecek, "odun" => o.Odun, "tas" => o.Tas, "hazine" => o.Hazine, _ => o.Ot };
+    static void Ekle(Oda o, string t, decimal m) { switch (t) { case "yiyecek": o.Yiyecek += m; break; case "odun": o.Odun += m; break; case "tas": o.Tas += m; break; case "hazine": o.Hazine += m; break; default: o.Ot += m; break; } }
     void Yaz(int odaId, string metin) => db.Kronikler.Add(new Kronik { OdaId = odaId, Metin = metin, Zaman = saat.GetUtcNow() });
 
     /// <summary>İki odayı id sırasıyla kilitler (kilit sırası aynı olduğu için kilitlenme olmaz).</summary>
