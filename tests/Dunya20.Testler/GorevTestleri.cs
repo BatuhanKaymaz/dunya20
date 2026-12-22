@@ -167,6 +167,16 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Koy_uye_listesini_adi_ve_meslegiyle_verir()
+    {
+        var (c, ad, _) = await Koy("avci");
+        var uyeler = (await (await c.GetAsync("/api/koy")).Json()).GetProperty("uyeler");
+        Assert.Equal(1, uyeler.GetArrayLength());
+        Assert.Equal(ad, uyeler[0].GetProperty("ad").GetString());
+        Assert.Equal("avci", uyeler[0].GetProperty("meslek").GetString());
+    }
+
+    [Fact]
     public async Task Asker_mesleginin_kendi_gorevleri_ve_kisla_vardir()
     {
         var (c, _, _) = await Koy("asker");

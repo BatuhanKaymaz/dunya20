@@ -182,7 +182,8 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar)
         var binalar = await db.Binalar.AsNoTracking().Where(b => b.OdaId == odaId).ToListAsync();
         var acik = await db.Gorevler.AsNoTracking().Where(g => g.OdaId == odaId && !g.Toplandi)
             .Join(db.Users, g => g.OyuncuId, u => u.Id, (g, u) => new { g.OyuncuId, g.Kod, g.Bitis, Ad = u.UserName! }).ToListAsync();
-        var uyeler = await db.Oyuncular.AsNoTracking().Where(x => x.OdaId == odaId).Select(x => new { x.Id, x.Meslek }).ToListAsync();
+        var uyeler = await db.Oyuncular.AsNoTracking().Where(x => x.OdaId == odaId)
+            .Join(db.Users, x => x.Id, u => u.Id, (x, u) => new { x.Id, x.Meslek, Ad = u.UserName! }).ToListAsync();
         var simdi = saat.GetUtcNow();
         var kullanilan = await db.Gorevler.CountAsync(g => g.OyuncuId == kim && g.Baslangic > simdi - Gun);
         var benim = acik.FirstOrDefault(a => a.OyuncuId == kim);
@@ -196,6 +197,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar)
                 orduGucu = oda.OrduGucu, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
+            uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek }),
             binalar = GorevTanimlari.BinaTurleri.Select(t => new { tur = t, ad = BinaAdi(t), seviye = Seviye(binalar, t), maks = MaxSeviye }),
             kesifAgaci = Kesifler.Hepsi.Select(k => new { k.Kod, k.Ad, k.Bedel, k.OnKosul, k.Etki, yapildi = oda.Kesifler.Contains(k.Kod) }),
             gorevler = GorevTanimlari.Mesleginki(o.Meslek).Select(g => new
