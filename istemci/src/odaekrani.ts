@@ -185,6 +185,11 @@ export class OdaEkrani {
     const acabilir = o.benSef || ben?.meslek === "insaatci";
     const fark = new Date(k.sunucuSaati).getTime() - Date.now();
     const bolum: (HTMLElement | false | null)[] = [h("h2", null, "Binalar"), h("p", { sinif: "not" }, "Hangi binanın kurulacağına ya da yükseltileceğine halk oy verir. Kazanan bina inşaatçılara emir olur.")];
+    if (o.benSef && !o.yukseltHedefi) {
+      const sec = h("select", { "aria-label": "Bina" }, ...k.binalar.filter((b) => b.seviye < b.maks).map((b) => h("option", { value: b.tur }, `${b.ad} (${b.seviye ? b.seviye + ". seviye" : "kurulmadı"})`)));
+      bolum.push(h("div", { sinif: "emir" }, h("b", null, "⚡ Şef emri (oylamasız)"), h("p", { sinif: "not" }, "Beklemek istemezsen bir binayı doğrudan onaylayabilirsin; açık anket varsa iptal olur."), sec,
+        h("button", { sinif: "kucuk", onclick: () => this.islem("/api/bina-oylama/dogrudan", { tur: (sec as HTMLSelectElement).value }) }, "🏗 Hemen onayla")));
+    }
     if (o.yukseltHedefi) {
       const ad = k.binalar.find((b) => b.tur === o.yukseltHedefi)?.ad ?? "";
       bolum.push(h("div", { sinif: "emir" }, h("b", null, `Emir: ${ad}`), h("p", { sinif: "not" }, "Halk seçti. İnşaatçılar “Bina yükselt” görevini yapınca bina yükselir; sonra yeni oylama açılır."),
@@ -214,7 +219,7 @@ export class OdaEkrani {
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/sustur", { hedef: u.ad, sustur: !u.susturuldu }) }, u.susturuldu ? "Sesini aç" : "Sustur"),
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/cikar", { hedef: u.ad }) }, "Çıkar")));
     };
-    return [h("h2", null, `Kabile (${o.uyeler.length}/${o.sinir})`), h("ul", { sinif: "liste" }, ...o.uyeler.map(uye)), this.secimKutusu(), this.siralamaKutusu(),
+    return [h("h2", null, `Kabile (${o.uyeler.length}/${o.sinir})`), ...(o.benSef ? [] : [this.meslegimKutusu()]), h("ul", { sinif: "liste" }, ...o.uyeler.map(uye)), this.secimKutusu(), this.siralamaKutusu(),
       h("h2", null, "Kronik"), h("ul", { sinif: "liste" }, ...o.kronik.map((kr) => h("li", null, kr.metin)))];
   }
 
@@ -358,6 +363,15 @@ export class OdaEkrani {
         : h("small", { sinif: "not" }, "Henüz rozetin yok. Sezon (10 oyun yılı) bitince kabilenin sırasına göre rozet alırsın."));
     } }, h("summary", null, "🎖 Rozetlerim"), liste);
     return d;
+  }
+
+  /// <summary>Üye kendi mesleğini seçer; mesleği varsa 3 çağda bir değiştirebilir (şef istediği zaman değiştirebilir).</summary>
+  private meslegimKutusu(): HTMLElement {
+    const k = this.k, ben = k?.ben.meslek ?? "cirak";
+    const sec = h("select", { "aria-label": "Mesleğim" }, ...(k?.meslekler ?? []).filter((m) => m.kod !== ben).map((m) => h("option", { value: m.kod }, m.ad)));
+    return h("details", null, h("summary", null, `🛠 Mesleğim: ${MESLEKLER[ben] ?? ben}`),
+      h("p", { sinif: "not" }, ben === "cirak" ? "Henüz mesleğin yok: istediğin açık mesleği seç." : "Mesleğini 3 çağda bir kendin değiştirebilirsin; daha önce değiştirmek istersen şefine yaz."),
+      h("label", null, "Yeni meslek", sec), h("button", { sinif: "kucuk", onclick: () => { if (confirm("Meslek değişince ustalık puanın sıfırlanır. Devam edilsin mi?")) void this.islem("/api/oda/meslek", { meslek: (sec as HTMLSelectElement).value }); } }, "Mesleği seç / değiştir"));
   }
 
   /// <summary>Şef güvensizlik önergesi ve şef seçimi (kabile paneli).</summary>

@@ -9,6 +9,7 @@ public record OdaKurIstegi(string? Ad);
 public record KodIstegi(string? Kod);
 public record HedefIstegi(string? Hedef);
 public record MeslekIstegi(string? Hedef, string? Meslek);
+public record MeslegimIstegi(string? Meslek);
 public record SusturIstegi(string? Hedef, bool Sustur);
 public record MesajSilIstegi(long Id);
 
@@ -22,6 +23,7 @@ public static class OdaUclari
         Guid Kim(HttpContext h) => Guid.Parse(h.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
 
         g.MapPost("/oda", async (OdaKurIstegi i, HttpContext h, OdaKurallari o) => Cevap(await o.KurAsync(Kim(h), i.Ad)));
+        g.MapPost("/oda/meslek", async (MeslegimIstegi i, HttpContext h, OdaKurallari o) => Cevap(await o.MesleginiSecAsync(Kim(h), i.Meslek)));
         g.MapPost("/oda/katil", async (KodIstegi i, HttpContext h, OdaKurallari o) => Cevap(await o.KatilAsync(Kim(h), i.Kod)));
         g.MapPost("/oda/ayril", async (HttpContext h, OdaKurallari o, SohbetBaglantilari t, ISesYonetimi ses, DunyaDb db) =>
         {

@@ -566,6 +566,9 @@ namespace Dunya20.Veri.Migrations
                     b.Property<DateTimeOffset?>("MeslekDegisimi")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("MeslekCagi")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("OdaId")
                         .HasColumnType("integer");
 

@@ -155,6 +155,8 @@ public class Oyuncu
     /// <summary>Son ayrıldığı oda (ana ekranda "eski odan" olarak gösterilir); bir odaya girince temizlenir.</summary>
     public int? SonOdaId { get; set; }
     public DateTimeOffset? MeslekDegisimi { get; set; }
+    /// <summary>Mesleğin verildiği/değiştirildiği çağ sırası; üye kendi mesleğini 3 çağda bir değiştirebilir.</summary>
+    public int? MeslekCagi { get; set; }
     /// <summary>Mesleğin ustalık puanı; meslek değişince ya da odadan çıkınca sıfırlanır.</summary>
     public int Ustalik { get; set; }
     /// <summary>Bu yıl tamamladığı görev sayısı (yıllık katılım için).</summary>

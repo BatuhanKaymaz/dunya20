@@ -216,6 +216,20 @@ public class OdaTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Kayitta_secilen_meslekle_odaya_girilir_tercihsiz_cirak_olur()
+    {
+        var (sef, _, _) = await Yardim.Uye(uyg); var kod = await OdaKur(sef);
+        var c = uyg.Istemci(); var ad = Yardim.Ad();
+        (await c.Gonder("/api/kayit", new { kullanici = ad, eposta = ad + "@deneme.test", sifre = Yardim.Sifre, yas = true, tercih = "avci" })).EnsureSuccessStatusCode();
+        (await c.Gonder("/api/giris", new { kullanici = ad, sifre = Yardim.Sifre })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/oda/katil", new { kod })).StatusCode);
+        var (_, ad2) = await UyeKatil(kod);                                                                // tercihsiz üye
+        var uyeler = (await (await c.GetAsync("/api/oda")).Json()).GetProperty("uyeler").EnumerateArray().ToArray();
+        Assert.Equal("avci", uyeler.Single(u => u.GetProperty("ad").GetString() == ad).GetProperty("meslek").GetString());
+        Assert.Equal("cirak", uyeler.Single(u => u.GetProperty("ad").GetString() == ad2).GetProperty("meslek").GetString());
+    }
+
+    [Fact]
     public async Task Kayitta_tercih_kaydedilir()
     {
         var c = uyg.Istemci(); var ad = Yardim.Ad();

@@ -855,6 +855,30 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Sef_binayi_oylamasiz_dogrudan_onaylar_ve_emir_olur()
+    {
+        var (insaatci, _, _, sef) = await Koy("insaatci");
+        Assert.Equal(HttpStatusCode.Forbidden, (await insaatci.Gonder("/api/bina-oylama/dogrudan", new { tur = "ambar" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await sef.Gonder("/api/bina-oylama/dogrudan", new { tur = "yok_boyle_bina" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/bina-oylama/dogrudan", new { tur = "ambar" })).StatusCode);
+        Assert.Equal("ambar", (await Koyum(sef)).GetProperty("yukseltHedefi").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/bina-oylama/dogrudan", new { tur = "odunluk" })).StatusCode);   // mevcut emir sürerken yenisi verilmez
+    }
+
+    [Fact]
+    public async Task Uye_ilk_meslegini_serbest_secer_sonra_ancak_3_cagda_bir_degistirir()
+    {
+        var (c, _, odaId, sef) = await Koy("cirak");
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/oda/meslek", new { meslek = "oduncu" })).StatusCode);      // çırak: ilk seçim serbest
+        Assert.Equal(HttpStatusCode.Conflict, (await c.Gonder("/api/oda/meslek", new { meslek = "avci" })).StatusCode);   // meslek sahibi: 3 çağda bir
+        await Duzenle(odaId, o => o.Cag = "cag3");
+        Assert.Equal(HttpStatusCode.Conflict, (await c.Gonder("/api/oda/meslek", new { meslek = "avci" })).StatusCode);   // yalnızca 2 çağ geçti
+        await Duzenle(odaId, o => o.Cag = "cag4");
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/oda/meslek", new { meslek = "avci" })).StatusCode);         // 3 çağ geçti
+        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/oda/meslek", new { meslek = "avci" })).StatusCode); // şef meslek edinemez
+    }
+
+    [Fact]
     public async Task Komutan_asker_basinca_silah_harcanir_asker_ve_ordu_gucu_artar()
     {
         var (c, _, odaId, _) = await Koy("komutan");

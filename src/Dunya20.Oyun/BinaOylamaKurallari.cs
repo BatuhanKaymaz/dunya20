@@ -121,6 +121,28 @@ public sealed class BinaOylamaKurallari(DunyaDb db, TimeProvider saat)
         return Sonuc.Ok;
     }
 
+    /// <summary>Şef, anketi beklemeden bir binanın inşaatını/yükseltmesini doğrudan onaylar; açık bina anketi varsa iptal edilir.</summary>
+    public async Task<Sonuc> DogrudanAsync(Guid kim, string? tur)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var (hata, _, oda) = await Uye(kim);
+        if (hata is not null) return hata;
+        if (oda!.SefId != kim) return Sonuc.Hatali(403, "Binayı oylamasız yalnızca şef onaylayabilir.");
+        if (tur is null || !GorevTanimlari.BinaTurleri.Contains(tur)) return Sonuc.Hatali(400, "Geçersiz bina.");
+        if (oda.YukseltHedefi is not null) return Sonuc.Hatali(409, "Önce inşaatçılar mevcut emri tamamlamalı.");
+        var seviye = await db.Binalar.Where(b => b.OdaId == oda.Id && b.Tur == tur).Select(b => b.Seviye).FirstOrDefaultAsync();
+        if (seviye >= KoyKurallari.MaxSeviye) return Sonuc.Hatali(409, "Bu bina en üst seviyede.");
+        var acik = await db.BinaOylamalari.SingleOrDefaultAsync(x => x.OdaId == oda.Id && x.Acik && x.Tip == "bina");
+        if (acik is not null) { acik.Acik = false; acik.Sonuc = tur; }
+        oda.YukseltHedefi = tur;
+        var simdi = saat.GetUtcNow();
+        db.Kronikler.Add(new Kronik { OdaId = oda.Id, Metin = $"Şef emretti: {KoyKurallari.BinaAdi(tur)} (oylamasız). İnşaatçılara görev düştü.", Zaman = simdi });
+        await Bildirimler.OdayaAsync(db, oda.Id, "oylama", $"Şef emretti: {KoyKurallari.BinaAdi(tur)} inşa edilsin.", simdi, haric: kim);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
     public async Task<Sonuc> KapatAsync(Guid kim, string tip = "bina")
     {
         await using var tx = await db.Database.BeginTransactionAsync();
