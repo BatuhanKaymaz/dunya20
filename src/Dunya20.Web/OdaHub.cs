@@ -12,6 +12,7 @@ public sealed class SohbetBaglantilari(IHubContext<OdaHub> hub)
 {
     readonly ConcurrentDictionary<string, (Guid kim, int oda)> _baglantilar = new();
     public static string Grup(int oda) => $"oda-{oda}";
+    public const string GenelGrup = "genel";                                   // odalar arası herkese açık sohbet
     public void Ekle(string baglanti, Guid kim, int oda) => _baglantilar[baglanti] = (kim, oda);
     public void Cikar(string baglanti) => _baglantilar.TryRemove(baglanti, out _);
 
@@ -20,6 +21,7 @@ public sealed class SohbetBaglantilari(IHubContext<OdaHub> hub)
         foreach (var (id, b) in _baglantilar.ToArray().Where(x => x.Value.kim == kim && (oda is null || x.Value.oda == oda)))
         {
             await hub.Groups.RemoveFromGroupAsync(id, Grup(b.oda));
+            await hub.Groups.RemoveFromGroupAsync(id, GenelGrup);
             _baglantilar.TryRemove(id, out _);
             await hub.Clients.Client(id).SendAsync("Atildin");
         }
@@ -39,6 +41,7 @@ public class OdaHub(SohbetKurallari sohbet, DunyaDb db, SohbetBaglantilari takip
         var oda = await db.Oyuncular.Where(x => x.Id == Kim).Select(x => x.OdaId).SingleOrDefaultAsync();
         if (oda is null) { Context.Abort(); return; }       // odası olmayan sohbete giremez
         await Groups.AddToGroupAsync(Context.ConnectionId, SohbetBaglantilari.Grup(oda.Value));
+        await Groups.AddToGroupAsync(Context.ConnectionId, SohbetBaglantilari.GenelGrup);
         takip.Ekle(Context.ConnectionId, Kim, oda.Value);
         await base.OnConnectedAsync();
     }
@@ -47,11 +50,11 @@ public class OdaHub(SohbetKurallari sohbet, DunyaDb db, SohbetBaglantilari takip
 
     public Task Yaz(string metin) => YazKanal(metin, "oda");
 
-    /// <summary>Kanal seçerek yazar ("oda" ya da "atalar"). SignalR varsayılan parametre desteklemediği için ayrı bir metottur.</summary>
+    /// <summary>Kanal seçerek yazar ("oda", "atalar" ya da "genel"). SignalR varsayılan parametre desteklemediği için ayrı bir metottur.</summary>
     public async Task YazKanal(string metin, string kanal)
     {
         var (s, odaId, mesaj) = await sohbet.GonderAsync(Kim, metin, kanal);
         if (!s.Tamam) throw new HubException(s.Hata);
-        await Clients.Group(SohbetBaglantilari.Grup(odaId)).SendAsync("Mesaj", mesaj);
+        await Clients.Group(mesaj!.Kanal == "genel" ? SohbetBaglantilari.GenelGrup : SohbetBaglantilari.Grup(odaId)).SendAsync("Mesaj", mesaj);
     }
 }

@@ -15,7 +15,7 @@ public sealed class SohbetKurallari(DunyaDb db)
     {
         metin = KufurFiltresi.Temizle((metin ?? "").Trim());
         kanal = string.IsNullOrEmpty(kanal) ? "oda" : kanal;
-        if (kanal is not ("oda" or "atalar")) return (Sonuc.Hatali(400, "Geçersiz sohbet kanalı."), 0, null);
+        if (kanal is not ("oda" or "atalar" or "genel")) return (Sonuc.Hatali(400, "Geçersiz sohbet kanalı."), 0, null);
         if (metin.Length is 0 or > Uzunluk) return (Sonuc.Hatali(400, "Mesaj 1 ile 500 karakter arasında olmalı."), 0, null);
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Oyuncular" WHERE "Id" = {kim} FOR UPDATE""");
@@ -39,7 +39,19 @@ public sealed class SohbetKurallari(DunyaDb db)
         var odaId = await db.Oyuncular.Where(x => x.Id == kim).Select(x => x.OdaId).SingleAsync();
         if (odaId is null) return null;
         var engelli = await db.OyuncuEngelleri.Where(e => e.Engelleyen == kim).Select(e => e.Engellenen).ToListAsync();                  // engellediklerimin mesajları gizlenir
-        var liste = await db.Mesajlar.Where(m => m.OdaId == odaId && !engelli.Contains(m.OyuncuId)).OrderByDescending(m => m.Id).Take(50)
+        var liste = await db.Mesajlar.Where(m => m.OdaId == odaId && m.Kanal != "genel" && !engelli.Contains(m.OyuncuId)).OrderByDescending(m => m.Id).Take(50)
+            .Join(db.Users, m => m.OyuncuId, u => u.Id, (m, u) => new MesajGorunumu(m.Id, u.UserName!, m.Silindi ? null : m.Metin, m.Zaman, m.Kanal)).ToListAsync();
+        liste.Reverse();
+        return liste;
+    }
+
+    /// <summary>Genel sohbet: bir odada olan herkesin okuyup yazabildiği, odalar arası herkese açık kanal. Son 50 mesaj (engellediklerim gizli).</summary>
+    public async Task<List<MesajGorunumu>?> SonGenelMesajlarAsync(Guid kim)
+    {
+        var odaId = await db.Oyuncular.Where(x => x.Id == kim).Select(x => x.OdaId).SingleAsync();
+        if (odaId is null) return null;
+        var engelli = await db.OyuncuEngelleri.Where(e => e.Engelleyen == kim).Select(e => e.Engellenen).ToListAsync();
+        var liste = await db.Mesajlar.Where(m => m.Kanal == "genel" && !engelli.Contains(m.OyuncuId)).OrderByDescending(m => m.Id).Take(50)
             .Join(db.Users, m => m.OyuncuId, u => u.Id, (m, u) => new MesajGorunumu(m.Id, u.UserName!, m.Silindi ? null : m.Metin, m.Zaman, m.Kanal)).ToListAsync();
         liste.Reverse();
         return liste;

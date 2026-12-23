@@ -42,6 +42,30 @@ public class SohbetTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Genel_sohbet_odalar_arasi_herkese_gider_oda_sohbeti_sizmaz_ve_gecmiste_ayri_durur()
+    {
+        var (x, xAd, _) = await Yardim.Uye(uyg); await x.Gonder("/api/oda", new { ad = "Oda X " + xAd });
+        var (y, yAd, _) = await Yardim.Uye(uyg); await y.Gonder("/api/oda", new { ad = "Oda Y " + yAd });             // farklı odalar
+        var gelenler = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var genel = new TaskCompletionSource<string>();
+        await using var hx = await HubYardim.Bagla(uyg, xAd);
+        await using var hy = await HubYardim.Bagla(uyg, yAd, (_, metin) => { gelenler.Add(metin); if (metin == "herkese merhaba") genel.TrySetResult(metin); });
+        await hx.StartAsync(); await hy.StartAsync();
+        await hx.InvokeAsync("YazKanal", "sadece kabilem", "oda");
+        await hx.InvokeAsync("YazKanal", "herkese merhaba", "genel");
+        Assert.Equal("herkese merhaba", await Bekle(genel.Task));                                                     // başka odadaki oyuncu genel mesajı alır
+        await Task.Delay(300);
+        Assert.DoesNotContain("sadece kabilem", gelenler);                                                           // kabile mesajı başka odaya gitmez
+        var genelGecmis = await (await y.GetAsync("/api/mesajlar/genel")).Json();
+        Assert.Contains(genelGecmis.EnumerateArray(), m => m.GetProperty("metin").GetString() == "herkese merhaba" && m.GetProperty("kanal").GetString() == "genel");
+        Assert.DoesNotContain(genelGecmis.EnumerateArray(), m => m.GetProperty("metin").GetString() == "sadece kabilem");
+        var kabileGecmis = await (await x.GetAsync("/api/mesajlar")).Json();
+        Assert.DoesNotContain(kabileGecmis.EnumerateArray(), m => m.GetProperty("metin").GetString() == "herkese merhaba");   // genel mesaj kabile geçmişine karışmaz
+        var (odasiz, _, _) = await Yardim.Uye(uyg);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await odasiz.GetAsync("/api/mesajlar/genel")).StatusCode);   // odası olmayan göremez
+    }
+
+    [Fact]
     public async Task Odasi_olmayan_kisi_sohbete_giremez()
     {
         var (_, ad, _) = await Yardim.Uye(uyg);

@@ -139,7 +139,7 @@ body.oyunda header,body.oyunda main{display:none}
 .emir{background:rgba(110,231,160,.1);border:1px solid #6ee7a077;border-radius:16px;padding:12px 14px;display:grid;gap:6px}
 
 .sef-eylem{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.sef-eylem button{white-space:nowrap;padding:8px 10px;font-size:.85rem}
+.sef-eylem button{white-space:normal;text-align:center;line-height:1.15;min-height:46px;padding:8px 10px;font-size:.85rem;overflow-wrap:anywhere}
 .sef-eylem button:last-child:nth-child(odd){grid-column:1/-1}
 .ekip-meslek{display:grid;gap:8px}
 .ekip-meslek h3{margin:6px 0 0}
