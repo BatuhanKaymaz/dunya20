@@ -697,3 +697,5 @@ Bu belge v1.3'te yazıldı. Sonradan eklenen ve burada başka türlü anlatılm�
 - **Test:** 160+ otomatik test (`dotnet test`); yük testi `tools/yuk-testi.mjs` (20 eşzamanlı oyuncu isteğinde ≈220 istek/sn, p95 ≈135 ms, geliştirme derlemesinde); denge simülasyonu `tools/denge-simulasyonu.py`.
 
 Henüz yok: "Nasıl oynanır" tanıtım turu, çağa özgü ayrı bina modelleri (yalnızca süs/stil farkı), ticaret ve ittifakı hesaba katan denge simülasyonu.
+
+- **Asker ve silah stoğu (v1.5):** Kabilenin bastığı **asker sayısı** ve **silah stoğu** ayrı kaynaklardır (oyuncu olmayan askerler; NPC kuralının bilinçli istisnası). Taş ustası, tunç ustası ve demirci **silah** üretir; **Komutan** (İlk Çağ'dan) silah harcayıp **asker basar** (barışta da). Her asker ordu gücüne +1,5 ekler; savaşta ordu gücü ile aynı oranda asker de kaybedilir. Komutan ve demircinin ustalık seviyesine göre **rütbeleri** vardır (Onbaşı → Çavuş → Yüzbaşı → Albay → General; Çırak → Kalfa → Usta → Başusta → Demir Üstadı). Odadaki kişi sayısı `Sinir` (30) ile sınırlıdır.

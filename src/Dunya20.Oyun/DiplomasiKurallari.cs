@@ -150,6 +150,9 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
     // ---------- savaş ----------
     static decimal Guc(Oda o) => o.OrduGucu;
 
+    /// <summary>Savaş kaybı/kazancı: ordu gücü ile birlikte asker sayısı da aynı oranda değişir.</summary>
+    static void Olcekle(Oda o, decimal carpan) { o.OrduGucu *= carpan; o.Asker = (int)Math.Floor(o.Asker * carpan); }
+
     /// <summary>Taktik: (saldırı çarpanı, saldıran ordunun kayıp çarpanı, saldıranın askerlerinin yaralanma oranı).</summary>
     static readonly Dictionary<string, (decimal Saldiri, decimal Kayip, decimal Yarali)> Taktikler = new() { ["dengeli"] = (1m, 1m, 0m), ["baskin"] = (1.2m, 1.5m, 0.3m), ["temkinli"] = (0.9m, 0.5m, 0m) };
 
@@ -188,8 +191,8 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         var kazanan = saldiri > savunma ? a : b; var yenilen = kazanan == a ? b : a;
         var yiyecek = Math.Floor(yenilen.Yiyecek * Ganimet); var odun = Math.Floor(yenilen.Odun * Ganimet);
         yenilen.Yiyecek -= yiyecek; yenilen.Odun -= odun; kazanan.Yiyecek += yiyecek; kazanan.Odun += odun;
-        yenilen.Kalkan = simdi + KalkanSuresi; yenilen.OrduGucu *= 0.7m; kazanan.OrduGucu *= kazanan == a ? 1m - 0.15m * tk.Kayip : 0.85m;
-        if (a != kazanan) a.OrduGucu *= Math.Min(1m, 1m - 0.3m * (tk.Kayip - 1m));          // baskın saldırıda yenilen saldırgan ek kayıp verir
+        yenilen.Kalkan = simdi + KalkanSuresi; Olcekle(yenilen, 0.7m); Olcekle(kazanan, kazanan == a ? 1m - 0.15m * tk.Kayip : 0.85m);
+        if (a != kazanan) Olcekle(a, Math.Min(1m, 1m - 0.3m * (tk.Kayip - 1m)));          // baskın saldırıda yenilen saldırgan ek kayıp verir
         yenilen.YilSavasKaybi++; yenilen.GelisimPuani = Math.Max(0, yenilen.GelisimPuani - 25);     // yenilgi gelişimi geriletir ve yıllık karneye yazılır
         await Yarala(yenilen, 0.3m);                                                    // yenilenin askerlerinin %30'u yaralanır
         await Yarala(a, tk.Yarali);                                                     // baskın saldırıda saldıranın askerleri de yaralanabilir

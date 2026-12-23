@@ -120,7 +120,7 @@ public static class Meslekler
     [
         // 1. İlk Çağ (Yontma Taş)
         new("avci", "Avcı", 1), new("toplayici", "Toplayıcı", 1), new("oduncu", "Oduncu", 1), new("insaatci", "İnşaatçı", 1),
-        new("sifaci", "Şifacı", 1), new("tasusta", "Taş ustası", 1), new("izci", "İzci", 1), new("asker", "Asker", 1), new("elci", "Elçi", 1),
+        new("sifaci", "Şifacı", 1), new("tasusta", "Taş ustası", 1), new("izci", "İzci", 1), new("asker", "Asker", 1), new("komutan", "Komutan", 1), new("elci", "Elçi", 1),
         // 2. Cilalı Taş
         new("ciftci", "Çiftçi", 2), new("comlekci", "Çömlekçi", 2), new("dokumaci", "Dokumacı", 2),
         // 3–8. çağlar (yol haritası): her çağ kendi mesleklerini açar
@@ -164,6 +164,10 @@ public class Oda
     public int Id { get; set; }
     public string Ad { get; set; } = "";
     public Guid SefId { get; set; }
+    /// <summary>Kabilenin bastığı asker sayısı (komutanlar basar). Ordu gücünün bir parçasıdır; savaşta kayıp oranında azalır.</summary>
+    public int Asker { get; set; }
+    /// <summary>Silah stoğu: demirci, tunç ustası ve taş ustası üretir; komutan asker basarken harcar.</summary>
+    public decimal Silah { get; set; }
     public string DavetKodu { get; set; } = "";
     public DateTimeOffset Olusturma { get; set; } = DateTimeOffset.UtcNow;
     public List<Oyuncu> Oyuncular { get; set; } = [];

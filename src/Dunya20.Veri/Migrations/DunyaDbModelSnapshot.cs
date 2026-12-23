@@ -466,6 +466,12 @@ namespace Dunya20.Veri.Migrations
                     b.Property<DateTimeOffset>("Olusturma")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("Asker")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Silah")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("OrduGucu")
                         .HasColumnType("numeric");
 

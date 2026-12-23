@@ -32,10 +32,10 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
     Task KilitleOyuncu(Guid id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Oyuncular" WHERE "Id" = {id} FOR UPDATE""");
     Task KilitleOda(int id) => db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Odalar" WHERE "Id" = {id} FOR UPDATE""");
     void Yaz(int odaId, string metin) => db.Kronikler.Add(new Kronik { OdaId = odaId, Metin = metin, Zaman = saat.GetUtcNow() });
-    static string Ad(string tur) => tur switch { "yiyecek" => "Yiyecek", "odun" => "Odun", "tas" => "Taş", "ot" => "Şifalı ot", "hazine" => "Hazine", _ => tur };
+    static string Ad(string tur) => tur switch { "yiyecek" => "Yiyecek", "odun" => "Odun", "tas" => "Taş", "ot" => "Şifalı ot", "hazine" => "Hazine", "silah" => "Silah", _ => tur };
 
-    static decimal Mevcut(Oda o, string tur) => tur switch { "yiyecek" => o.Yiyecek, "odun" => o.Odun, "tas" => o.Tas, "ot" => o.Ot, "hazine" => o.Hazine, _ => 0 };
-    static void Dus(Oda o, string tur, decimal m) { switch (tur) { case "yiyecek": o.Yiyecek -= m; break; case "odun": o.Odun -= m; break; case "tas": o.Tas -= m; break; case "ot": o.Ot -= m; break; case "hazine": o.Hazine -= m; break; } }
+    static decimal Mevcut(Oda o, string tur) => tur switch { "yiyecek" => o.Yiyecek, "odun" => o.Odun, "tas" => o.Tas, "ot" => o.Ot, "hazine" => o.Hazine, "silah" => o.Silah, _ => 0 };
+    static void Dus(Oda o, string tur, decimal m) { switch (tur) { case "yiyecek": o.Yiyecek -= m; break; case "odun": o.Odun -= m; break; case "tas": o.Tas -= m; break; case "ot": o.Ot -= m; break; case "hazine": o.Hazine -= m; break; case "silah": o.Silah -= m; break; } }
 
     static int Seviye(List<Bina> binalar, string? tur) => binalar.FirstOrDefault(b => b.Tur == tur)?.Seviye ?? 0;
 
@@ -274,6 +274,8 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             case "barinak": oda.Barinak += 1; break;
             case "moral": oda.Moral = Math.Min(100, oda.Moral + t.Odul); break;
             case "ordu": oda.OrduGucu += t.Odul * carpan; break;
+            case "silah": oda.Silah += t.Odul * carpan; uretim += t.Odul * carpan; break;
+            case "asker": { var n = (int)Math.Floor(t.Odul * carpan); oda.Asker += n; oda.OrduGucu += n * AskerGucu; uretim += n; if (n > 0) Yaz(oda.Id, $"{ad} {n} asker bastı."); break; }
             case "diplomasi": oda.DiplomasiPuani += t.Odul * carpan; break;
             case "devriye": oda.OrduGucu += t.Odul * carpan; oda.Moral = Math.Min(100, oda.Moral + 1); break;
             case "ipucu": oda.Ipucu = "Gözcüler ufku taradı: şimdilik yaklaşan bir tehlike görünmüyor."; break;
@@ -414,6 +416,8 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
 
     /// <summary>Çağ atlama koşulları: yıl sonunda hepsi birden sağlanmalı. Topluluk üretmeli, çalışmalı, gelişmeli, ticaret yapmalı ve (Demir Çağı'ndan sonra) savaşmalı ya da güçlü bir ordu kurmalıdır.</summary>
     public const int EnAzMoral = 40, UretimHedefiKisiGun = 12;
+    /// <summary>Basılan her asker ordu gücüne bu kadar ekler.</summary>
+    public const decimal AskerGucu = 1.5m;
     public const double KatilimOrani = 0.6;
     public static readonly TimeSpan MinCagAraligi = TimeSpan.FromHours(24);
 
@@ -515,7 +519,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 yil = oda.Yil, sezon = oda.Sezon, yilBitis = oda.YilBaslangic + YilSuresi, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = SonrakiCag(oda)?.Esik ?? oda.GelisimPuani, cagAdi = Caglar.First(c => c.Kod == oda.Cag).Ad, hazine = oda.Hazine,
                 yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
                 barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
-                orduGucu = oda.OrduGucu, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
+                orduGucu = oda.OrduGucu, asker = oda.Asker, silah = oda.Silah, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
             secim = await secim.DurumAsync(odaId, kim),

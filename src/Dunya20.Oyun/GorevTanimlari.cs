@@ -140,6 +140,14 @@ public static class GorevTanimlari
         new("yontma_arastir", "tasusta", "Yontma tekniği araştır", 8, "kesif", 4, "tas", 6, Bina: "tas_atolyesi", Aciklama: "Taş yontmayı geliştir; keşif puanı."),
         new("iz_surme", "izci", "İz sür", 4, "ipucu", 0, Bina: "gozcu_kulesi", Aciklama: "Yabancı ayak izlerini takip et; tehlikeyi erkenden gör."),
         new("av_sahasi", "izci", "Av sahası ara", 2, "ipucu", 0, Aciklama: "Sürülerin gittiği yeri bul."),
+        // --- silah ve asker: taş ustası / tunç ustası / demirci silah üretir; komutan silahı harcayıp asker basar ---
+        new("tas_silah", "tasusta", "Taş silah yonta", 4, "silah", 5, "tas", 4, Aciklama: "Taş mızrak ve balta ucu yonta; silah stoğu artar. Komutanlar bu silahlarla asker basar."),
+        new("bronz_mizrak", "bronzusta", "Tunç mızrak dök", 6, "silah", 9, "tas", 6, Aciklama: "Tunç mızrak ve kılıç; silah stoğu artar."),
+        new("silah_dok", "demirci", "Silah dök", 4, "silah", 14, "tas", 8, Aciklama: "Demir kılıç, mızrak ve kalkan üret; silah stoğu artar."),
+        new("asker_bas", "komutan", "Asker bas", 4, "asker", 4, "silah", 4, Bina: "kisla", Aciklama: "Halktan gönüllüleri silahlandırıp orduya kat: silah harcar, asker sayısı ve ordu gücü artar."),
+        new("komuta_talimi", "komutan", "Birlik talimi", 4, "ordu", 4, "yiyecek", 3, Bina: "kisla", Aciklama: "Askerleri talim ettir; ordu gücü artar.", Seviye: 2),
+        new("toplu_asker_bas", "komutan", "Toplu asker bas", 8, "asker", 10, "silah", 10, Bina: "kisla", Aciklama: "Büyük bir toplanma: çok sayıda asker basılır.", Seviye: 3),
+        new("seferberlik", "komutan", "Seferberlik ilan et", 12, "asker", 25, "silah", 25, Bina: "kisla", Aciklama: "Kabile seferber olur: en çok asker basan görev.", Seviye: 4),
         new("silah_yap", "asker", "Silah yap", 4, "ordu", 2, "odun", 3, Bina: "kisla", Aciklama: "Sopa, mızrak ve kalkan hazırla; ordu güçlenir."),
         new("savunma_hendegi", "asker", "Savunma hendeği kaz", 8, "ordu", 5, "odun", 6, Bina: "kisla", Aciklama: "Köyün çevresine hendek ve çit; savunma gücü artar.", Seviye: 3),
         new("sulama", "ciftci", "Tarlayı sula", 2, "yiyecek", 8, Aciklama: "Dereden su taşı; verimi artır."),
@@ -168,7 +176,18 @@ public static class Ustalik
     public static int? Sonraki(int puan) { var s = Seviye(puan); return s < Esikler.Length ? Esikler[s] : null; }
     public static int GorevPuani(double saat) => 1 + (int)(saat / 3);
     public static decimal Carpan(int seviye) => 1m + 0.05m * (seviye - 1);
-    public static string Unvan(string meslek, int seviye) => $"{Unvanlar[Math.Min(seviye, Unvanlar.Length) - 1]} {Dunya20.Veri.Meslekler.Katalog.FirstOrDefault(m => m.Kod == meslek)?.Ad ?? meslek}";
+    /// <summary>Bazı mesleklerin kendi rütbe adları vardır (ustalık seviyesine göre).</summary>
+    static readonly Dictionary<string, string[]> Rutbeler = new()
+    {
+        ["komutan"] = ["Onbaşı", "Çavuş", "Yüzbaşı", "Albay", "General"],
+        ["demirci"] = ["Çırak Demirci", "Kalfa Demirci", "Usta Demirci", "Başusta Demirci", "Demir Üstadı"],
+    };
+    public static string Unvan(string meslek, int seviye)
+    {
+        var i = Math.Min(Math.Max(1, seviye), Unvanlar.Length) - 1;
+        if (Rutbeler.TryGetValue(meslek, out var r)) return r[i];
+        return $"{Unvanlar[i]} {Dunya20.Veri.Meslekler.Katalog.FirstOrDefault(m => m.Kod == meslek)?.Ad ?? meslek}";
+    }
 }
 
 /// <summary>Elle oynanan mini oyunlar: meslek → oyun türü. Skor (0–100) görevin ödülüne en çok %25 ekler.</summary>
@@ -176,7 +195,7 @@ public static class MiniOyunlar
 {
     /// <summary>Meslek → oyun motoru: nisan (çıkan hedefe tıkla), ritim (doğru anda vur), toplama (düşeni yakala). Simgeler istemcide mesleğe göre değişir.</summary>
     public static readonly Dictionary<string, string> Turler = Kur(
-        ("nisan", "avci izci asker sovalye elci katip yargic filozof gazeteci doktor ogretmen"),
+        ("nisan", "avci izci asker komutan sovalye elci katip yargic filozof gazeteci doktor ogretmen"),
         ("ritim", "oduncu insaatci tasusta comlekci madenci bronzusta demirci zirhci mimar darphaneci loncaci fabrikaci makinist muhendis yazilimci"),
         ("toplama", "toplayici sifaci ciftci dokumaci tuccar denizci ciftlikci vergici vergimemuru vergiuzmani sarraf banker bankaci borsaci ekonomist girisimci muhasebeci"));
 

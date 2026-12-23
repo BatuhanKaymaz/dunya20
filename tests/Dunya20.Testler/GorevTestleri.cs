@@ -852,9 +852,46 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Komutan_asker_basinca_silah_harcanir_asker_ve_ordu_gucu_artar()
+    {
+        var (c, _, odaId, _) = await Koy("komutan");
+        await Duzenle(odaId, o => { o.Silah = 10; o.Asker = 0; o.OrduGucu = 0; });
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/gorev/basla", new { kod = "asker_bas" })).StatusCode);
+        uyg.Saat.Advance(TimeSpan.FromHours(5));
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/gorev/topla")).StatusCode);
+        var o = await Koyum(c);
+        Assert.True(o.GetProperty("asker").GetInt32() >= 4);
+        Assert.True(Say(o, "silah") < 10);
+        Assert.True(Say(o, "orduGucu") > 0);
+    }
+
+    [Fact]
+    public async Task Silah_yoksa_komutan_asker_basamaz_tas_ustasi_silah_uretir()
+    {
+        var (c, _, odaId, _) = await Koy("komutan");
+        await Duzenle(odaId, o => { o.Silah = 0; o.Tas = 100; });
+        Assert.Equal(HttpStatusCode.Conflict, (await c.Gonder("/api/gorev/basla", new { kod = "asker_bas" })).StatusCode);   // silah yok
+        var (t, _, odaT, _) = await Koy("tasusta");
+        await Duzenle(odaT, o => { o.Tas = 100; o.Silah = 0; });
+        Assert.Equal(HttpStatusCode.OK, (await t.Gonder("/api/gorev/basla", new { kod = "tas_silah" })).StatusCode);
+        uyg.Saat.Advance(TimeSpan.FromHours(5));
+        Assert.Equal(HttpStatusCode.OK, (await t.Gonder("/api/gorev/topla")).StatusCode);
+        Assert.True(Say(await Koyum(t), "silah") >= 5);
+    }
+
+    [Fact]
+    public void Komutan_ve_demircinin_rutbeleri_vardir()
+    {
+        Assert.Equal("Onbaşı", Dunya20.Oyun.Ustalik.Unvan("komutan", 1));
+        Assert.Equal("General", Dunya20.Oyun.Ustalik.Unvan("komutan", 5));
+        Assert.Equal("Kalfa Demirci", Dunya20.Oyun.Ustalik.Unvan("demirci", 2));
+        Assert.Equal("Çırak Avcı", Dunya20.Oyun.Ustalik.Unvan("avci", 1));      // diğer meslekler eskisi gibi
+    }
+
+    [Fact]
     public void Her_meslegin_en_az_uc_gecerli_gorevi_vardir_kodlar_benzersizdir()
     {
-        var turler = new[] { "yiyecek", "odun", "tas", "ot", "kesif", "barinak", "moral", "ordu", "diplomasi", "devriye", "ipucu", "sefer", "bina", "hazine" };
+        var turler = new[] { "yiyecek", "odun", "tas", "ot", "kesif", "barinak", "moral", "ordu", "diplomasi", "devriye", "ipucu", "sefer", "bina", "hazine", "silah", "asker" };
         var hepsi = Dunya20.Oyun.GorevTanimlari.Hepsi;
         Assert.Equal(hepsi.Length, hepsi.Select(g => g.Kod).Distinct().Count());
         Assert.All(hepsi, g => Assert.Contains(g.OdulTuru, turler));
