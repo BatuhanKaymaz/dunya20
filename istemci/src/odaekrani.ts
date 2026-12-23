@@ -450,7 +450,7 @@ export class OdaEkrani {
     const kd = k?.oda;
     const cip = (simge: string, ad: string, deger: number | string, az = false) => h("span", { sinif: "ambar" + (az ? " az" : ""), title: ad }, simge, " ", h("b", null, deger));
     this.ust.replaceChildren(...[
-      h("div", { sinif: "hud-baslik" }, h("b", null, o.ad), h("small", { sinif: "not" }, kd ? `${kd.yil}. yıl · ${CAG_ADI[kd.cag] ?? kd.cag}` : "", kd?.yilBitis && k ? " · yıl sonuna " : null, kd?.yilBitis && k ? h("b", { "data-bitis": kd.yilBitis, "data-fark": String(new Date(k.sunucuSaati).getTime() - Date.now()) }, "") : null)),
+      h("div", { sinif: "hud-baslik" }, h("b", null, o.ad), h("small", { sinif: "not" }, kd ? `${kd.yil}. yıl · ${CAG_ADI[kd.cag] ?? kd.cag}` : "")),
       kd && h("div", { sinif: "gelisim", title: `Gelişim ${kd.gelisim}/${kd.gelisimHedef}` }, h("div", { sinif: "cubuk" }, h("i", { style: `width:${Math.min(100, (kd.gelisim / kd.gelisimHedef) * 100)}%` })), h("small", null, `Gelişim ${kd.gelisim}/${kd.gelisimHedef}`)),
       kd && k && k.cagrilar.length > 0 && h("div", { sinif: "cagri", title: k.cagrilar.map((c) => c.mesaj).join(" ") }, "⚡ " + k.cagrilar[0]!.mesaj.split("!")[0] + "!"),
       kd && h("div", { sinif: "ambarlar" }, cip("🍖", "yiyecek", Math.floor(kd.yiyecek), kd.yiyecek < kd.halk * 25), cip("🪵", "odun", Math.floor(kd.odun), kd.odun < kd.halk * 8), cip("🪨", "taş", Math.floor(kd.tas)), cip("🌿", "ot", Math.floor(kd.ot)),
