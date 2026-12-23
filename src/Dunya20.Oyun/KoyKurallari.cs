@@ -109,17 +109,15 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         var verilen = 0;
         foreach (var u in uyeler)
         {
-            // şef bu mesleğe görev seçtiyse yalnız o denenir; seçmediyse mesleğin ilk uygun görevi verilir
-            List<string> adaylar = secimler is not null && secimler.TryGetValue(u.Meslek, out var secilen)
-                ? (string.IsNullOrEmpty(secilen) ? [] : [secilen])          // boş seçim: bu meslek bu turda atlanır
-                : [.. GorevTanimlari.Mesleginki(u.Meslek).Select(g => g.Kod)];
+            // görev kendiliğinden verilmez: yalnızca şefin o meslek için açıkça seçtiği görev denenir; seçilmeyen ya da boş seçilen meslek atlanır
+            List<string> adaylar = secimler is not null && secimler.TryGetValue(u.Meslek, out var secilen) && !string.IsNullOrEmpty(secilen) ? [secilen] : [];
             foreach (var kod in adaylar)
             {
                 var r = await GorevBaslat(u, oda, kod, sefVerdi: true);
                 if (r.Tamam) { verilen++; Bildirimler.Ekle(db, u.Id, "gorev", $"Şef sana görev verdi: {GorevTanimlari.Bul(kod)?.Ad}.", simdi); break; }
             }
         }
-        if (verilen == 0) return Sonuc.Hatali(409, "Göreve başlayabilecek kimse yok (herkes görevde, hakkı bitmiş ya da ambar yetmiyor).");
+        if (verilen == 0) return Sonuc.Hatali(409, "Görev verilemedi: en az bir meslek için görev seçmelisin; ayrıca kimse başlayamıyor olabilir (herkes görevde, hakkı bitmiş ya da ambar yetmiyor).");
         oda.SonEkipEmri = simdi;
         Yaz(oda.Id, $"Şef tüm ekibe görev dağıttı ({verilen} kişi).");
         await db.SaveChangesAsync();

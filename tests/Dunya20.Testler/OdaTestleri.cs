@@ -65,7 +65,7 @@ public class OdaTestleri(Uygulama uyg)
     }
 
     [Fact]
-    public async Task Esli_kosullarda_otuzuncu_kisiden_sonrasi_girmez()
+    public async Task Esli_kosullarda_yuzuncu_kisiden_sonrasi_girmez()
     {
         var (sef, _, _) = await Yardim.Uye(uyg); var kod = await OdaKur(sef);
         using (var kapsam = uyg.Services.CreateScope())
@@ -73,7 +73,7 @@ public class OdaTestleri(Uygulama uyg)
             var um = kapsam.ServiceProvider.GetRequiredService<UserManager<Kullanici>>();
             var db = kapsam.ServiceProvider.GetRequiredService<DunyaDb>();
             var odaId = db.Odalar.Single(o => o.DavetKodu == kod).Id;
-            for (var i = 0; i < 29; i++)
+            for (var i = 0; i < 99; i++)
             {
                 var ad0 = Yardim.Ad(); var k = new Kullanici { UserName = ad0, Email = ad0 + "@deneme.test" };
                 await um.CreateAsync(k);

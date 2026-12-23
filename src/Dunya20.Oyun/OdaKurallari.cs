@@ -14,7 +14,7 @@ public record Sonuc(int Kod, string? Hata = null, Guid? Hedef = null, int? OdaId
 /// <summary>Oda ve şef kuralları. Her işlem tek transaction'da, ilgili satırlar kilitlenerek yapılır.</summary>
 public sealed class OdaKurallari(DunyaDb db)
 {
-    public const int Sinir = 30;
+    public const int Sinir = 100;
     public static readonly TimeSpan MeslekBekleme = TimeSpan.FromDays(7);
     const string Harf = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 

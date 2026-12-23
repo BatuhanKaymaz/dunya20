@@ -46,7 +46,7 @@ public class BildirimTestleri(Uygulama uyg)
         var (uye, uad, _) = await Yardim.Uye(uyg);
         await uye.Gonder("/api/oda/katil", new { kod });
         await sef.Gonder("/api/sef/meslek", new { hedef = uad, meslek = "avci" });
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi", new { secimler = new Dictionary<string, string> { ["avci"] = "kucuk_av" } })).StatusCode);
         var gelen = (await Liste(uye)).GetProperty("liste").EnumerateArray().Select(x => x.GetProperty("tur").GetString()).ToArray();
         Assert.Contains("gorev", gelen);                                                           // şef görev verdi
         await uye.Gonder("/api/bildirimler/oku");

@@ -64,6 +64,7 @@ public class GorevTestleri(Uygulama uyg)
         await db.SaveChangesAsync();
     }
 
+    static readonly object AvciSecimi = new { secimler = new Dictionary<string, string> { ["avci"] = "kucuk_av" } };
     static async Task<JsonElement> Koyum(HttpClient c) => (await (await c.GetAsync("/api/koy")).Json()).GetProperty("oda");
     static decimal Say(JsonElement e, string ad) => e.GetProperty(ad).GetDecimal();
 
@@ -326,7 +327,9 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Equal(HttpStatusCode.Forbidden, (await avci.Gonder("/api/sef/ekip-gorevi")).StatusCode);
         var once = await Koyum(sef);
         Assert.True(once.GetProperty("ekipEmriHazir").GetBoolean());
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/sef/ekip-gorevi")).StatusCode);   // şef görev seçmediyse kendiliğinden görev verilmez
+        Assert.Equal(JsonValueKind.Null, (await (await avci.GetAsync("/api/koy")).Json()).GetProperty("acikGorev").ValueKind);
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi", AvciSecimi)).StatusCode);
         var k = await (await avci.GetAsync("/api/koy")).Json();
         Assert.Equal("kucuk_av", k.GetProperty("acikGorev").GetProperty("kod").GetString());   // mesleğinin ilk görevi başladı
         Assert.False((await Koyum(sef)).GetProperty("ekipEmriHazir").GetBoolean());
@@ -335,7 +338,7 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Contains("beklenmeli", (await tekrar.Json()).GetProperty("hata").GetString());
         uyg.Saat.Advance(TimeSpan.FromHours(7).Add(TimeSpan.FromMinutes(1)));
         await avci.Gonder("/api/gorev/topla");
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi")).StatusCode);   // 7 saat sonra yeniden
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi", AvciSecimi)).StatusCode);   // 7 saat sonra yeniden
     }
 
     // ---------- üye deneyimi: ustalık, köy ihtiyaçları, katkı, mini oyun ----------
@@ -507,7 +510,7 @@ public class GorevTestleri(Uygulama uyg)
         Assert.False((await (await c.GetAsync("/api/koy")).Json()).GetProperty("acikGorev").GetProperty("sefVerdi").GetBoolean());
         uyg.Saat.Advance(TimeSpan.FromHours(1.1)); await c.Gonder("/api/gorev/topla");
         uyg.Saat.Advance(TimeSpan.FromHours(25));
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ekip-gorevi", AvciSecimi)).StatusCode);
         Assert.True((await (await c.GetAsync("/api/koy")).Json()).GetProperty("acikGorev").GetProperty("sefVerdi").GetBoolean());
     }
 
