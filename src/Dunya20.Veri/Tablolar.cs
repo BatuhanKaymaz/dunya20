@@ -161,6 +161,8 @@ public class Oyuncu
     public int Ustalik { get; set; }
     /// <summary>Bu yıl tamamladığı görev sayısı (yıllık katılım için).</summary>
     public int YilGorev { get; set; }
+    /// <summary>Anlık görev zincirinde tamamlanan görev sayısı (sıradaki görev ve tur buradan bulunur); meslek değişince sıfırlanır.</summary>
+    public int AnlikAdim { get; set; }
 }
 
 public class Oda

@@ -854,38 +854,52 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Equal(HttpStatusCode.NotFound, (await d.GetAsync("/api/yil-raporu")).StatusCode);
     }
 
-    [Fact]
-    public async Task Anlik_gorev_bekleme_olmadan_oynanir_odul_ambara_girer_cok_hizli_ya_da_yanlis_meslek_reddedilir()
+    static async Task<JsonElement> Siradaki(HttpClient c) => (await (await c.GetAsync("/api/koy")).Json()).GetProperty("anlik");
+
+    async Task<HttpResponseMessage> AnlikOyna(HttpClient c, int skor, double saniye = 30)
     {
-        var (c, _, odaId, _) = await Koy("sifaci");
-        var anlik = (await (await c.GetAsync("/api/koy")).Json()).GetProperty("anlik").EnumerateArray().ToArray();
-        Assert.Contains(anlik, a => a.GetProperty("kod").GetString() == "ot_topla");
-        Assert.Equal(HttpStatusCode.Forbidden, (await c.Gonder("/api/anlik/basla", new { kod = "av_pesinde" })).StatusCode);        // avcı görevi şifacıya verilmez
-        var once = Say(await Koyum(c), "ot");
-        var b1 = await c.Gonder("/api/anlik/basla", new { kod = "ot_topla" }); Assert.Equal(HttpStatusCode.OK, b1.StatusCode);
-        var jeton1 = (await b1.Json()).GetProperty("token").GetGuid();
-        Assert.Equal(HttpStatusCode.BadRequest, (await c.Gonder("/api/anlik/bitir", new { token = jeton1, skor = 100 })).StatusCode);   // anında bitirme: çok hızlı
-        var b2 = await c.Gonder("/api/anlik/basla", new { kod = "ot_topla" });
-        var jeton2 = (await b2.Json()).GetProperty("token").GetGuid();
-        uyg.Saat.Advance(TimeSpan.FromSeconds(30));
-        var bitir = await c.Gonder("/api/anlik/bitir", new { token = jeton2, skor = 100 }); Assert.Equal(HttpStatusCode.OK, bitir.StatusCode);
-        Assert.True(Say(await Koyum(c), "ot") >= once + 4);                                                                         // bekleme olmadan ödül ambarda
-        Assert.Equal(HttpStatusCode.BadRequest, (await c.Gonder("/api/anlik/bitir", new { token = jeton2, skor = 100 })).StatusCode);   // aynı oturum ikinci kez kullanılamaz
+        var kod = (await Siradaki(c)).GetProperty("gorev").GetProperty("kod").GetString();
+        var b = await c.Gonder("/api/anlik/basla", new { kod }); Assert.Equal(HttpStatusCode.OK, b.StatusCode);
+        var jeton = (await b.Json()).GetProperty("token").GetGuid();
+        uyg.Saat.Advance(TimeSpan.FromSeconds(saniye));
+        return await c.Gonder("/api/anlik/bitir", new { token = jeton, skor });
     }
 
     [Fact]
-    public async Task Anlik_gorevde_saatlik_sinir_vardir_saat_gecince_yenilenir()
+    public async Task Anlik_gorev_zinciri_bekleme_olmadan_oynanir_basarili_olunca_sirdaki_farkli_gorev_acilir()
+    {
+        var (c, _, _, _) = await Koy("sifaci");
+        var ilk = await Siradaki(c);
+        Assert.Equal("ot_1", ilk.GetProperty("gorev").GetProperty("kod").GetString()); Assert.Equal(1, ilk.GetProperty("adim").GetInt32()); Assert.Equal(5, ilk.GetProperty("toplam").GetInt32());
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.Gonder("/api/anlik/basla", new { kod = "av_1" })).StatusCode);              // başka mesleğin görevi
+        Assert.Equal(HttpStatusCode.Conflict, (await c.Gonder("/api/anlik/basla", new { kod = "ot_3" })).StatusCode);                // sıra atlanamaz
+        var once = Say(await Koyum(c), "ot");
+        var b1 = await c.Gonder("/api/anlik/basla", new { kod = "ot_1" });
+        var jeton1 = (await b1.Json()).GetProperty("token").GetGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.Gonder("/api/anlik/bitir", new { token = jeton1, skor = 100 })).StatusCode);   // anında bitirme: çok hızlı
+        var basarisiz = await AnlikOyna(c, 30);                                                                                         // skor 30: başarısız, aynı görev kalır
+        Assert.Equal(HttpStatusCode.OK, basarisiz.StatusCode); Assert.False((await basarisiz.Json()).GetProperty("basari").GetBoolean());
+        Assert.Equal("ot_1", (await Siradaki(c)).GetProperty("gorev").GetProperty("kod").GetString());
+        var iyi = await AnlikOyna(c, 100);
+        Assert.Equal(HttpStatusCode.OK, iyi.StatusCode); Assert.True((await iyi.Json()).GetProperty("basari").GetBoolean());
+        var ikinci = await Siradaki(c);
+        Assert.Equal("ot_2", ikinci.GetProperty("gorev").GetProperty("kod").GetString()); Assert.Equal(2, ikinci.GetProperty("adim").GetInt32());   // sıradaki, farklı görev
+        Assert.True(Say(await Koyum(c), "ot") >= once + 3);                                                                              // bekleme olmadan ödül ambarda
+    }
+
+    [Fact]
+    public async Task Anlik_gorev_zinciri_bitince_yeni_tur_baslar_odul_artar_ve_saatlik_sinir_vardir()
     {
         var (c, _, _, _) = await Koy("toplayici");
-        for (var i = 0; i < Dunya20.Oyun.AnlikGorevKurallari.SaattaEnCok; i++)
-        {
-            var jeton = (await (await c.Gonder("/api/anlik/basla", new { kod = "meyve_topla" })).Json()).GetProperty("token").GetGuid();
-            uyg.Saat.Advance(TimeSpan.FromSeconds(30));
-            Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/anlik/bitir", new { token = jeton, skor = 50 })).StatusCode);
-        }
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await c.Gonder("/api/anlik/basla", new { kod = "meyve_topla" })).StatusCode);
+        for (var i = 0; i < 5; i++) Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 100)).StatusCode);                               // 5 görevlik zincir
+        var tur2 = await Siradaki(c);
+        Assert.Equal("meyve_1", tur2.GetProperty("gorev").GetProperty("kod").GetString()); Assert.Equal(2, tur2.GetProperty("tur").GetInt32());   // başa döner, 2. tur
+        Assert.True(tur2.GetProperty("gorev").GetProperty("odul").GetDecimal() > 3m);                                                    // 2. tur ödülü daha yüksek
+        for (var i = 5; i < Dunya20.Oyun.AnlikGorevKurallari.SaattaEnCok; i++) Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 60)).StatusCode);
+        var kod = (await Siradaki(c)).GetProperty("gorev").GetProperty("kod").GetString();
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await c.Gonder("/api/anlik/basla", new { kod })).StatusCode);
         uyg.Saat.Advance(TimeSpan.FromHours(1.1));
-        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/anlik/basla", new { kod = "meyve_topla" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/anlik/basla", new { kod })).StatusCode);
     }
 
     [Fact]

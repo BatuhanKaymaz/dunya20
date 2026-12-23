@@ -13,7 +13,7 @@ export type Koy = {
   bildirimSayisi: number;
   secim: { id: number; tip: "guven" | "secim"; acik: boolean; kapanis: string; sonuc: string | null; benimOyum: string | null; adayim: boolean; secenekler: { id: string; ad: string; oy: number | null }[] } | null;
   sonRapor: { yil: number } | null;
-  anlik?: AnlikGorev[];
+  anlik?: { adim: number; toplam: number; tur: number; sonraki: string | null; gorev: AnlikGorev } | null;
   cagHedefi: { sonraki: { kod: string; ad: string } | null; hazir: boolean; gelisim?: { mevcut: number; hedef: number }; kesifler?: { kod: string; ad: string; yapildi: boolean }[]; uretim?: { mevcut: number; hedef: number };
     katilim?: { mevcut: number; hedef: number; kisiBasiGorev: number }; gelisimEylemi?: { mevcut: number; hedef: number }; ticaret?: { mevcut: number; hedef: number; gerekli: boolean };
     ittifak?: { var: boolean; gerekli: boolean }; savasOrdu?: { savas: number; ordu: number; orduHedef: number; gerekli: boolean }
@@ -92,9 +92,12 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
     h("div", null, h("b", null, g.ad), h("small", { sinif: "not" }, ` · ${g.saat} saat`), g.cagri && !g.kilit ? h("span", { sinif: "rozet" }, "⚡ çift ödül") : null, h("p", { sinif: "not" }, g.aciklama),
       h("p", { sinif: "odul" }, g.kod === "bina_yukselt" ? `Emir: ${k.binalar.find((b) => b.tur === k.oda.yukseltHedefi)?.ad ?? "halk oylamasıyla belirlenir"} +1 seviye` : `Ödül: ${g.miktar ? g.miktar + " " : ""}${ODUL[g.odul] ?? g.odul}`, g.bedel ? ` · Bedel: ${g.bedelMiktar} ${BEDEL[g.bedel] ?? g.bedel}` : "")),
     g.kilit ? h("small", { sinif: "not" }, "🔒 " + g.kilit) : h("button", { sinif: "kucuk", disabled: !!acik || k.kalanHak === 0, onclick: git("/api/gorev/basla", { kod: g.kod }) }, "Başlat"))));
-  const anlikKutu = k.anlik?.length && anlikAc ? h("div", { sinif: "anlik" }, h("h3", null, "⚡ Anlık görev (bekleme yok)"),
-    h("p", { sinif: "not" }, "Pencere açılır, karakterini yürüterek oynarsın; ödül hemen ambara girer (saatte en çok 12 kez)."),
-    ...k.anlik.map((g) => h("button", { sinif: "kucuk", onclick: () => anlikAc(g) }, `${g.simge} ${g.ad} · ${g.odul} ${ODUL[g.odulTuru] ?? g.odulTuru}`))) : null;
+  const al = k.anlik;
+  const anlikKutu = al && anlikAc ? h("div", { sinif: "anlik" }, h("h3", null, `⚡ Anlık görev · ${al.adim}/${al.toplam}${al.tur > 1 ? ` · ${al.tur}. tur` : ""}`),
+    h("div", { sinif: "anlik-adimlar", "aria-hidden": "true" }, ...Array.from({ length: al.toplam }, (_, i) => h("i", { sinif: i + 1 < al.adim ? "bitti" : i + 1 === al.adim ? "simdi" : "" }))),
+    h("p", { sinif: "not" }, al.gorev.aciklama),
+    h("button", { onclick: () => anlikAc(al.gorev) }, `${al.gorev.simge} ${al.gorev.ad} · ${al.gorev.odul} ${ODUL[al.gorev.odulTuru] ?? al.gorev.odulTuru}`),
+    h("small", { sinif: "not" }, `Sonra: ${al.sonraki ?? "—"} · bekleme yok, saatte en çok 12 görev`)) : null;
   const durum = k.ben.durum === "ata" ? h("div", { sinif: "cagri", role: "status" }, "👻 Ata ruhusun: görev yapamaz, oy veremezsin ama sohbet edebilirsin. Ertesi yıl yeni doğan olarak döneceksin.")
     : k.ben.durum === "hasta" ? h("div", { sinif: "cagri", role: "status" }, "🤒 Hastasın: bir şifacının tedavisini bekle. Tedavi edilmezsen bir sonraki yıl sonunda ölürsün.") : null;
   const tehlike = k.olasiliklar.length ? h("div", null, h("h3", null, "Yaklaşan tehlikeler"), h("ul", { sinif: "liste" }, ...k.olasiliklar.map((o) => h("li", null, h("span", { sinif: "kim" }, `${o.yil}. yıl · ${o.ad}`), h("small", { sinif: "not" }, `ihtimal %${o.olasilik}`))))) : null;

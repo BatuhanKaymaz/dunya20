@@ -526,7 +526,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             cagHedefi = CagHedefiDto(oda, uyeler.Where(u => u.Id != oda.SefId && u.Durum != "ata").Select(u => u.YilGorev).ToList(), await db.Odalar.AnyAsync(x => x.Id != odaId), await db.Ittifaklar.AnyAsync(x => x.Durum == "aktif" && (x.OdaA == odaId || x.OdaB == odaId)), simdi),
             olasiliklar = OlayTablosu.Where(x => x.Yil >= SezonYili(oda.Yil)).Select(x => new { yil = x.Yil, ad = x.Ad, olasilik = (int)(x.Ihtimal * 100) }),
             diplomasi = oda.SefId == kim ? await diplomasi.DurumAsync(oda) : DiplomasiKurallari.Bos(),
-            anlik = AnlikGorevler.Mesleginki(o.Meslek).Select(g => new { kod = g.Kod, ad = g.Ad, mod = g.Mod, simge = g.Simge, odulTuru = g.OdulTuru, odul = g.Odul, sure = g.Sure, aciklama = g.Aciklama }),
+            anlik = AnlikGorevler.Durum(o.Meslek, o.AnlikAdim),
             ben = new
             {
                 meslek = o.Meslek, durum = o.Durum,

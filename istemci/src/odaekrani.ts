@@ -169,9 +169,10 @@ export class OdaEkrani {
     const once = { ...this.k!.oda }, seviye = this.k!.ben.ustalik.seviye;
     const r = await gonder("/api/anlik/bitir", { token: b.veri.token, skor });
     if (!r.ok) { this.hata.textContent = r.veri?.hata ?? "Ödül alınamadı."; return; }
-    this.hata.textContent = "";
+    this.hata.textContent = r.veri.basari ? "" : "Görev başarılı sayılmadı (en az 50 skor gerekir): aynı görevi yeniden dene.";
     await this.yenile();
     this.odulBildir(once, seviye);
+    if (r.veri.basari && r.veri.sonraki) { const t = h("div", { sinif: "toast", role: "status" }, `${r.veri.turTamam ? "🎉 Zincir tamam! " : "✅ "}Sıradaki görev: ${r.veri.sonraki}`); this.kok.append(t); setTimeout(() => t.remove(), 3800); }
   }
 
   private async mini(tur: string) {

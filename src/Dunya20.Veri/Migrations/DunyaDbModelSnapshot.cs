@@ -590,6 +590,9 @@ namespace Dunya20.Veri.Migrations
                     b.Property<int>("YilGorev")
                         .HasColumnType("integer");
 
+                    b.Property<int>("AnlikAdim")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OdaId");

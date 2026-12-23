@@ -181,7 +181,7 @@ public sealed class OdaKurallari(DunyaDb db)
         if (!Meslekler.Acik(meslek, oda.Cag)) return Task.FromResult(Sonuc.Hatali(409, "Bu meslek bu çağda henüz açılmadı."));
         if (h!.MeslekDegisimi is { } son && DateTimeOffset.UtcNow - son < MeslekBekleme)
             return Task.FromResult(Sonuc.Hatali(409, "Bir oyuncunun mesleği haftada bir değiştirilebilir."));
-        h.Meslek = meslek; h.MeslekDegisimi = DateTimeOffset.UtcNow; h.MeslekCagi = Meslekler.CagSirasi(oda.Cag); h.Ustalik = 0;
+        h.Meslek = meslek; h.MeslekDegisimi = DateTimeOffset.UtcNow; h.MeslekCagi = Meslekler.CagSirasi(oda.Cag); h.Ustalik = 0; h.AnlikAdim = 0;
         Yaz(oda.Id, $"{ad} artık {meslek}.");
         return Task.FromResult(Sonuc.Ok);
     });
@@ -202,7 +202,7 @@ public sealed class OdaKurallari(DunyaDb db)
         var sira = Meslekler.CagSirasi(oda.Cag);
         if (o.Meslek != Meslekler.Cirak && o.MeslekCagi is { } son && sira - son < KendiMeslekAraligi)
             return Sonuc.Hatali(409, $"Mesleğini kendin {KendiMeslekAraligi - (sira - son)} çağ sonra değiştirebilirsin; ya da şefinden iste.");
-        o.Meslek = meslek; o.MeslekDegisimi = DateTimeOffset.UtcNow; o.MeslekCagi = sira; o.Ustalik = 0;
+        o.Meslek = meslek; o.MeslekDegisimi = DateTimeOffset.UtcNow; o.MeslekCagi = sira; o.Ustalik = 0; o.AnlikAdim = 0;
         Yaz(odaId, $"{await Ad(kim)} mesleğini değiştirdi: {meslek}.");
         await db.SaveChangesAsync();
         await tx.CommitAsync();

@@ -225,3 +225,8 @@ button,a,select,input,summary{touch-action:manipulation}
 .ray-dugme .nokta{display:none;position:absolute;top:5px;right:7px;width:11px;height:11px;border-radius:50%;background:#ff5a5a;box-shadow:0 0 0 2px #14102e}
 .ray-dugme .nokta.var{display:block}
 @media(max-width:760px){.ray-dugme{width:auto;flex:1 1 0;min-width:0;max-width:52px}}
+/* anlık görev zinciri ve yürüme hissi */
+.anlik-adimlar{display:flex;gap:6px}.anlik-adimlar i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}.anlik-adimlar i.bitti{background:#6ee7a0}.anlik-adimlar i.simdi{background:var(--och)}
+.alan-isaret{position:absolute;left:0;top:0;width:26px;height:26px;border:2px solid #ffd27a;border-radius:50%;opacity:0;pointer-events:none}
+.alan-isaret.goster{animation:isaret .7s ease-out}@keyframes isaret{from{opacity:.95;scale:.4}to{opacity:0;scale:1.5}}
+.alan-oyuncu.yuruyor svg{animation:yuru .3s infinite alternate ease-in-out}@keyframes yuru{from{translate:0 0}to{translate:0 -3px}}
