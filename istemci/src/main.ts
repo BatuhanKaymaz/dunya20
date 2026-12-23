@@ -129,6 +129,7 @@ function kurtarmaSayfasi() {
 
 // ---------- oda seçimi ----------
 function odaSecimi() {
+  void eskiOdaKutusu();
   sayfa(h("section", { sinif: "ikili" },
     h("div", { sinif: "panel" }, h("h2", null, "Oda kur"), h("p", { sinif: "not" }, "Odayı kuran kişi o odanın şefi olur."),
       guvenliForm(async (f) => { const r = await gonder("/api/oda", { ad: f.get("ad") }); if (!r.ok) return r.veri?.hata ?? "Kurulamadı."; await basla(); },
@@ -136,6 +137,17 @@ function odaSecimi() {
     h("div", { sinif: "panel" }, h("h2", null, "Davet koduyla katıl"), h("p", { sinif: "not" }, "Bir arkadaşının odasının kodunu yaz."),
       guvenliForm(async (f) => { const r = await gonder("/api/oda/katil", { kod: f.get("kod") }); if (!r.ok) return r.veri?.hata ?? "Katılamadın."; await basla(); },
         alan("Davet kodu", "kod", "text", { autocapitalize: "characters", maxlength: "8" }), h("button", null, "Katıl")))));
+}
+
+/** Odadan ayrılmış oyuncuya ana ekranda eski odasını gösterir (oda hâlâ varsa). */
+async function eskiOdaKutusu() {
+  const r = await al<{ ad: string; sef: boolean; halk: number; dolu: boolean }>("/api/oda/eski");
+  const yer = document.querySelector("section.ikili");
+  if (!r.ok || !r.veri || !yer || document.getElementById("eski-oda")) return;
+  const v = r.veri, hata = h("p", { sinif: "hata", role: "alert" });
+  yer.before(h("section", { id: "eski-oda", sinif: "panel", style: "margin-bottom:12px" }, h("h2", null, "Eski odan"),
+    h("p", null, h("b", null, v.ad), ` · ${v.halk} kişi`, v.sef ? " · şef sensin" : ""),
+    h("button", { disabled: v.dolu && !v.sef, onclick: async () => { const x = await gonder("/api/oda/geri"); if (!x.ok) hata.textContent = x.veri?.hata ?? "Dönülemedi."; else await basla(); } }, v.sef ? "Odama dön (şef olarak)" : "Eski odama dön"), hata));
 }
 
 // ---------- oda: tam ekran oyun ----------

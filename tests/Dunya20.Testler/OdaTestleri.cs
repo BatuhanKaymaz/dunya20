@@ -175,9 +175,19 @@ public class OdaTestleri(Uygulama uyg)
         Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/oda/ayril")).StatusCode);   // başkaları varken şef ayrılamaz
         Assert.Equal(HttpStatusCode.OK, (await uye.Gonder("/api/oda/ayril")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await uye.GetAsync("/api/oda")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/oda/ayril")).StatusCode);        // yalnızken oda kapanır
+        Assert.False((await (await uye.GetAsync("/api/oda/eski")).Json()).GetProperty("sef").GetBoolean());   // ayrılan, ana ekranda eski odasını görür
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/oda/ayril")).StatusCode);        // yalnızken de oda silinmez
+        Assert.True((await (await sef.GetAsync("/api/oda/eski")).Json()).GetProperty("sef").GetBoolean());
+        var (yeni, _, _) = await Yardim.Uye(uyg);
+        Assert.Equal(HttpStatusCode.Conflict, (await yeni.Gonder("/api/oda/katil", new { kod })).StatusCode);   // şefi odada olmayan odaya katılınmaz (oda ekranı şefsiz çalışmaz)
+        Assert.Equal(HttpStatusCode.Conflict, (await uye.Gonder("/api/oda/geri")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/oda/geri")).StatusCode);         // şef, şef olarak geri döner
+        Assert.True((await (await sef.GetAsync("/api/oda")).Json()).GetProperty("benSef").GetBoolean());
+        Assert.Equal(HttpStatusCode.NotFound, (await sef.GetAsync("/api/oda/eski")).StatusCode);   // odadayken eski oda gösterilmez
+        Assert.Equal(HttpStatusCode.OK, (await uye.Gonder("/api/oda/geri")).StatusCode);         // üye de geri dönebilir
+        Assert.False((await (await uye.GetAsync("/api/oda")).Json()).GetProperty("benSef").GetBoolean());
         var (c, _, _) = await Yardim.Uye(uyg);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.Gonder("/api/oda/katil", new { kod })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.Gonder("/api/oda/geri")).StatusCode);      // hiç odası olmayanın dönecek yeri yok
     }
 
     [Fact]

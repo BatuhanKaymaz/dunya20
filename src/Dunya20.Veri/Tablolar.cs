@@ -150,6 +150,8 @@ public class Oyuncu
     public string Durum { get; set; } = "yasiyor";
     public bool Susturuldu { get; set; }
     public DateTimeOffset? OdayaKatilma { get; set; }
+    /// <summary>Son ayrıldığı oda (ana ekranda "eski odan" olarak gösterilir); bir odaya girince temizlenir.</summary>
+    public int? SonOdaId { get; set; }
     public DateTimeOffset? MeslekDegisimi { get; set; }
     /// <summary>Mesleğin ustalık puanı; meslek değişince ya da odadan çıkınca sıfırlanır.</summary>
     public int Ustalik { get; set; }

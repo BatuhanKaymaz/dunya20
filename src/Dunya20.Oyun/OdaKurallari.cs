@@ -38,7 +38,7 @@ public sealed class OdaKurallari(DunyaDb db)
         for (var deneme = 0; deneme < 5 && await db.Odalar.AnyAsync(x => x.DavetKodu == oda.DavetKodu); deneme++) oda.DavetKodu = YeniKod();
         db.Odalar.Add(oda);
         await db.SaveChangesAsync();
-        o.OdaId = oda.Id; o.OdayaKatilma = DateTimeOffset.UtcNow; o.Meslek = Meslekler.Sef;
+        o.OdaId = oda.Id; o.OdayaKatilma = DateTimeOffset.UtcNow; o.Meslek = Meslekler.Sef; o.SonOdaId = null;
         Yaz(oda.Id, $"{await Ad(kim)} kabileyi kurdu.");
         await db.SaveChangesAsync();
         await tx.CommitAsync();
@@ -56,7 +56,8 @@ public sealed class OdaKurallari(DunyaDb db)
         await KilitleOda(oda.Id);
         if (!await db.Odalar.AnyAsync(x => x.Id == oda.Id && x.DavetKodu == oda.DavetKodu)) return Sonuc.Hatali(404, "Davet kodu geçersiz.");
         if (await db.Oyuncular.CountAsync(x => x.OdaId == oda.Id) >= Sinir) return Sonuc.Hatali(409, "Oda dolu.");
-        o.OdaId = oda.Id; o.OdayaKatilma = DateTimeOffset.UtcNow; o.Meslek = Meslekler.Cirak; o.Susturuldu = false; o.Ustalik = 0;
+        if (!await db.Oyuncular.AnyAsync(x => x.Id == oda.SefId && x.OdaId == oda.Id)) return Sonuc.Hatali(409, "Bu odanın şefi şu an odada değil; şef dönünce katılabilirsin.");
+        o.OdaId = oda.Id; o.OdayaKatilma = DateTimeOffset.UtcNow; o.Meslek = Meslekler.Cirak; o.Susturuldu = false; o.Ustalik = 0; o.SonOdaId = null;
         // her yeni kişi kendi payını getirir: kişi başı 25 yiyecek, 10 odun, 1 barınak
         await db.Database.ExecuteSqlAsync($"""UPDATE "Odalar" SET "Yiyecek" = "Yiyecek" + 25, "Odun" = "Odun" + 10, "Barinak" = "Barinak" + 1 WHERE "Id" = {oda.Id}""");
         Yaz(oda.Id, $"{await Ad(kim)} kabileye katıldı.");
@@ -73,15 +74,42 @@ public sealed class OdaKurallari(DunyaDb db)
         if (o.OdaId is not { } odaId) return Sonuc.Hatali(404, "Bir odada değilsin.");
         await KilitleOda(odaId);
         var oda = await db.Odalar.SingleAsync(x => x.Id == odaId);
-        if (oda.SefId == kim)
-        {
-            if (await db.Oyuncular.AnyAsync(x => x.OdaId == odaId && x.Id != kim)) return Sonuc.Hatali(409, "Önce şefliği devret.");
-            db.Kronikler.RemoveRange(db.Kronikler.Where(k => k.OdaId == odaId));
-            db.Odalar.Remove(oda);
-        }
-        else Yaz(odaId, $"{await Ad(kim)} kabileden ayrıldı.");
+        if (oda.SefId == kim && await db.Oyuncular.AnyAsync(x => x.OdaId == odaId && x.Id != kim)) return Sonuc.Hatali(409, "Önce şefliği devret.");
+        if (oda.SefId != kim) Yaz(odaId, $"{await Ad(kim)} kabileden ayrıldı.");              // yalnız şef ayrılırsa oda silinmez; şef geri dönebilir
         await db.Gorevler.Where(g => g.OyuncuId == kim && !g.Toplandi).ExecuteDeleteAsync();      // açık görev eski odaya ödül yazamasın
-        o.OdaId = null; o.Meslek = Meslekler.Cirak; o.Susturuldu = false; o.Ustalik = 0;
+        o.SonOdaId = odaId; o.OdaId = null; o.Meslek = Meslekler.Cirak; o.Susturuldu = false; o.Ustalik = 0;
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    /// <summary>Odadan ayrılan oyuncunun ana ekranda göreceği "eski oda" (oda hâlâ varsa).</summary>
+    public async Task<object?> EskiOdaAsync(Guid kim)
+    {
+        var o = await db.Oyuncular.AsNoTracking().SingleAsync(x => x.Id == kim);
+        if (o.OdaId is not null || o.SonOdaId is not { } id) return null;
+        var oda = await db.Odalar.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
+        if (oda is null) return null;
+        var halk = await db.Oyuncular.CountAsync(x => x.OdaId == id);
+        return new { ad = oda.Ad, sef = oda.SefId == kim, halk, dolu = halk >= Sinir };
+    }
+
+    /// <summary>Eski odaya döner: odanın şefiyse yeniden şef olur, değilse çırak olarak katılır (kaynak payı yeniden eklenmez).</summary>
+    public async Task<Sonuc> GeriDonAsync(Guid kim)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await KilitleOyuncu(kim);
+        var o = await db.Oyuncular.SingleAsync(x => x.Id == kim);
+        if (o.OdaId is not null) return Sonuc.Hatali(409, "Zaten bir odadasın.");
+        if (o.SonOdaId is not { } id) return Sonuc.Hatali(404, "Dönülecek bir eski oda yok.");
+        await KilitleOda(id);
+        var oda = await db.Odalar.SingleOrDefaultAsync(x => x.Id == id);
+        if (oda is null) { o.SonOdaId = null; await db.SaveChangesAsync(); await tx.CommitAsync(); return Sonuc.Hatali(404, "Eski oda artık yok."); }
+        var sef = oda.SefId == kim;
+        if (!sef && await db.Oyuncular.CountAsync(x => x.OdaId == id) >= Sinir) return Sonuc.Hatali(409, "Oda dolu.");
+        if (!sef && !await db.Oyuncular.AnyAsync(x => x.Id == oda.SefId && x.OdaId == id)) return Sonuc.Hatali(409, "Odanın şefi şu an odada değil; şef dönünce geri dönebilirsin.");
+        o.OdaId = id; o.OdayaKatilma = DateTimeOffset.UtcNow; o.Meslek = sef ? Meslekler.Sef : Meslekler.Cirak; o.Susturuldu = false; o.Ustalik = 0; o.SonOdaId = null;
+        Yaz(id, $"{await Ad(kim)} kabileye geri döndü.");
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Sonuc.Ok;

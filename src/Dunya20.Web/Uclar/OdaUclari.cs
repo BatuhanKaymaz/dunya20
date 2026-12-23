@@ -31,6 +31,9 @@ public static class OdaUclari
             if (s.Tamam) { await t.KoparAsync(kim); if (odaId is { } id) await ses.CikarAsync(id, kim); }
             return Cevap(s);
         });
+        g.MapGet("/oda/eski", async (HttpContext h, OdaKurallari o) =>
+            await o.EskiOdaAsync(Kim(h)) is { } e ? Results.Ok(e) : Results.Json(new { hata = "Eski oda yok." }, statusCode: 404));
+        g.MapPost("/oda/geri", async (HttpContext h, OdaKurallari o) => Cevap(await o.GeriDonAsync(Kim(h))));
         g.MapGet("/mesajlar", async (HttpContext h, SohbetKurallari k) =>
             await k.SonMesajlarAsync(Kim(h)) is { } l ? Results.Ok(l) : Results.Json(new { hata = "Bir odada değilsin." }, statusCode: 404));
         g.MapGet("/oda", async (HttpContext h, OdaKurallari o) =>

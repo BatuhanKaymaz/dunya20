@@ -563,6 +563,9 @@ namespace Dunya20.Veri.Migrations
                     b.Property<DateTimeOffset?>("OdayaKatilma")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("SonOdaId")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("Susturuldu")
                         .HasColumnType("boolean");
 
