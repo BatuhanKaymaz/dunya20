@@ -49,7 +49,7 @@ public static class HesapUclari
         return Results.Ok(new { kurtarmaKodu = kod });
     }
 
-    static async Task<IResult> Giris(GirisIstegi i, UserManager<Kullanici> um, SignInManager<Kullanici> sm, YoneticiKurallari yk)
+    static async Task<IResult> Giris(GirisIstegi i, UserManager<Kullanici> um, SignInManager<Kullanici> sm, YoneticiKurallari yk, SohbetBaglantilari baglantilar, ISesYonetimi ses, DunyaDb db)
     {
         // kullanıcı adı ya da e-posta ile giriş (kullanıcı adında @ olamaz)
         var k = (i.Sifre ?? "").Length > 128 ? null
@@ -61,7 +61,10 @@ public static class HesapUclari
         if (!r.Succeeded) return Results.Json(new { hata = "Kullanıcı adı ya da şifre yanlış." }, statusCode: 401);
         if (yk.AktifEngel(k))                                                       // şifre doğru: engel bilgisi yalnızca hesabın sahibine söylenir
             return Results.Json(new { hata = $"Hesabın engellendi: {k.EngelSebebi}." + (k.EngelBitis is { } b ? $" Engel {b:dd.MM.yyyy HH:mm} (UTC) tarihinde kalkar." : " Engel süresiz.") }, statusCode: 403);
+        await um.UpdateSecurityStampAsync(k);                                      // tek oturum: aynı hesapla açık diğer oturumlar düşer (sonraki isteklerinde giriş ekranına döner)
         await sm.SignInAsync(k, isPersistent: true);
+        await baglantilar.KoparAsync(k.Id);                                         // eski oturumun sohbet bağlantısı kesilir
+        if (await db.Oyuncular.Where(x => x.Id == k.Id).Select(x => x.OdaId).SingleOrDefaultAsync() is { } odaId) await ses.CikarAsync(odaId, k.Id);   // ve sesli odadan düşer
         return Results.Ok();
     }
 

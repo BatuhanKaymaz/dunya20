@@ -7,6 +7,17 @@ namespace Dunya20.Testler;
 public class HesapTestleri(Uygulama uyg)
 {
     [Fact]
+    public async Task Ayni_hesaba_ikinci_giris_oncekini_dusurur_tek_oturum()
+    {
+        var (c1, ad, _) = await Yardim.Uye(uyg);
+        Assert.Equal(HttpStatusCode.OK, (await c1.GetAsync("/api/ben")).StatusCode);
+        var c2 = uyg.Istemci();
+        Assert.Equal(HttpStatusCode.OK, (await c2.Gonder("/api/giris", new { kullanici = ad, sifre = Yardim.Sifre })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await c1.GetAsync("/api/ben")).StatusCode);   // ilk oturum düştü
+        Assert.Equal(HttpStatusCode.OK, (await c2.GetAsync("/api/ben")).StatusCode);            // yeni oturum çalışır
+    }
+
+    [Fact]
     public async Task Kayit_sonra_giris_sonra_ben()
     {
         var (c, ad, kod) = await Yardim.Uye(uyg);

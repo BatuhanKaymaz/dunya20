@@ -51,6 +51,7 @@ function sayfa(...icerik: Node[]) { kok.replaceChildren(ust(), h("main", null, d
 
 // ---------- giriş, kayıt, şifre sıfırlama ----------
 let sekme: "giris" | "kayit" | "sifirla" = "giris";
+let oturumNotu: string | null = null;   // başka yerden girişle oturum düşünce giriş ekranında gösterilir
 let kurtarma: string | null = null;
 
 /** Bağlantıdaki ?eposta=dogrula ya da ?sifirla=eposta parametrelerini işler. */
@@ -116,7 +117,7 @@ function girisSayfasi() {
       }, alan("Kayıtlı e-posta adresin", "eposta", "email", { autocomplete: "email", maxlength: "120" }), h("button", null, "Sıfırlama bağlantısı gönder")), mesaj,
       h("h2", null, "Kurtarma koduyla sıfırla"));
   })();
-  sayfa(h("section", { sinif: "panel dar" }, h("h1", null, "Kabileye katıl"),
+  sayfa(h("section", { sinif: "panel dar" }, h("h1", null, "Kabileye katıl"), oturumNotu ? h("p", { sinif: "bilgi", role: "status" }, oturumNotu) : null,
     h("div", { sinif: "sekmeler", role: "tablist" }, ad("giris", "Giriş"), ad("kayit", "Kayıt"), ad("sifirla", "Şifremi unuttum")), epostaIste, form,
     sekme === "sifirla" && h("p", { sinif: "not" }, "Eski hesaplarda e-posta yoksa: kayıtta gösterilen kurtarma kodunu yaz.")));
 }
@@ -172,6 +173,10 @@ function anaSayfaCiz(o: Oda) {
 
 async function odayiYenile(zorla = false) {
   const [r, kr] = await Promise.all([al<Oda>("/api/oda"), al<Koy>("/api/koy")]);
+  if (r.durum === 401 && kimlik) {                                   // aynı hesapla başka yerden giriş yapıldı (ya da oturum bitti)
+    oturumNotu = "Hesabına başka bir yerden giriş yapıldı, bu oturum kapatıldı. Yeniden giriş yapabilirsin.";
+    kimlik = null; sonOda = ""; anaSayfada = false; ekranKapat(); await sohbet.durdur(); ses.durdur(); return ciz();
+  }
   if (r.durum === 404) { sonOda = ""; ekranKapat(); await sohbet.durdur(); ses.durdur(); return odaSecimi(); }
   if (!r.ok) return;
   if (anaSayfada) return anaSayfaCiz(r.veri);
@@ -192,6 +197,7 @@ function ekranKapat() { ekran = null; document.body.classList.remove("oyunda"); 
 async function basla() {
   const b = await al("/api/ben");
   if (!b.ok) { kimlik = null; return ciz(); }
+  oturumNotu = null;
   kimlik = { kullanici: b.veri.kullanici, tercih: b.veri.tercih, yonetici: !!b.veri.yonetici, eposta: b.veri.eposta ?? null, epostaDogrulandi: !!b.veri.epostaDogrulandi };
   ciz();
 }
