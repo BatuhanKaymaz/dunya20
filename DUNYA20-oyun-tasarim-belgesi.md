@@ -684,7 +684,7 @@ Prototip eski sürümü gösterir: köy haritası, meslek verme ve görevler hen
 Bu belge v1.3'te yazıldı. Sonradan eklenen ve burada başka türlü anlatılmış olabilecek kurallar:
 
 - **Giriş/kayıt:** kullanıcı adı + e-posta (zorunlu, doğrulamalı) + şifre, 13+ onayı. Google/Instagram girişi yok. E-postayla giriş, şifre sıfırlama, e-posta/şifre değiştirme ekranı var.
-- **Çağ atlama tarihsizdir:** koşullar sağlanınca çağ hemen atlar; ekranda gün/saat gösterilmez. Koşullar: gelişim, keşifler, üretim hedefi, katılım, gelişim eylemi, moral, savaş kaybı sınırı; 1. çağ geçişinden itibaren ticaret + ittifak (komşu kabile varsa), Demir Çağı'ndan itibaren savaş/ordu.
+- **Çağ atlama tarihsizdir:** koşullar sağlanınca çağ hemen atlar; ekranda gün/saat gösterilmez. Sayaçlar (üretim, görev katılımı, gelişim eylemi, ticaret, savaş) yıl sonunda sıfırlanmaz; yalnızca yeni çağa geçince sıfırlanır (o çağın işi). Savaş kaybı çağı engellemez (yenilgi zaten gelişim puanını düşürür). Koşullar: gelişim, keşifler, üretim hedefi, katılım, gelişim eylemi, moral, savaş kaybı sınırı; 1. çağ geçişinden itibaren ticaret + ittifak (komşu kabile varsa), Demir Çağı'ndan itibaren savaş/ordu.
 - **Şef:** üretim mesleği alamaz; görev çubuğu yoktur. Diplomasi, toplantı/oylama ve ekip görevi paneliyle yönetir. Üyeler şefe **güvensizlik önergesi** verebilir; şef seçimi (aday olma, oylama) vardır ve her 3 yılda bir dönem seçimi yapılır.
 - **Binalar:** halk oylamasıyla seçilir, inşaatçı emriyle yapılır; sur ilk çağdan itibaren vardır ve çağa göre 8 ayrı stile sahiptir; binalara çağa göre taş temel, fener, sütun, cam panel eklenir.
 - **Mesleklerde ustalık** (seviye → unvan/yeni görev), **mini oyunlar** (her meslek için; 3 motor: nişan, ritim, toplama; skor en çok %25 bonus).

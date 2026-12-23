@@ -731,7 +731,6 @@ public class GorevTestleri(Uygulama uyg)
     [InlineData("gelisim", "gelişim eylemi")]
     [InlineData("takas", "ticaret")]
     [InlineData("ittifak", "ittifak")]
-    [InlineData("savaskaybi", "savaş kaybı")]
     [InlineData("moral", "moral")]
     public async Task Tek_bir_kosul_eksikse_cag_atlanmaz_ve_kronikte_yazar(string bozulan, string beklenenMetin)
     {
@@ -740,7 +739,7 @@ public class GorevTestleri(Uygulama uyg)
         await u2.Gonder("/api/oda", new { ad = "Komşu " + u2ad });
         await Duzenle(odaId, o => { o.Kesifler = ["mizrak", "comlek", "evcil", "tarim"]; o.GelisimPuani = 400; });
         await CagHazirla(odaId);
-        await Duzenle(odaId, o => { switch (bozulan) { case "gelisim": o.YilGelisimEylemi = 0; break; case "takas": o.YilTakas = 0; break; case "savaskaybi": o.YilSavasKaybi = 2; break; case "moral": o.Moral = 20; o.Yiyecek = 500; o.Odun = 500; break; } });
+        await Duzenle(odaId, o => { switch (bozulan) { case "gelisim": o.YilGelisimEylemi = 0; break; case "takas": o.YilTakas = 0; break; case "moral": o.Moral = 20; o.Yiyecek = 500; o.Odun = 500; break; } });
         if (bozulan == "ittifak") using (var k2 = uyg.Services.CreateScope()) { var d2 = k2.ServiceProvider.GetRequiredService<DunyaDb>(); d2.Ittifaklar.RemoveRange(d2.Ittifaklar.Where(x => x.OdaA == odaId || x.OdaB == odaId)); await d2.SaveChangesAsync(); }
         if (bozulan == "katilim") using (var k = uyg.Services.CreateScope()) { var db = k.ServiceProvider.GetRequiredService<DunyaDb>(); foreach (var p in await db.Oyuncular.Where(x => x.OdaId == odaId).ToListAsync()) p.YilGorev = 0; await db.SaveChangesAsync(); }
         await Koyum(c); uyg.Saat.Advance(TimeSpan.FromHours(170));

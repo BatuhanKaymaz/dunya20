@@ -15,7 +15,7 @@ export type Koy = {
   cagHedefi: { sonraki: { kod: string; ad: string } | null; hazir: boolean; gelisim?: { mevcut: number; hedef: number }; kesifler?: { kod: string; ad: string; yapildi: boolean }[]; uretim?: { mevcut: number; hedef: number };
     katilim?: { mevcut: number; hedef: number; kisiBasiGorev: number }; gelisimEylemi?: { mevcut: number; hedef: number }; ticaret?: { mevcut: number; hedef: number; gerekli: boolean };
     ittifak?: { var: boolean; gerekli: boolean }; savasOrdu?: { savas: number; ordu: number; orduHedef: number; gerekli: boolean }
-    savasKaybi?: { mevcut: number; enCok: number }; moral?: { mevcut: number; enAz: number }; bekleme?: { var: boolean } };
+    moral?: { mevcut: number; enAz: number }; bekleme?: { var: boolean } };
   olasiliklar: { yil: number; ad: string; olasilik: number }[];
   cagrilar: { tur: string; mesaj: string }[];
   katki: { ad: string; sayi: number }[];
@@ -52,13 +52,12 @@ export function cagHedefiKutusu(k: Koy): HTMLElement | null {
     h("ul", { sinif: "liste" },
       sat(c.gelisim!.mevcut >= c.gelisim!.hedef, `Gelişim: ${c.gelisim!.mevcut} / ${c.gelisim!.hedef}`),
       ...c.kesifler!.map((x) => sat(x.yapildi, `Keşif: ${x.ad}`)),
-      sat(c.uretim!.mevcut >= c.uretim!.hedef, `Bu yılki üretim: ${Math.floor(c.uretim!.mevcut)} / ${Math.floor(c.uretim!.hedef)} (görev yaptıkça artar)`),
-      sat(c.katilim!.mevcut >= c.katilim!.hedef, `Görev katılımı: ${c.katilim!.mevcut} / ${c.katilim!.hedef} kişi, kişi başı yılda en az ${c.katilim!.kisiBasiGorev} görev`),
+      sat(c.uretim!.mevcut >= c.uretim!.hedef, `Üretim: ${Math.floor(c.uretim!.mevcut)} / ${Math.floor(c.uretim!.hedef)} (görev yaptıkça artar)`),
+      sat(c.katilim!.mevcut >= c.katilim!.hedef, `Görev katılımı: ${c.katilim!.mevcut} / ${c.katilim!.hedef} kişi, kişi başı en az ${c.katilim!.kisiBasiGorev} görev`),
       sat(c.gelisimEylemi!.mevcut >= c.gelisimEylemi!.hedef, `Gelişim: bina yükseltme ya da keşif ${c.gelisimEylemi!.mevcut} / ${c.gelisimEylemi!.hedef}`),
       c.ticaret?.gerekli ? sat(c.ticaret.mevcut >= c.ticaret.hedef, `Ticaret: komşu kabileyle takas ${c.ticaret.mevcut} / ${c.ticaret.hedef}`) : null,
       c.ittifak?.gerekli ? sat(c.ittifak.var, "İttifak: bir komşu kabileyle aktif ittifak") : null,
       c.savasOrdu?.gerekli ? sat(c.savasOrdu.savas >= 1 || c.savasOrdu.ordu >= c.savasOrdu.orduHedef, `Savaş ya da ordu: ${c.savasOrdu.savas} savaş, ordu gücü ${Math.floor(c.savasOrdu.ordu)} / ${c.savasOrdu.orduHedef}`) : null,
-      sat(c.savasKaybi!.mevcut <= c.savasKaybi!.enCok, `Savaş kaybı: ${c.savasKaybi!.mevcut} (en çok ${c.savasKaybi!.enCok})`),
       sat(c.moral!.mevcut >= c.moral!.enAz, `Moral: ${Math.round(c.moral!.mevcut)} (en az ${c.moral!.enAz})`),
       c.bekleme?.var ? sat(false, "Yeni çağa alışma: kısa bir bekleme") : null),
     h("p", { sinif: "not" }, "Koşulların hepsi sağlandığı anda çağ kendiliğinden atlanır; belirli bir gün ya da saat yoktur."));
