@@ -3,12 +3,22 @@ services:
   - type: web
     name: dunya20
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
       - key: ConnectionStrings__Postgres
+        sync: false
+      - key: Eposta__Sunucu
+        value: smtp-relay.brevo.com
+      - key: Eposta__Port
+        value: "587"
+      - key: Eposta__Kullanici
+        sync: false
+      - key: Eposta__Sifre
+        sync: false
+      - key: Eposta__Gonderen
         sync: false
       - key: Yonetici__Adlar__0
         sync: false
