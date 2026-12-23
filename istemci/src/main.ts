@@ -4,6 +4,7 @@ import { avatar } from "./gorunum";
 import { geriSayim, type Koy } from "./gorevler";
 import { h } from "./h";
 import { OdaEkrani } from "./odaekrani";
+import { rehberHazirla, rehberKaldir } from "./rehber";
 import { Ses } from "./ses";
 import { Sohbet } from "./sohbet";
 import { duyuruBaslat, yoneticiSayfasi } from "./yonetim";
@@ -166,8 +167,9 @@ async function basla() {
 }
 function ciz() {
   if (epostaIslemi) return epostaIslemSayfasi();
-  if (!kimlik) return girisSayfasi();
+  if (!kimlik) { rehberKaldir(); return girisSayfasi(); }
   if (kurtarma) return kurtarmaSayfasi();
+  rehberHazirla(kimlik.kullanici);
   if (yoneticiAcik && kimlik.yonetici) { sonOda = ""; return sayfa(yoneticiSayfasi(() => { yoneticiAcik = false; ciz(); })); }
   sonOda = ""; odayiYenile(true);
 }
