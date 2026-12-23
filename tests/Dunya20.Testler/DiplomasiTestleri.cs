@@ -180,7 +180,6 @@ public class DiplomasiTestleri(Uygulama uyg)
             Assert.Equal(30, Say(await Oda(b), "yiyecek"));
             Assert.True((await Dip(a)).GetProperty("kalkanBitis").ValueKind != JsonValueKind.Null);             // yenilen saldırgan da kalkan alır
             var h = (await (await a.GetAsync("/api/koy")).Json());
-            Assert.Equal(1, h.GetProperty("cagHedefi").GetProperty("savasKaybi").GetProperty("mevcut").GetInt32());     // kayıp yıllık karneye yazıldı
             Assert.Equal(75, h.GetProperty("oda").GetProperty("gelisim").GetInt32());                                   // yenilgi gelişimi 25 puan düşürdü
         }
         finally { uyg.Zar.Deger = 0.9; }

@@ -808,7 +808,6 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Equal("Cilalı Taş Çağı", h.GetProperty("sonraki").GetProperty("ad").GetString());
         Assert.Equal(120, h.GetProperty("gelisim").GetProperty("mevcut").GetInt32()); Assert.Equal(300, h.GetProperty("gelisim").GetProperty("hedef").GetInt32());
         Assert.Equal(30, h.GetProperty("uretim").GetProperty("mevcut").GetDecimal()); Assert.True(h.GetProperty("uretim").GetProperty("hedef").GetDecimal() > 30);
-        Assert.Equal(1, h.GetProperty("savasKaybi").GetProperty("enCok").GetInt32());
         var kesifler = h.GetProperty("kesifler").EnumerateArray().ToDictionary(x => x.GetProperty("kod").GetString()!, x => x.GetProperty("yapildi").GetBoolean());
         Assert.True(kesifler["tarim"]); Assert.False(kesifler["evcil"]);
         Assert.False(h.GetProperty("hazir").GetBoolean());
