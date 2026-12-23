@@ -212,3 +212,4 @@ button,a,select,input,summary{touch-action:manipulation}
   .cekmece{height:62vh;height:62dvh}
   .rehber-kutu{max-height:86vh;max-height:86dvh}
 }
+@media(max-width:760px){.cekmece{background:linear-gradient(var(--hud),var(--hud)),#0b0d26}}   /* mobilde panel arkasındaki kartlar yazıların arasından görünmesin */
