@@ -15,3 +15,6 @@ src/Dunya20.Web/wwwroot/*
 
 appsettings.Local.json
 eposta-kutusu/
+
+# test hesapları (şifre içerir)
+tools/hesaplar.txt
