@@ -37,7 +37,6 @@ async function cikisYap() { await gonder("/api/cikis"); anaSayfada = false; kiml
 function ust(): HTMLElement {
   return h("header", null, h("span", { sinif: "marka" }, "DÜNYA ", h("b", null, "2.0")),
     kimlik && h("span", { sinif: "kim" }, avatar(kimlik.kullanici, 32), "@" + kimlik.kullanici),
-    kimlik?.yonetici && h("button", { sinif: "ikincil kucuk", onclick: () => { yoneticiAcik = !yoneticiAcik; ekranKapat(); ciz(); } }, yoneticiAcik ? "Oyuna dön" : "🛠 Yönetici"),
     kimlik && h("button", { sinif: "ikincil kucuk", onclick: () => void cikisYap() }, "Çıkış"));
 }
 /** E-posta doğrulanmamışsa üstte hatırlatma ve "tekrar gönder" düğmesi. */
@@ -206,10 +205,10 @@ function ciz() {
   if (!kimlik) { rehberKaldir(); return girisSayfasi(); }
   if (kurtarma) return kurtarmaSayfasi();
   rehberHazirla(kimlik.kullanici);
-  if (yoneticiAcik && kimlik.yonetici) { sonOda = ""; return sayfa(yoneticiSayfasi(() => { yoneticiAcik = false; ciz(); })); }
+  if (kimlik.yonetici) { sonOda = ""; return sayfa(yoneticiSayfasi(null)); }                     // yönetici hesabı oyuna girmez: yalnızca yönetim sayfası
   sonOda = ""; odayiYenile(true);
 }
-setInterval(() => { if (kimlik && !kurtarma && !document.hidden) odayiYenile(); }, 5000);
+setInterval(() => { if (kimlik && !kimlik.yonetici && !kurtarma && !document.hidden) odayiYenile(); }, 5000);
 setInterval(geriSayim, 1000);
 duyuruBaslat();
 basla();

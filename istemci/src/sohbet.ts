@@ -16,6 +16,8 @@ export class Sohbet {
   private genelListe = h("ul", { sinif: "mesajlar", "aria-live": "polite" });
   readonly okunmamis = { kabile: 0, genel: 0 };
   okunmamisDegisti: () => void = () => {};
+  /** Yöneticinin canlı mesajı (bildirim) geldiğinde çağrılır. */
+  yoneticiMesaji: (metin: string) => void = () => {};
   private hata = h("p", { sinif: "hata", role: "alert" });
   private genelHata = h("p", { sinif: "hata", role: "alert" });
   private genelGirdi = h("input", { name: "metin", maxlength: "500", autocomplete: "off", placeholder: "Herkese yaz…", "aria-label": "Genel sohbet mesajı", required: true });
@@ -91,6 +93,7 @@ export class Sohbet {
       (s === "genel" ? this.genelListe : this.liste).prepend(this.satir(m));                                  // en yeni üstte; liste ters sıralı gösterilir
       if (m.ad !== this.kimlik) { this.okunmamis[s]++; this.okunmamisDegisti(); }
     });
+    b.on("YoneticiMesaji", (m: string) => this.yoneticiMesaji(m));
     b.on("Atildin", () => { this.durdur(); this.atildi(); });
     b.onreconnected(() => this.gecmis());                               // bağlantı koptuysa eksikleri çek
     this.baglanti = b;

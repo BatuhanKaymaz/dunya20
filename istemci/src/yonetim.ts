@@ -42,7 +42,24 @@ type Sikayet = { id: number; kimden: string; hedef: string; neden: string; zaman
 type Engelli = { ad: string; sebep: string | null; bitis: string | null };
 
 /** Site yöneticisi sayfası: duyuru, şikâyetler, engelliler. */
-export function yoneticiSayfasi(geri: () => void): HTMLElement {
+/** Canlı bildirim: herkese, bir kabileye ya da tek oyuncuya; zil listesine yazılır, oyunda olanlara anında düşer. */
+function bildirimKutusu(): HTMLElement {
+  const kime = h("select", { "aria-label": "Kime" }, h("option", { value: "herkes" }, "Herkese"), h("option", { value: "kabile" }, "Bir kabileye"), h("option", { value: "oyuncu" }, "Tek oyuncuya"));
+  const ad = h("input", { type: "text", maxlength: "40", placeholder: "Kabile adı ya da oyuncu adı", "aria-label": "Hedef adı" });
+  const metin = h("textarea", { rows: "2", maxlength: "190", placeholder: "Mesaj (en çok 190 karakter)", "aria-label": "Mesaj" });
+  const sonuc = h("p", { sinif: "bilgi", role: "status" }), hata = h("p", { sinif: "hata", role: "alert" });
+  const guncelle = () => { ad.hidden = (kime as HTMLSelectElement).value === "herkes"; };
+  kime.addEventListener("change", guncelle); guncelle();
+  return h("section", { sinif: "panel" }, h("h2", null, "📣 Canlı bildirim gönder"), h("p", { sinif: "not" }, "Mesaj oyuncuların zil listesine yazılır; oyunda olanlara anında bildirim olarak düşer."),
+    kime, ad, metin, hata, sonuc, h("div", { sinif: "sefsatir" }, h("button", { sinif: "kucuk", onclick: async () => {
+      hata.textContent = ""; sonuc.textContent = "";
+      const r = await gonder("/api/yonetici/bildirim", { kime: (kime as HTMLSelectElement).value, ad: (ad as HTMLInputElement).value, metin: (metin as HTMLTextAreaElement).value });
+      if (!r.ok) { hata.textContent = r.veri?.hata ?? "Gönderilemedi."; return; }
+      sonuc.textContent = `${r.veri.gonderilen} kişiye gönderildi.`; (metin as HTMLTextAreaElement).value = "";
+    } }, "Gönder")));
+}
+
+export function yoneticiSayfasi(geri: (() => void) | null): HTMLElement {
   const hata = h("p", { sinif: "hata", role: "alert" });
   const govde = h("div", { style: "display:grid;gap:16px" });
   const islem = async (yol: string, veri: unknown) => { const r = await gonder(yol, veri); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yukle(); };
@@ -63,11 +80,12 @@ export function yoneticiSayfasi(geri: () => void): HTMLElement {
     govde.replaceChildren(
       h("section", { sinif: "panel" }, h("h2", null, "Site duyurusu"), h("p", { sinif: "not" }, "Tüm oyunculara üstte görünür. Boş bırakıp kaydedersen kalkar."), duyuru,
         h("div", { sinif: "sefsatir" }, h("button", { sinif: "kucuk", onclick: () => islem("/api/yonetici/duyuru", { metin: duyuru.value }) }, "Kaydet"))),
+      bildirimKutusu(),
       h("section", { sinif: "panel" }, h("h2", null, `Açık şikâyetler (${sikayetler.length})`), sikayetler.length ? h("ul", { sinif: "liste" }, ...sikayetler) : h("p", { sinif: "not" }, "Açık şikâyet yok.")),
       h("section", { sinif: "panel" }, h("h2", null, "Engelli hesaplar"), (e.veri ?? []).length ? h("ul", { sinif: "liste" }, ...(e.veri ?? []).map((x) => h("li", null,
         h("span", { sinif: "kim" }, `@${x.ad}`, h("small", { sinif: "not" }, ` ${x.sebep ?? ""} · ${x.bitis ? "bitiş: " + new Date(x.bitis).toLocaleString("tr-TR") : "süresiz"}`)),
         h("button", { sinif: "kucuk ikincil", onclick: () => islem("/api/yonetici/engel-kaldir", { hedef: x.ad }) }, "Engeli kaldır")))) : h("p", { sinif: "not" }, "Engelli hesap yok.")));
   }
   void yukle();
-  return h("div", { style: "display:grid;gap:16px" }, h("div", { sinif: "sefsatir" }, h("h1", null, "Yönetici paneli"), h("button", { sinif: "ikincil kucuk", onclick: geri }, "← Geri")), hata, govde);
+  return h("div", { style: "display:grid;gap:16px" }, h("div", { sinif: "sefsatir" }, h("h1", null, "Yönetici paneli"), geri ? h("button", { sinif: "ikincil kucuk", onclick: geri }, "← Geri") : null), hata, govde);
 }

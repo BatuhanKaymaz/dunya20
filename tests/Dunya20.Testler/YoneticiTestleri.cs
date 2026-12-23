@@ -14,6 +14,39 @@ public class YoneticiTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Yonetici_hesabi_oyuna_katilamaz_oda_kuramaz()
+    {
+        var y = await Yonetici();
+        Assert.Equal(HttpStatusCode.Forbidden, (await y.Gonder("/api/oda", new { ad = "Yönetici odası" })).StatusCode);
+        var (sef, _, _) = await Yardim.Uye(uyg); await sef.Gonder("/api/oda", new { ad = "Yönetici girmesin" });
+        var kod = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("davetKodu").GetString();
+        Assert.Equal(HttpStatusCode.Forbidden, (await y.Gonder("/api/oda/katil", new { kod })).StatusCode);
+    }
+
+    static async Task<string[]> Bildirimler(HttpClient c) => (await (await c.GetAsync("/api/bildirimler")).Json()).GetProperty("liste").EnumerateArray().Select(x => x.GetProperty("metin").GetString()!).ToArray();
+
+    [Fact]
+    public async Task Yonetici_canli_bildirim_gonderir_oyuncuya_kabileye_herkese_ve_sikayet_sonucu_sikayetciye_duser()
+    {
+        var y = await Yonetici();
+        var (a, aAd, _) = await Yardim.Uye(uyg); var (b, _, _) = await Yardim.Uye(uyg);
+        Assert.Equal(HttpStatusCode.Forbidden, (await a.Gonder("/api/yonetici/bildirim", new { kime = "herkes", metin = "izinsiz" })).StatusCode);   // yalnız yönetici
+        Assert.Equal(HttpStatusCode.OK, (await y.Gonder("/api/yonetici/bildirim", new { kime = "oyuncu", ad = aAd, metin = "Merhaba tek oyuncu" })).StatusCode);
+        Assert.Contains(await Bildirimler(a), m => m.Contains("Merhaba tek oyuncu"));
+        Assert.DoesNotContain(await Bildirimler(b), m => m.Contains("Merhaba tek oyuncu"));                                                          // yalnız hedefe gider
+        Assert.Equal(HttpStatusCode.OK, (await y.Gonder("/api/yonetici/bildirim", new { kime = "herkes", metin = "Bakım duyurusu herkese" })).StatusCode);
+        Assert.Contains(await Bildirimler(b), m => m.Contains("Bakım duyurusu herkese"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await y.Gonder("/api/yonetici/bildirim", new { kime = "herkes", metin = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await y.Gonder("/api/yonetici/bildirim", new { kime = "oyuncu", ad = "yok.boyle.biri", metin = "merhaba" })).StatusCode);
+        // şikâyet sonucu şikâyetçiye bildirilir
+        var (_, bAd, _) = await Yardim.Uye(uyg);
+        Assert.Equal(HttpStatusCode.OK, (await a.Gonder("/api/sikayet", new { hedef = bAd, neden = "Hakaret ya da küfür" })).StatusCode);
+        var liste = (await (await y.GetAsync("/api/yonetici/sikayetler")).Json()).EnumerateArray().First(x => x.GetProperty("hedef").GetString() == bAd);
+        Assert.Equal(HttpStatusCode.OK, (await y.Gonder("/api/yonetici/sikayet-kapat", new { id = liste.GetProperty("id").GetInt32(), karar = "Uyarıldı" })).StatusCode);
+        Assert.Contains(await Bildirimler(a), m => m.Contains("Şikâyetin incelendi") && m.Contains("Uyarıldı"));
+    }
+
+    [Fact]
     public async Task Yonetici_hesabi_ayardan_olusur_ben_yonetici_der_ad_kayit_edilemez_siradan_kullanici_giremez()
     {
         var y = await Yonetici();

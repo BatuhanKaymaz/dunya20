@@ -9,6 +9,7 @@ public record SikayetIstegi(string? Hedef, string? Neden, long? MesajId);
 public record SikayetKapatIstegi(int Id, string? Karar);
 public record EngelIstegi(string? Hedef, string? Sebep, int Saat);
 public record DuyuruIstegi(string? Metin);
+public record BildirimGonderIstegi(string? Kime, string? Ad, string? Metin);
 public record HesapSilIstegi(string? Sifre);
 
 /// <summary>Ayarlardan gelen site yöneticisi kullanıcı adları (Yonetici:Adlar). Hesapları açılışta ayarlanan şifreyle oluşturulur; bu adlar kayıt olunamaz.</summary>
@@ -65,6 +66,32 @@ public static class YoneticiUclari
             return Cevap(s);
         });
         g.MapPost("/engel-kaldir", async (EngelIstegi i, YoneticiKurallari y) => Cevap(await y.EngelKaldirAsync(i.Hedef)));
+        // canlı bildirim: herkese, bir kabileye ya da tek oyuncuya; zil listesine yazılır ve bağlı olanlara anında düşer
+        g.MapPost("/bildirim", async (BildirimGonderIstegi i, DunyaDb db, UserManager<Kullanici> um, SohbetBaglantilari t, TimeProvider saat) =>
+        {
+            var metin = (i.Metin ?? "").Trim();
+            if (metin.Length is < 2 or > 190) return Results.BadRequest(new { hata = "Mesaj 2 ile 190 karakter arasında olmalı." });
+            List<Guid>? kimler;
+            switch (i.Kime)
+            {
+                case "herkes": kimler = null; break;
+                case "oyuncu":
+                    if (await um.FindByNameAsync(KimlikKurallari.Ad(i.Ad) ?? "-") is not { } k) return Results.NotFound(new { hata = "Böyle bir oyuncu yok." });
+                    kimler = [k.Id]; break;
+                case "kabile":
+                    var ad = (i.Ad ?? "").Trim();
+                    var oda = await db.Odalar.Where(o => EF.Functions.ILike(o.Ad, ad)).Select(o => (int?)o.Id).FirstOrDefaultAsync();
+                    if (oda is null) return Results.NotFound(new { hata = "Böyle bir kabile yok." });
+                    kimler = await db.Oyuncular.Where(x => x.OdaId == oda).Select(x => x.Id).ToListAsync(); break;
+                default: return Results.BadRequest(new { hata = "Geçersiz hedef (herkes, kabile ya da oyuncu)." });
+            }
+            var hedefler = kimler ?? await db.Oyuncular.Select(x => x.Id).ToListAsync();
+            var simdi = saat.GetUtcNow();
+            foreach (var id in hedefler) Bildirimler.Ekle(db, id, "yonetici", "📣 " + metin, simdi);
+            await db.SaveChangesAsync();
+            await t.CanliAsync(kimler, "📣 " + metin);
+            return Results.Ok(new { gonderilen = hedefler.Count });
+        });
         g.MapPost("/duyuru", async (DuyuruIstegi i, YoneticiKurallari y) => Cevap(await y.DuyuruKoyAsync(i.Metin)));
     }
 }

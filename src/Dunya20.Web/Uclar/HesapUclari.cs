@@ -49,7 +49,7 @@ public static class HesapUclari
         return Results.Ok(new { kurtarmaKodu = kod });
     }
 
-    static async Task<IResult> Giris(GirisIstegi i, UserManager<Kullanici> um, SignInManager<Kullanici> sm, YoneticiKurallari yk, SohbetBaglantilari baglantilar, ISesYonetimi ses, DunyaDb db)
+    static async Task<IResult> Giris(GirisIstegi i, UserManager<Kullanici> um, SignInManager<Kullanici> sm, YoneticiKurallari yk, SohbetBaglantilari baglantilar, ISesYonetimi ses, DunyaDb db, YoneticiListesi yl, OdaKurallari odaK)
     {
         // kullanıcı adı ya da e-posta ile giriş (kullanıcı adında @ olamaz)
         var k = (i.Sifre ?? "").Length > 128 ? null
@@ -63,6 +63,7 @@ public static class HesapUclari
             return Results.Json(new { hata = $"Hesabın engellendi: {k.EngelSebebi}." + (k.EngelBitis is { } b ? $" Engel {b:dd.MM.yyyy HH:mm} (UTC) tarihinde kalkar." : " Engel süresiz.") }, statusCode: 403);
         k.OturumId = Guid.NewGuid(); await um.UpdateAsync(k);                      // tek oturum: aynı hesapla açık diğer oturumlar geçersiz olur (güvenlik damgasına dokunmadan: e-posta ve şifre sıfırlama bağlantıları bozulmaz)
         await sm.SignInWithClaimsAsync(k, isPersistent: true, [new System.Security.Claims.Claim("oturum", k.OturumId.ToString())]);
+        if (yl.Mi(k.UserName)) await odaK.AyrilAsync(k.Id);                           // yönetici hesabı oyunda kalamaz: varsa odasından çıkarılır
         await baglantilar.KoparAsync(k.Id);                                         // eski oturumun sohbet bağlantısı kesilir
         if (await db.Oyuncular.Where(x => x.Id == k.Id).Select(x => x.OdaId).SingleOrDefaultAsync() is { } odaId) await ses.CikarAsync(odaId, k.Id);   // ve sesli odadan düşer
         return Results.Ok();

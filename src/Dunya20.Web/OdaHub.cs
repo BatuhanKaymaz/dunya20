@@ -16,6 +16,10 @@ public sealed class SohbetBaglantilari(IHubContext<OdaHub> hub)
     public void Ekle(string baglanti, Guid kim, int oda) => _baglantilar[baglanti] = (kim, oda);
     public void Cikar(string baglanti) => _baglantilar.TryRemove(baglanti, out _);
 
+    /// <summary>Yönetici mesajını bağlı oyunculara anında iletir (kimler boşsa herkese).</summary>
+    public Task CanliAsync(IReadOnlyList<Guid>? kimler, string metin)
+        => kimler is null ? hub.Clients.All.SendAsync("YoneticiMesaji", metin) : hub.Clients.Users(kimler.Select(x => x.ToString()).ToList()).SendAsync("YoneticiMesaji", metin);
+
     public async Task KoparAsync(Guid kim, int? oda = null)
     {
         foreach (var (id, b) in _baglantilar.ToArray().Where(x => x.Value.kim == kim && (oda is null || x.Value.oda == oda)))

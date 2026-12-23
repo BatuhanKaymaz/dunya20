@@ -22,9 +22,11 @@ public static class OdaUclari
         var g = app.MapGroup("/api").RequireAuthorization().RequireRateLimiting("api");
         Guid Kim(HttpContext h) => Guid.Parse(h.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
 
-        g.MapPost("/oda", async (OdaKurIstegi i, HttpContext h, OdaKurallari o) => Cevap(await o.KurAsync(Kim(h), i.Ad)));
+        // yönetici hesabı oyuna katılamaz: yalnızca site yönetimi içindir
+        var yoneticiOyuna = Results.Json(new { hata = "Yönetici hesabı oyuna katılamaz; yalnızca site yönetimi içindir." }, statusCode: 403);
+        g.MapPost("/oda", async (OdaKurIstegi i, HttpContext h, OdaKurallari o, YoneticiListesi yl) => yl.Mi(h.User.Identity?.Name) ? yoneticiOyuna : Cevap(await o.KurAsync(Kim(h), i.Ad)));
         g.MapPost("/oda/meslek", async (MeslegimIstegi i, HttpContext h, OdaKurallari o) => Cevap(await o.MesleginiSecAsync(Kim(h), i.Meslek)));
-        g.MapPost("/oda/katil", async (KodIstegi i, HttpContext h, OdaKurallari o) => Cevap(await o.KatilAsync(Kim(h), i.Kod)));
+        g.MapPost("/oda/katil", async (KodIstegi i, HttpContext h, OdaKurallari o, YoneticiListesi yl) => yl.Mi(h.User.Identity?.Name) ? yoneticiOyuna : Cevap(await o.KatilAsync(Kim(h), i.Kod)));
         g.MapPost("/oda/ayril", async (HttpContext h, OdaKurallari o, SohbetBaglantilari t, ISesYonetimi ses, DunyaDb db) =>
         {
             var kim = Kim(h);
@@ -35,7 +37,7 @@ public static class OdaUclari
         });
         g.MapGet("/oda/eski", async (HttpContext h, OdaKurallari o) =>
             await o.EskiOdaAsync(Kim(h)) is { } e ? Results.Ok(e) : Results.Json(new { hata = "Eski oda yok." }, statusCode: 404));
-        g.MapPost("/oda/geri", async (HttpContext h, OdaKurallari o) => Cevap(await o.GeriDonAsync(Kim(h))));
+        g.MapPost("/oda/geri", async (HttpContext h, OdaKurallari o, YoneticiListesi yl) => yl.Mi(h.User.Identity?.Name) ? yoneticiOyuna : Cevap(await o.GeriDonAsync(Kim(h))));
         g.MapGet("/mesajlar/genel", async (HttpContext h, SohbetKurallari k) =>
             await k.SonGenelMesajlarAsync(Kim(h)) is { } l ? Results.Ok(l) : Results.Json(new { hata = "Bir odada değilsin." }, statusCode: 404));
         g.MapGet("/mesajlar", async (HttpContext h, SohbetKurallari k) =>

@@ -50,6 +50,7 @@ export class OdaEkrani {
       this.rayDugme.set(k, d); return d;
     }));
     this.sohbet.okunmamisDegisti = () => this.noktaYaz();
+    this.sohbet.yoneticiMesaji = (m) => { this.bildir(m); void this.yenile(); };   // yönetici bildirimi anında görünür, zil sayısı güncellenir
     const kapat = h("button", { sinif: "kapat", "aria-label": "Paneli kapat", onclick: () => this.ac(null) }, "✕");
     this.cekmece.append(kapat, this.icerik);
     this.kok.append(this.sahne.kok, this.ust, this.kart, this.bina, rayEl, this.cekmece);

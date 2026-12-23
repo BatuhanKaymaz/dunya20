@@ -41,6 +41,7 @@ public sealed class YoneticiKurallari(DunyaDb db, TimeProvider saat)
         if (s is null) return Sonuc.Hatali(404, "Açık şikâyet bulunamadı.");
         karar = (karar ?? "").Trim(); if (karar.Length > 200) return Sonuc.Hatali(400, "Karar en çok 200 karakter olabilir.");
         s.Acik = false; s.Karar = karar == "" ? null : karar;
+        Bildirimler.Ekle(db, s.Kimden, "yonetici", "Şikâyetin incelendi" + (karar == "" ? "." : ": " + karar) + " Teşekkürler.", saat.GetUtcNow());   // şikâyetçiye sonuç bildirilir
         await db.SaveChangesAsync();
         return Sonuc.Ok;
     }
