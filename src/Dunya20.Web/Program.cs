@@ -48,7 +48,15 @@ b.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCoo
         c.Events.OnRedirectToLogin = x => { x.Response.StatusCode = 401; return Task.CompletedTask; };
         c.Events.OnRedirectToAccessDenied = x => { x.Response.StatusCode = 403; return Task.CompletedTask; };
     }));
-b.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
+b.Services.Configure<SecurityStampValidatorOptions>(o =>
+{
+    o.ValidationInterval = TimeSpan.Zero;
+    o.OnRefreshingPrincipal = x =>                                              // kimlik her istekte yeniden kurulur; tek oturum kimliği yeni kimliğe taşınır
+    {
+        if (x.CurrentPrincipal?.FindFirst("oturum") is { } talep) x.NewPrincipal?.Identities.First().AddClaim(new Claim("oturum", talep.Value));
+        return Task.CompletedTask;
+    };
+});
 b.Services.AddSingleton<Dunya20.Web.Uclar.YoneticiListesi>();
 b.Services.AddAuthorizationBuilder().AddPolicy("Yonetici", p => p.RequireAuthenticatedUser().AddRequirements(new Dunya20.Web.YoneticiGereksinimi()));
 b.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, Dunya20.Web.YoneticiYetkisi>();
