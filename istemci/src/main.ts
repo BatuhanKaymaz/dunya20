@@ -33,7 +33,7 @@ function guvenliForm(yap: (f: FormData) => Promise<string | void>, ...icerik: No
 const alan = (etiket: string, ad: string, tur = "text", ozellik: Record<string, string> = {}) =>
   h("label", null, etiket, h("input", { name: ad, type: tur, required: true, ...ozellik }));
 
-async function cikisYap() { await gonder("/api/cikis"); kimlik = null; sonOda = ""; ekranKapat(); await sohbet.durdur(); ses.durdur(); ciz(); }
+async function cikisYap() { await gonder("/api/cikis"); anaSayfada = false; kimlik = null; sonOda = ""; ekranKapat(); await sohbet.durdur(); ses.durdur(); ciz(); }
 function ust(): HTMLElement {
   return h("header", null, h("span", { sinif: "marka" }, "DÜNYA ", h("b", null, "2.0")),
     kimlik && h("span", { sinif: "kim" }, avatar(kimlik.kullanici, 32), "@" + kimlik.kullanici),
@@ -152,18 +152,36 @@ async function eskiOdaKutusu() {
 
 // ---------- oda: tam ekran oyun ----------
 let ekran: OdaEkrani | null = null;
+let anaSayfada = false;   // odadayken ana sayfaya dönüldü (odadan ayrılmadan)
+
+/** Odadan ayrılmadan ana sayfaya dönüş: oyuncu hâlâ odanın üyesidir, istediğinde odaya döner. */
+function anaSayfaCiz(o: Oda) {
+  const imza = "ana:" + o.ad + ":" + o.uyeler.length + ":" + o.benSef;
+  if (imza === sonOda) return;
+  sonOda = imza;
+  const git = () => { anaSayfada = false; sonOda = ""; void odayiYenile(true); };
+  sayfa(h("section", { sinif: "ikili" },
+    h("div", { sinif: "panel" }, h("h2", null, "Odan"), h("p", null, h("b", null, o.ad), ` · ${o.uyeler.length} kişi`, o.benSef ? " · şef sensin" : "", o.sefsiz ? " · şefsiz" : ""),
+      h("button", { onclick: git }, "Odaya dön")),
+    h("div", { sinif: "panel" }, h("h2", null, "Başka bir oda mı?"), h("p", { sinif: "not" }, "Başka odaya katılmak ya da yeni oda kurmak için önce bu odadan ayrılman gerekir. Ayrılırsan ana sayfadan eski odana dönebilirsin."),
+      h("button", { sinif: "ikincil", onclick: async () => {
+        if (!confirm(o.benSef ? "Şef olarak ayrılırsan kabile şefsiz kalır; üyeler yeni şef seçer. Ayrılmak istiyor musun?" : "Odadan ayrılmak istiyor musun?")) return;
+        const r = await gonder("/api/oda/ayril"); if (r.ok) { anaSayfada = false; sonOda = ""; await basla(); } else alert(r.veri?.hata ?? "Yapılamadı.");
+      } }, "🚪 Odadan ayrıl"))));
+}
 
 async function odayiYenile(zorla = false) {
   const [r, kr] = await Promise.all([al<Oda>("/api/oda"), al<Koy>("/api/koy")]);
   if (r.durum === 404) { sonOda = ""; ekranKapat(); await sohbet.durdur(); ses.durdur(); return odaSecimi(); }
   if (!r.ok) return;
+  if (anaSayfada) return anaSayfaCiz(r.veri);
   sohbet.baslat(kimlik!.kullanici, () => { sonOda = ""; ekranKapat(); odayiYenile(true); }).catch(() => {});
   const k = kr.ok ? kr.veri : null;
   const imza = JSON.stringify([r.veri, k && { ...k, sunucuSaati: 0 }]);
   if (imza === sonOda && !zorla) return;
   sonOda = imza;
   if (!ekran) {
-    ekran = new OdaEkrani(kimlik!.kullanici, sohbet, ses, () => odayiYenile(true), () => { ekranKapat(); odayiYenile(true); }, () => void cikisYap());
+    ekran = new OdaEkrani(kimlik!.kullanici, sohbet, ses, () => odayiYenile(true), () => { ekranKapat(); odayiYenile(true); }, () => void cikisYap(), () => { anaSayfada = true; sonOda = ""; ekranKapat(); void sohbet.durdur(); ses.durdur(); void odayiYenile(true); });
     document.body.classList.add("oyunda");
     kok.replaceChildren(ekran.kok);
   }

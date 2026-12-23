@@ -20,4 +20,4 @@ export const MESLEKLER: Record<string, string> = {
 /** Kayıtta seçilebilen meslekler: herkes İlk Çağ'da başlar. */
 export const ILK_CAG_MESLEKLERI = ["avci", "toplayici", "oduncu", "insaatci", "sifaci", "tasusta", "izci", "asker", "elci"];
 export type Uye = { ad: string; meslek: string; tercih: string | null; susturuldu: boolean; durum: string; sef: boolean };
-export type Oda = { id: number; ad: string; sef: string; benSef: boolean; davetKodu: string | null; sinir: number; uyeler: Uye[]; kronik: { metin: string; zaman: string }[] };
+export type Oda = { id: number; ad: string; sef: string | null; sefsiz: boolean; benSef: boolean; davetKodu: string | null; sinir: number; uyeler: Uye[]; kronik: { metin: string; zaman: string }[] };

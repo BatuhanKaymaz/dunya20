@@ -168,26 +168,51 @@ public class OdaTestleri(Uygulama uyg)
     }
 
     [Fact]
-    public async Task Ayrilma_kurallari()
+    public async Task Uye_ayrilinca_ana_ekranda_eski_odasini_gorur_ve_doner()
     {
         var (sef, _, _) = await Yardim.Uye(uyg); var kod = await OdaKur(sef);
         var (uye, _) = await UyeKatil(kod);
-        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/oda/ayril")).StatusCode);   // başkaları varken şef ayrılamaz
         Assert.Equal(HttpStatusCode.OK, (await uye.Gonder("/api/oda/ayril")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await uye.GetAsync("/api/oda")).StatusCode);
         Assert.False((await (await uye.GetAsync("/api/oda/eski")).Json()).GetProperty("sef").GetBoolean());   // ayrılan, ana ekranda eski odasını görür
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/oda/ayril")).StatusCode);        // yalnızken de oda silinmez
-        Assert.True((await (await sef.GetAsync("/api/oda/eski")).Json()).GetProperty("sef").GetBoolean());
-        var (yeni, _, _) = await Yardim.Uye(uyg);
-        Assert.Equal(HttpStatusCode.Conflict, (await yeni.Gonder("/api/oda/katil", new { kod })).StatusCode);   // şefi odada olmayan odaya katılınmaz (oda ekranı şefsiz çalışmaz)
-        Assert.Equal(HttpStatusCode.Conflict, (await uye.Gonder("/api/oda/geri")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/oda/geri")).StatusCode);         // şef, şef olarak geri döner
-        Assert.True((await (await sef.GetAsync("/api/oda")).Json()).GetProperty("benSef").GetBoolean());
-        Assert.Equal(HttpStatusCode.NotFound, (await sef.GetAsync("/api/oda/eski")).StatusCode);   // odadayken eski oda gösterilmez
-        Assert.Equal(HttpStatusCode.OK, (await uye.Gonder("/api/oda/geri")).StatusCode);         // üye de geri dönebilir
+        Assert.False((await (await sef.GetAsync("/api/oda")).Json()).GetProperty("sefsiz").GetBoolean());       // üye ayrılınca şef değişmez
+        Assert.Equal(HttpStatusCode.OK, (await uye.Gonder("/api/oda/geri")).StatusCode);
         Assert.False((await (await uye.GetAsync("/api/oda")).Json()).GetProperty("benSef").GetBoolean());
+        Assert.Equal(HttpStatusCode.NotFound, (await uye.GetAsync("/api/oda/eski")).StatusCode);                // odadayken eski oda gösterilmez
         var (c, _, _) = await Yardim.Uye(uyg);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.Gonder("/api/oda/geri")).StatusCode);      // hiç odası olmayanın dönecek yeri yok
+        Assert.Equal(HttpStatusCode.NotFound, (await c.Gonder("/api/oda/geri")).StatusCode);                    // hiç odası olmayanın dönecek yeri yok
+    }
+
+    [Fact]
+    public async Task Yalniz_sef_ayrilinca_oda_silinmez_ve_geri_donunce_yine_sef_olur()
+    {
+        var (sef, _, _) = await Yardim.Uye(uyg); await OdaKur(sef);
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/oda/ayril")).StatusCode);
+        Assert.True((await (await sef.GetAsync("/api/oda/eski")).Json()).GetProperty("sef").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/oda/geri")).StatusCode);
+        Assert.True((await (await sef.GetAsync("/api/oda")).Json()).GetProperty("benSef").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Sef_ayrilinca_kabile_sefsiz_kalir_uyeler_secimle_yeni_sef_belirler()
+    {
+        var (sef, _, _) = await Yardim.Uye(uyg); var kod = await OdaKur(sef);
+        var (uye, _) = await UyeKatil(kod);
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/oda/ayril")).StatusCode);                      // başkaları varken de ayrılabilir
+        var oda = await (await uye.GetAsync("/api/oda")).Json();
+        Assert.True(oda.GetProperty("sefsiz").GetBoolean()); Assert.False(oda.GetProperty("benSef").GetBoolean());
+        Assert.Equal(HttpStatusCode.Conflict, (await uye.Gonder("/api/secim/guven-ac")).StatusCode);            // şef yokken güvensizlik önergesi anlamsız
+        Assert.Equal(HttpStatusCode.OK, (await uye.Gonder("/api/secim/ac")).StatusCode);                        // üye şef seçimi açar
+        Assert.Equal(HttpStatusCode.Conflict, (await uye.Gonder("/api/secim/ac")).StatusCode);                  // zaten açık
+        Assert.Equal(HttpStatusCode.OK, (await uye.Gonder("/api/secim/aday-ol")).StatusCode);
+        var secim = (await (await uye.GetAsync("/api/koy")).Json()).GetProperty("secim");
+        var adaylar = secim.GetProperty("secenekler").EnumerateArray().ToArray();
+        Assert.Single(adaylar);                                                                                  // ayrılan eski şef aday listesinde yok
+        Assert.Equal(HttpStatusCode.OK, (await uye.Gonder("/api/secim/oy", new { secim = adaylar[0].GetProperty("id").GetString() })).StatusCode);
+        var son = await (await uye.GetAsync("/api/oda")).Json();                                                 // tek üye oy verince seçim hemen biter
+        Assert.True(son.GetProperty("benSef").GetBoolean()); Assert.False(son.GetProperty("sefsiz").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/oda/geri")).StatusCode);                        // eski şef geri dönünce artık normal üyedir
+        Assert.False((await (await sef.GetAsync("/api/oda")).Json()).GetProperty("benSef").GetBoolean());
     }
 
     [Fact]

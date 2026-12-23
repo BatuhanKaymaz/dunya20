@@ -31,6 +31,7 @@ public static class KoyUclari
         g.MapPost("/gorev/basla", async (GorevIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.BaslatAsync(Kim(h), i.Kod)));
         g.MapPost("/gorev/topla", async (HttpContext h, KoyKurallari k) => Cevap(await k.ToplaAsync(Kim(h))));
         g.MapPost("/secim/guven-ac", async (HttpContext h, SecimKurallari s) => Cevap(await s.GuvenAcAsync(Kim(h))));
+        g.MapPost("/secim/ac", async (HttpContext h, SecimKurallari s) => Cevap(await s.SecimAcAsync(Kim(h))));
         g.MapPost("/secim/aday-ol", async (HttpContext h, SecimKurallari s) => Cevap(await s.AdayOlAsync(Kim(h))));
         g.MapPost("/secim/oy", async (SecimOyIstegi i, HttpContext h, SecimKurallari s) => Cevap(await s.OyAsync(Kim(h), i.Secim)));
         g.MapPost("/oyuncu-engel", async (OyuncuEngelIstegi i, HttpContext h, DunyaDb db) =>
