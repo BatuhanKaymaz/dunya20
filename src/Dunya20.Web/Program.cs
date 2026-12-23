@@ -2,6 +2,8 @@ using System.Threading.RateLimiting;
 using Dunya20.Veri;
 using Dunya20.Web;
 using Dunya20.Web.Uclar;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +37,14 @@ b.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCoo
         c.Cookie.SameSite = SameSiteMode.Lax;
         c.Cookie.SecurePolicy = uretim ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
         c.ExpireTimeSpan = TimeSpan.FromDays(30);
+        c.Events.OnValidatePrincipal = async x =>                                   // tek oturum: çerezdeki oturum kimliği hesabın güncel oturum kimliğiyle eşleşmeli
+        {
+            await SecurityStampValidator.ValidatePrincipalAsync(x);                 // önce Identity'nin güvenlik damgası denetimi
+            if (x.Principal is null) return;
+            var gecerli = Guid.TryParse(x.Principal.FindFirstValue("oturum"), out var oturum) && Guid.TryParse(x.Principal.FindFirstValue(ClaimTypes.NameIdentifier), out var kim)
+                && await x.HttpContext.RequestServices.GetRequiredService<DunyaDb>().Users.AsNoTracking().AnyAsync(u => u.Id == kim && u.OturumId == oturum);
+            if (!gecerli) { x.RejectPrincipal(); await x.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme); }
+        };
         c.Events.OnRedirectToLogin = x => { x.Response.StatusCode = 401; return Task.CompletedTask; };
         c.Events.OnRedirectToAccessDenied = x => { x.Response.StatusCode = 403; return Task.CompletedTask; };
     }));

@@ -7,6 +7,8 @@ public class Kullanici : IdentityUser<Guid>
     /// <summary>Kurtarma kodunun özeti; kodun kendisi saklanmaz.</summary>
     public string? KurtarmaOzeti { get; set; }
     public bool YasOnay { get; set; }
+    /// <summary>Tek oturum: her girişte yenilenir; çerezdeki "oturum" değeri bununla eşleşmeyen (eski) oturumlar geçersiz sayılır.</summary>
+    public Guid OturumId { get; set; }
     public DateTimeOffset Kayit { get; set; } = DateTimeOffset.UtcNow;
     /// <summary>Site yöneticisinin engeli: süresizse EngelBitis boştur.</summary>
     public bool Engelli { get; set; }

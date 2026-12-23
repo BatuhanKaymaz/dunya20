@@ -64,7 +64,7 @@ public static partial class EpostaUclari
             if (await um.FindByEmailAsync(yeni) is { } var_ && var_.Id != k.Id) return Results.Conflict(new { hata = "Bu e-posta adresiyle zaten bir hesap var." });
             var r = await um.SetEmailAsync(k, yeni);                                        // doğrulanmamış olur; güvenlik damgası değişir
             if (!r.Succeeded) return Results.BadRequest(new { hata = r.Errors.First().Description });
-            await sm.RefreshSignInAsync(k);                                                  // oturum düşmesin
+            await sm.SignInWithClaimsAsync(k, isPersistent: true, [new System.Security.Claims.Claim("oturum", k.OturumId.ToString())]);   // oturum düşmesin (güvenlik damgası değişti, çerez yenilenir)
             await DogrulamaYollaAsync(k, h, c, um, posta, lf.CreateLogger("Eposta"));
             return Results.Ok();
         }).RequireAuthorization().RequireRateLimiting("kimlik");

@@ -61,8 +61,8 @@ public static class HesapUclari
         if (!r.Succeeded) return Results.Json(new { hata = "Kullanıcı adı ya da şifre yanlış." }, statusCode: 401);
         if (yk.AktifEngel(k))                                                       // şifre doğru: engel bilgisi yalnızca hesabın sahibine söylenir
             return Results.Json(new { hata = $"Hesabın engellendi: {k.EngelSebebi}." + (k.EngelBitis is { } b ? $" Engel {b:dd.MM.yyyy HH:mm} (UTC) tarihinde kalkar." : " Engel süresiz.") }, statusCode: 403);
-        await um.UpdateSecurityStampAsync(k);                                      // tek oturum: aynı hesapla açık diğer oturumlar düşer (sonraki isteklerinde giriş ekranına döner)
-        await sm.SignInAsync(k, isPersistent: true);
+        k.OturumId = Guid.NewGuid(); await um.UpdateAsync(k);                      // tek oturum: aynı hesapla açık diğer oturumlar geçersiz olur (güvenlik damgasına dokunmadan: e-posta ve şifre sıfırlama bağlantıları bozulmaz)
+        await sm.SignInWithClaimsAsync(k, isPersistent: true, [new System.Security.Claims.Claim("oturum", k.OturumId.ToString())]);
         await baglantilar.KoparAsync(k.Id);                                         // eski oturumun sohbet bağlantısı kesilir
         if (await db.Oyuncular.Where(x => x.Id == k.Id).Select(x => x.OdaId).SingleOrDefaultAsync() is { } odaId) await ses.CikarAsync(odaId, k.Id);   // ve sesli odadan düşer
         return Results.Ok();
