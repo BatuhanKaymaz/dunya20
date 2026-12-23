@@ -9,6 +9,9 @@ public class UretimKontrolTestleri
     static IConfiguration Ayar(params (string, string?)[] d) => new ConfigurationBuilder().AddInMemoryCollection(d.Select(x => new KeyValuePair<string, string?>(x.Item1, x.Item2))).Build();
 
     [Fact]
+    public void Eposta_zorunlulugu_bayrakla_kapatilabilir() => Assert.DoesNotContain(UretimKontrolu.Hatalar(Ayar(("Yayin:EpostaZorunlu", "false"))), x => x.Contains("Eposta"));
+
+    [Fact]
     public void Temiz_uretim_ayari_hata_vermez()
     {
         Assert.Empty(UretimKontrolu.Hatalar(Ayar(("Yonetici:Adlar:0", "siteyoneticisi"), ("Yonetici:Sifre", "uzun-ve-ozel-bir-sifre-91"), ("Eposta:Sunucu", "smtp.ornek.com"), ("Eposta:Gonderen", "no-reply@ornek.com"), ("LiveKit:Url", "wss://ses.ornek.com"), ("LiveKit:ApiKey", "APIabcdef"), ("LiveKit:ApiSecret", "x9Qm2vLr7TkP4sWz8Bn3Dc6Fh1Jy5Ug0Aa"))));
