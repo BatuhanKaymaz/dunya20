@@ -1,4 +1,5 @@
 import { gonder } from "./api";
+import type { AnlikGorev } from "./alanoyunu";
 import { h } from "./h";
 
 export type Gorev = { kod: string; ad: string; saat: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null; seviye: number; cagri: boolean };
@@ -12,6 +13,7 @@ export type Koy = {
   bildirimSayisi: number;
   secim: { id: number; tip: "guven" | "secim"; acik: boolean; kapanis: string; sonuc: string | null; benimOyum: string | null; adayim: boolean; secenekler: { id: string; ad: string; oy: number | null }[] } | null;
   sonRapor: { yil: number } | null;
+  anlik?: AnlikGorev[];
   cagHedefi: { sonraki: { kod: string; ad: string } | null; hazir: boolean; gelisim?: { mevcut: number; hedef: number }; kesifler?: { kod: string; ad: string; yapildi: boolean }[]; uretim?: { mevcut: number; hedef: number };
     katilim?: { mevcut: number; hedef: number; kisiBasiGorev: number }; gelisimEylemi?: { mevcut: number; hedef: number }; ticaret?: { mevcut: number; hedef: number; gerekli: boolean };
     ittifak?: { var: boolean; gerekli: boolean }; savasOrdu?: { savas: number; ordu: number; orduHedef: number; gerekli: boolean }
@@ -63,7 +65,7 @@ export function cagHedefiKutusu(k: Koy): HTMLElement | null {
     h("p", { sinif: "not" }, "Koşulların hepsi sağlandığı anda çağ kendiliğinden atlanır; belirli bir gün ya da saat yoktur."));
 }
 
-export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void): HTMLElement {
+export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void): HTMLElement {
   const fark = new Date(k.sunucuSaati).getTime() - Date.now();          // sunucu saati ile bu cihazın farkı
   const git = (yol: string, govde?: unknown) => async () => { const r = await gonder(yol, govde); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yenile(); };
   if (k.oda.benSef) {
@@ -90,12 +92,15 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
     h("div", null, h("b", null, g.ad), h("small", { sinif: "not" }, ` · ${g.saat} saat`), g.cagri && !g.kilit ? h("span", { sinif: "rozet" }, "⚡ çift ödül") : null, h("p", { sinif: "not" }, g.aciklama),
       h("p", { sinif: "odul" }, g.kod === "bina_yukselt" ? `Emir: ${k.binalar.find((b) => b.tur === k.oda.yukseltHedefi)?.ad ?? "halk oylamasıyla belirlenir"} +1 seviye` : `Ödül: ${g.miktar ? g.miktar + " " : ""}${ODUL[g.odul] ?? g.odul}`, g.bedel ? ` · Bedel: ${g.bedelMiktar} ${BEDEL[g.bedel] ?? g.bedel}` : "")),
     g.kilit ? h("small", { sinif: "not" }, "🔒 " + g.kilit) : h("button", { sinif: "kucuk", disabled: !!acik || k.kalanHak === 0, onclick: git("/api/gorev/basla", { kod: g.kod }) }, "Başlat"))));
+  const anlikKutu = k.anlik?.length && anlikAc ? h("div", { sinif: "anlik" }, h("h3", null, "⚡ Anlık görev (bekleme yok)"),
+    h("p", { sinif: "not" }, "Pencere açılır, karakterini yürüterek oynarsın; ödül hemen ambara girer (saatte en çok 12 kez)."),
+    ...k.anlik.map((g) => h("button", { sinif: "kucuk", onclick: () => anlikAc(g) }, `${g.simge} ${g.ad} · ${g.odul} ${ODUL[g.odulTuru] ?? g.odulTuru}`))) : null;
   const durum = k.ben.durum === "ata" ? h("div", { sinif: "cagri", role: "status" }, "👻 Ata ruhusun: görev yapamaz, oy veremezsin ama sohbet edebilirsin. Ertesi yıl yeni doğan olarak döneceksin.")
     : k.ben.durum === "hasta" ? h("div", { sinif: "cagri", role: "status" }, "🤒 Hastasın: bir şifacının tedavisini bekle. Tedavi edilmezsen bir sonraki yıl sonunda ölürsün.") : null;
   const tehlike = k.olasiliklar.length ? h("div", null, h("h3", null, "Yaklaşan tehlikeler"), h("ul", { sinif: "liste" }, ...k.olasiliklar.map((o) => h("li", null, h("span", { sinif: "kim" }, `${o.yil}. yıl · ${o.ad}`), h("small", { sinif: "not" }, `ihtimal %${o.olasilik}`))))) : null;
   return h("section", { sinif: "panel" }, h("h2", null, "Görevim"), durum, cagHedefiKutusu(k), ustalik,
     ...k.cagrilar.map((c) => h("div", { sinif: "cagri", role: "status" }, "⚡ " + c.mesaj)),
-    h("p", { sinif: "not" }, "Kalan hakkın: ", h("b", null, "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))), " (günde 2 görev)"), ust, liste,
+    h("p", { sinif: "not" }, "Kalan hakkın: ", h("b", null, "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))), " (günde 2 görev)"), ust, anlikKutu, liste,
     k.katki.length ? h("div", null, h("h3", null, "Bu haftanın emektarları"), h("ul", { sinif: "liste" }, ...k.katki.map((x, i) => h("li", null, h("span", { sinif: "kim" }, `${["🥇", "🥈", "🥉"][i] ?? "•"} @${x.ad}`), h("small", { sinif: "not" }, `${x.sayi} görev`))))) : null, tehlike);
 }
 

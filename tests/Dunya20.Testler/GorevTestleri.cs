@@ -855,6 +855,40 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Anlik_gorev_bekleme_olmadan_oynanir_odul_ambara_girer_cok_hizli_ya_da_yanlis_meslek_reddedilir()
+    {
+        var (c, _, odaId, _) = await Koy("sifaci");
+        var anlik = (await (await c.GetAsync("/api/koy")).Json()).GetProperty("anlik").EnumerateArray().ToArray();
+        Assert.Contains(anlik, a => a.GetProperty("kod").GetString() == "ot_topla");
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.Gonder("/api/anlik/basla", new { kod = "av_pesinde" })).StatusCode);        // avcı görevi şifacıya verilmez
+        var once = Say(await Koyum(c), "ot");
+        var b1 = await c.Gonder("/api/anlik/basla", new { kod = "ot_topla" }); Assert.Equal(HttpStatusCode.OK, b1.StatusCode);
+        var jeton1 = (await b1.Json()).GetProperty("token").GetGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.Gonder("/api/anlik/bitir", new { token = jeton1, skor = 100 })).StatusCode);   // anında bitirme: çok hızlı
+        var b2 = await c.Gonder("/api/anlik/basla", new { kod = "ot_topla" });
+        var jeton2 = (await b2.Json()).GetProperty("token").GetGuid();
+        uyg.Saat.Advance(TimeSpan.FromSeconds(30));
+        var bitir = await c.Gonder("/api/anlik/bitir", new { token = jeton2, skor = 100 }); Assert.Equal(HttpStatusCode.OK, bitir.StatusCode);
+        Assert.True(Say(await Koyum(c), "ot") >= once + 4);                                                                         // bekleme olmadan ödül ambarda
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.Gonder("/api/anlik/bitir", new { token = jeton2, skor = 100 })).StatusCode);   // aynı oturum ikinci kez kullanılamaz
+    }
+
+    [Fact]
+    public async Task Anlik_gorevde_saatlik_sinir_vardir_saat_gecince_yenilenir()
+    {
+        var (c, _, _, _) = await Koy("toplayici");
+        for (var i = 0; i < Dunya20.Oyun.AnlikGorevKurallari.SaattaEnCok; i++)
+        {
+            var jeton = (await (await c.Gonder("/api/anlik/basla", new { kod = "meyve_topla" })).Json()).GetProperty("token").GetGuid();
+            uyg.Saat.Advance(TimeSpan.FromSeconds(30));
+            Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/anlik/bitir", new { token = jeton, skor = 50 })).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await c.Gonder("/api/anlik/basla", new { kod = "meyve_topla" })).StatusCode);
+        uyg.Saat.Advance(TimeSpan.FromHours(1.1));
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/anlik/basla", new { kod = "meyve_topla" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Sef_binayi_oylamasiz_dogrudan_onaylar_ve_emir_olur()
     {
         var (insaatci, _, _, sef) = await Koy("insaatci");

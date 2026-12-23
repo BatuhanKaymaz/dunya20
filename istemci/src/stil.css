@@ -213,3 +213,9 @@ button,a,select,input,summary{touch-action:manipulation}
   .rehber-kutu{max-height:86vh;max-height:86dvh}
 }
 @media(max-width:760px){.cekmece{background:linear-gradient(var(--hud),var(--hud)),#0b0d26}}   /* mobilde panel arkasındaki kartlar yazıların arasından görünmesin */
+/* anlık görev: karakter yürütülen alan */
+.alan-oyun{position:relative;height:300px;border-radius:18px;overflow:hidden;background:radial-gradient(circle at 30% 30%,#4a7a35,#26421c);box-shadow:inset 0 0 0 1px var(--line);touch-action:none;user-select:none;outline:none;cursor:pointer}
+.alan-oyuncu{position:absolute;left:0;top:0;pointer-events:none;will-change:transform;filter:drop-shadow(0 3px 2px rgba(0,0,0,.45))}
+.alan-nesne{position:absolute;left:0;top:0;font-size:26px;line-height:1;pointer-events:none;will-change:transform;transition:opacity .15s}
+.alan-bar{display:flex;justify-content:space-between;font-weight:800}
+.anlik{display:grid;gap:6px;padding:10px;border-radius:16px;background:rgba(110,231,160,.08);border:1px solid #6ee7a055}
