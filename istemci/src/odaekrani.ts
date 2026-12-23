@@ -272,6 +272,7 @@ export class OdaEkrani {
     const satir = (x: Komsu) => h("li", null,
       h("span", { sinif: "kim" }, h("span", null, x.ad, h("br"), h("small", { sinif: "not" }, `${CAG_ADI[x.cag] ?? x.cag} · ${x.halk} kişi · ordu ~${x.ordu}${x.kalkan ? " · 🛡 kalkanlı" : ""}${x.ittifak === "aktif" ? " · müttefik" : x.ittifagaAcik ? " · ittifaka açık" : ""}`), x.aciklama ? h("br") : null, x.aciklama ? h("small", null, "“" + x.aciklama + "”") : null)),
       h("span", { sinif: "sefsatir" },
+        h("button", { sinif: "kucuk ikincil", onclick: () => void this.kabileDurumu(x.id) }, "🔍 Durum"),
         x.ittifak === "yok" ? h("button", { sinif: "kucuk", onclick: () => this.islem("/api/diplomasi/ittifak", { hedef: x.id }) }, "İttifak") : null,
         h("button", { sinif: "kucuk ikincil", onclick: () => { if (![...(hedefSec as HTMLSelectElement).options].some((o) => o.value === String(x.id))) (hedefSec as HTMLSelectElement).append(h("option", { value: String(x.id) }, x.ad)); (hedefSec as HTMLSelectElement).value = String(x.id); hedefSec.scrollIntoView({ block: "center" }); } }, "Takas"),
         x.ittifak !== "aktif" ? h("button", { sinif: "kucuk ikincil", disabled: x.kalkan, onclick: () => { if (confirm(`${x.ad} kabilesine savaş ilan edilsin mi? (5 diplomasi puanı)`)) void this.islem("/api/diplomasi/savas", { hedef: x.id, taktik: (taktik as HTMLSelectElement).value }); } }, "⚔ Savaş") : null));
@@ -298,6 +299,24 @@ export class OdaEkrani {
       h("h3", null, "Komşu kabileler"), h("label", null, "Savaş taktiği", taktik), aramaKutusu, sonuclar,
       d.komsular.length ? h("div", { sinif: "ekip-meslek" }, h("h3", null, "Takas teklifi (1 puan)"), hedefSec, h("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:6px" }, verMik, verTur, isteMik, isteTur),
         h("button", { onclick: () => this.islem("/api/diplomasi/takas", { hedef: Number((hedefSec as HTMLSelectElement).value), verTur: (verTur as HTMLSelectElement).value, verMiktar: Number((verMik as HTMLInputElement).value), isteTur: (isteTur as HTMLSelectElement).value, isteMiktar: Number((isteMik as HTMLInputElement).value) }) }, "Takas teklif et")) : null);
+  }
+
+  /// <summary>Saldırmadan önce komşu kabilenin anlık durumu (sayılar yaklaşıktır): çağ, gelişim, halk, asker, ordu, silah, sur, moral, kalkan.</summary>
+  private async kabileDurumu(id: number) {
+    type Durum = { ad: string; cagAdi: string; halk: number; gelisim: number; gelisimHedef: number | null; asker: number; ordu: number; silah: number; sur: number; binaToplam: number; moral: number; kalkan: boolean; aciklama: string | null };
+    const r = await al<Durum>(`/api/kabile/${id}/durum`);
+    if (!r.ok || !r.veri) { this.hata.textContent = (r.veri as unknown as { hata?: string } | null)?.hata ?? "Durum alınamadı."; return; }
+    const v = r.veri, yuzde = v.gelisimHedef ? Math.min(100, Math.round((v.gelisim / v.gelisimHedef) * 100)) : 100;
+    const sat = (a: string, b: string | number) => h("li", null, h("span", { sinif: "kim" }, a), h("b", null, b));
+    const kapat = () => perde.remove();
+    const kutu = h("div", { sinif: "mini-kutu", role: "dialog", "aria-modal": "true", "aria-label": `${v.ad} durumu` }, h("h2", null, `🔍 ${v.ad}`),
+      h("p", { sinif: "not" }, "Keşif bilgisi: asker, ordu, silah ve moral yaklaşık değerlerdir."),
+      h("ul", { sinif: "liste" }, sat("Çağ", v.cagAdi), sat("Gelişim", v.gelisimHedef ? `${v.gelisim} / ${v.gelisimHedef} (%${yuzde})` : `${v.gelisim} (son çağ)`), sat("Halk", `${v.halk} kişi`),
+        sat("Asker", `~${v.asker}`), sat("Ordu gücü", `~${v.ordu}`), sat("Silah stoğu", `~${v.silah}`), sat("Sur", v.sur ? `${v.sur}. seviye` : "yok"),
+        sat("Binalar (toplam seviye)", v.binaToplam), sat("Moral", `~${v.moral}`), sat("Kalkan", v.kalkan ? "🛡 var: saldırılamaz" : "yok")),
+      v.aciklama ? h("p", null, `“${v.aciklama}”`) : null, h("button", { onclick: kapat }, "Kapat"));
+    const perde = h("div", { sinif: "mini-perde", onclick: (e) => { if (e.target === perde) kapat(); } }, kutu);
+    document.body.append(perde);
   }
 
   /// <summary>En yüksek puanlı kabileler ve kendi sıran (açılınca yüklenir).</summary>

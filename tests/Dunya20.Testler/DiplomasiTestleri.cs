@@ -31,6 +31,24 @@ public class DiplomasiTestleri(Uygulama uyg)
     static async Task<JsonElement> Dip(HttpClient c) => (await (await c.GetAsync("/api/koy")).Json()).GetProperty("diplomasi");
 
     [Fact]
+    public async Task Komsu_kabilenin_durumu_gorulur_kendi_kabilen_ve_odasiz_gorulmez()
+    {
+        var (a, aId, _) = await Kabile(); var (b, bId, _) = await Kabile();
+        await Duzenle(bId, o => { o.Asker = 23; o.OrduGucu = 47; o.GelisimPuani = 120; });
+        var r = await a.GetAsync($"/api/kabile/{bId}/durum");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var v = await r.Json();
+        Assert.Equal(bId, v.GetProperty("id").GetInt32());
+        Assert.Equal(25, v.GetProperty("asker").GetInt32());                                  // yaklaşık değer (5'e yuvarlanır)
+        Assert.Equal(50, v.GetProperty("ordu").GetInt32());                                   // yaklaşık değer (10'a yuvarlanır)
+        Assert.Equal(120, v.GetProperty("gelisim").GetInt32());
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.GetAsync($"/api/kabile/{aId}/durum")).StatusCode);
+        var (odasiz, _, _) = await Yardim.Uye(uyg);
+        Assert.Equal(HttpStatusCode.NotFound, (await odasiz.GetAsync($"/api/kabile/{bId}/durum")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await a.GetAsync("/api/kabile/99999999/durum")).StatusCode);
+    }
+
+    [Fact]
     public async Task Komsular_listesi_baska_kabileleri_gosterir_yalniz_sefe()
     {
         var (a, aId, _) = await Kabile(); var (b, bId, _) = await Kabile();

@@ -209,6 +209,29 @@ public sealed class DiplomasiKurallari(DunyaDb db, TimeProvider saat, IRastgele 
         return Sonuc.Ok;
     }
 
+    /// <summary>Saldırmadan önce komşu kabilenin anlık durumu (keşif bilgisi: asker, ordu, silah, moral yaklaşık değerlerdir). Kabilesi olan herkes bakabilir.</summary>
+    public async Task<(Sonuc, object?)> KabileDurumAsync(Guid kim, int id)
+    {
+        var benimOda = await db.Oyuncular.Where(x => x.Id == kim).Select(x => x.OdaId).SingleAsync();
+        if (benimOda is null) return (Sonuc.Hatali(404, "Bir odada değilsin."), null);
+        if (benimOda == id) return (Sonuc.Hatali(400, "Bu senin kendi kabilen."), null);
+        var o = await db.Odalar.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
+        if (o is null) return (Sonuc.Hatali(404, "Böyle bir kabile yok."), null);
+        var simdi = saat.GetUtcNow();
+        var halk = await db.Oyuncular.CountAsync(x => x.OdaId == id);
+        var binalar = await db.Binalar.AsNoTracking().Where(b => b.OdaId == id).Select(b => new { b.Tur, b.Seviye }).ToListAsync();
+        var sonraki = KoyKurallari.SonrakiCag(o);
+        static int Yuvarla(decimal v, int adim) => (int)(Math.Round(v / adim) * adim);
+        return (Sonuc.Ok, new
+        {
+            id = o.Id, ad = o.Ad, cag = o.Cag, cagAdi = KoyKurallari.Caglar.First(c => c.Kod == o.Cag).Ad, halk,
+            gelisim = o.GelisimPuani, gelisimHedef = sonraki?.Esik,
+            asker = Yuvarla(o.Asker, 5), ordu = Yuvarla(o.OrduGucu, 10), silah = Yuvarla(o.Silah, 5),
+            sur = binalar.FirstOrDefault(b => b.Tur == "sur")?.Seviye ?? 0, binaToplam = binalar.Sum(b => b.Seviye), moral = Yuvarla(o.Moral, 5),
+            kalkan = o.Kalkan > simdi, aciklama = o.Aciklama,
+        });
+    }
+
     // ---------- vitrin ve kabile arama ----------
     public async Task<Sonuc> VitrinAsync(Guid kim, string? aciklama, bool ittifagaAcik)
     {

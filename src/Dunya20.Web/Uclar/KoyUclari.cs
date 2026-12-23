@@ -104,6 +104,11 @@ public static class KoyUclari
         g.MapPost("/diplomasi/takas-kabul", async (KimlikIstegi i, HttpContext h, DiplomasiKurallari d) => Cevap(await d.TakasKabulAsync(Kim(h), i.Id)));
         g.MapPost("/diplomasi/takas-reddet", async (KimlikIstegi i, HttpContext h, DiplomasiKurallari d) => Cevap(await d.TakasReddetAsync(Kim(h), i.Id)));
         g.MapPost("/sef/vitrin", async (VitrinIstegi i, HttpContext h, DiplomasiKurallari d) => Cevap(await d.VitrinAsync(Kim(h), i.Aciklama, i.IttifagaAcik)));
+        g.MapGet("/kabile/{id:int}/durum", async (int id, HttpContext h, DiplomasiKurallari d) =>
+        {
+            var (s, veri) = await d.KabileDurumAsync(Kim(h), id);
+            return s.Tamam ? Results.Ok(veri) : Results.Json(new { hata = s.Hata }, statusCode: s.Kod);
+        });
         g.MapGet("/kabileler", async (HttpContext h, DiplomasiKurallari d, string? ara, string? cag, bool? ittifagaAcik, int? sayfa) =>
         {
             var (s, veri) = await d.KabileAraAsync(Kim(h), ara, cag, ittifagaAcik, sayfa ?? 1);
