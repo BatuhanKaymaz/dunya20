@@ -13,6 +13,8 @@ export class Halk {
   readonly grup = new THREE.Group();
   private f = new Map<string, Figur>();
   private cag = "";
+  /** Köyün büyüme çarpanı: meydanda dolaşma ve devriye alanı köyle birlikte genişler. */
+  olcek = 1;
   constructor(private arsa: Record<string, [number, number]>) {}
 
   private yeniFigur(u: Uye, cag: string, i: number): Figur {
@@ -54,7 +56,7 @@ export class Halk {
   private yenisiniSec(f: Figur) {
     if (f.meslek === "sef") { f.hedef = new THREE.Vector3((Math.random() - 0.5) * 8, 0, 4.5 + Math.random() * 2); return; }   // şef ortadaki mağarasının önünde dolaşır
     for (let i = 0; i < 12; i++) {
-      const a = Math.random() * Math.PI * 2, r = 3.6 + Math.random() * 9;
+      const a = Math.random() * Math.PI * 2, r = (3.6 + Math.random() * 9) * this.olcek;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (Object.values(this.arsa).every(([bx, bz]) => Math.hypot(bx - x, bz - z) > 6.5)) { f.hedef = new THREE.Vector3(x, 0, z); return; }
     }
@@ -67,7 +69,7 @@ export class Halk {
       let hiz = 2.1, yurur = false;
       if (f.meslek === "asker" && !f.baktigi) {                                   // devriye: köyün çevresinde tur
         f.aci += (2.0 / 30) * dt;
-        const hx = Math.cos(f.aci) * 30, hz = Math.sin(f.aci) * 30;
+        const hx = Math.cos(f.aci) * 30 * this.olcek, hz = Math.sin(f.aci) * 30 * this.olcek;
         const dx = hx - g.position.x, dz = hz - g.position.z, d = Math.hypot(dx, dz);
         if (d > 0.01) { g.position.x += (dx / d) * Math.min(d, 3.4 * dt); g.position.z += (dz / d) * Math.min(d, 3.4 * dt); this.don(g, Math.atan2(dx, dz), dt); }
         yurur = true; f.mod = "yuru";
