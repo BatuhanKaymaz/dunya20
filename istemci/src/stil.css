@@ -202,3 +202,13 @@ body.duyurulu header{top:34px}
 .rehber-govde{display:grid;gap:8px}.rehber-govde h2{margin:0}.rehber-govde p{margin:0;line-height:1.5}
 .rehber-noktalar{display:flex;gap:6px;justify-content:center}.rehber-noktalar i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25)}.rehber-noktalar i.ak{background:var(--och,#f2b84b)}
 .rehber-dugmeler{display:flex;gap:8px;justify-content:space-between}.rehber-dugmeler button{flex:1}
+/* ❓ düğmesi oyundayken üst çubuğun hemen altında, solda (alttaki kart ve menü çubuğunu kapatmaz) */
+body.oyunda .rehber-dugme{top:var(--ust-alt,88px);bottom:auto;left:12px}
+/* mobil iyileştirmeleri */
+button,a,select,input,summary{touch-action:manipulation}
+@media(max-width:760px){
+  input,select,textarea{font-size:16px}   /* iOS odaklanınca sayfayı büyütmesin */
+  body.oyunda .rehber-dugme{left:8px}
+  .cekmece{height:62vh;height:62dvh}
+  .rehber-kutu{max-height:86vh;max-height:86dvh}
+}

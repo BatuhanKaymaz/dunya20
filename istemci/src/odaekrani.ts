@@ -52,7 +52,7 @@ export class OdaEkrani {
     this.cekmece.append(kapat, this.icerik);
     this.kok.append(this.sahne.kok, this.ust, this.kart, this.bina, rayEl, this.cekmece);
     // sağdaki düğme sütunu üst çubuğun gerçek yüksekliğinin altından başlar
-    new ResizeObserver(() => this.kok.style.setProperty("--ust-alt", `${this.ust.offsetTop + this.ust.offsetHeight + 12}px`)).observe(this.ust);
+    new ResizeObserver(() => { const alt = `${this.ust.offsetTop + this.ust.offsetHeight + 12}px`; this.kok.style.setProperty("--ust-alt", alt); document.documentElement.style.setProperty("--ust-alt", alt); }).observe(this.ust);   // ❓ düğmesi de üst çubuğun altına yerleşir
   }
 
   private ac(k: Cekmece | null) {
