@@ -219,3 +219,4 @@ button,a,select,input,summary{touch-action:manipulation}
 .alan-nesne{position:absolute;left:0;top:0;font-size:26px;line-height:1;pointer-events:none;will-change:transform;transition:opacity .15s}
 .alan-bar{display:flex;justify-content:space-between;font-weight:800}
 .anlik{display:grid;gap:6px;padding:10px;border-radius:16px;background:rgba(110,231,160,.08);border:1px solid #6ee7a055}
+.mini-kutu{background:#14102e}   /* arkadaki panel yazıları görünmesin (pencere body'e eklenir, --hud değişkeni yok) */

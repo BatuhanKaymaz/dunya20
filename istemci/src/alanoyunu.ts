@@ -26,7 +26,7 @@ export function alanOyna(g: AnlikGorev, ad: string): Promise<number | null> {
     const alan = h("div", { sinif: "alan-oyun", tabindex: "0", "aria-label": g.ad });
     const sayac = h("b", null, ""), puan = h("b", null, "0");
     const bar = h("div", { sinif: "alan-bar" }, h("span", null, "⏱ ", sayac, " sn"), h("span", null, `${g.simge} `, puan, ` / ${ay.hedef}`));
-    const vazgec = h("button", { sinif: "ikincil kucuk", onclick: () => kapat(null) }, "Vazgeç");
+    const vazgec = h("button", { sinif: "ikincil kucuk", onclick: () => { if (!bitti) kapat(null); } }, "Vazgeç");   // oyun bitince düğme "Ödülü al" olur; eski vazgeç davranışı çalışmaz
     const kutu = h("div", { sinif: "mini-kutu", role: "dialog", "aria-modal": "true", "aria-label": g.ad }, h("h2", null, `${g.simge} ${g.ad}`), h("p", { sinif: "not" }, g.aciklama + " " + ay.yonerge), bar, alan, vazgec);
     const perde = h("div", { sinif: "mini-perde" }, kutu);
     document.body.append(perde);
