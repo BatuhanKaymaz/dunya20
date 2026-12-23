@@ -220,3 +220,8 @@ button,a,select,input,summary{touch-action:manipulation}
 .alan-bar{display:flex;justify-content:space-between;font-weight:800}
 .anlik{display:grid;gap:6px;padding:10px;border-radius:16px;background:rgba(110,231,160,.08);border:1px solid #6ee7a055}
 .mini-kutu{background:#14102e}   /* arkadaki panel yazıları görünmesin (pencere body'e eklenir, --hud değişkeni yok) */
+/* okunmamış sohbet noktası ve 8 düğmeli mobil menü çubuğu */
+.ray-dugme{position:relative}
+.ray-dugme .nokta{display:none;position:absolute;top:5px;right:7px;width:11px;height:11px;border-radius:50%;background:#ff5a5a;box-shadow:0 0 0 2px #14102e}
+.ray-dugme .nokta.var{display:block}
+@media(max-width:760px){.ray-dugme{width:auto;flex:1 1 0;min-width:0;max-width:52px}}

@@ -17,8 +17,8 @@ const ETKI: Record<string, string> = {
   tas_atolyesi: "Alet yapımının keşif puanı her seviyede +%10.", gozcu_kulesi: "Seferlerin riskini azaltır, baskında savunma sağlar.", elcilik: "Şef ve elçilerin çalıştığı çadır; diplomasi görevlerinin ödülü her seviyede +%10.", kisla: "Askerlerin talim yeri; talim ve devriye ödülü her seviyede +%10. Savaş gücünü belirler.",
 };
 type Bildirim = { id: number; tur: string; metin: string; zaman: string; okundu: boolean };
-type Cekmece = "gorev" | "bina" | "sohbet" | "ses" | "kabile" | "kesif" | "sef" | "ekip" | "diplo" | "bildirim";
-const RAY: [Cekmece, string, string][] = [["gorev", "📋", "Görevler"], ["bina", "🏗", "Binalar"], ["sohbet", "💬", "Sohbet"], ["ses", "🎙", "Ses"], ["kabile", "👥", "Kabile"], ["kesif", "✨", "Keşif"], ["sef", "⚙", "Şef"]];
+type Cekmece = "gorev" | "bina" | "sohbet" | "genel" | "ses" | "kabile" | "kesif" | "sef" | "ekip" | "diplo" | "bildirim";
+const RAY: [Cekmece, string, string][] = [["gorev", "📋", "Görevler"], ["bina", "🏗", "Binalar"], ["sohbet", "💬", "Sohbet"], ["genel", "🌍", "Genel"], ["ses", "🎙", "Ses"], ["kabile", "👥", "Kabile"], ["kesif", "✨", "Keşif"], ["sef", "⚙", "Şef"]];
 
 /** Kaydırmasız, tam ekran oyun: 3D köy sahnesi ve üzerinde yüzen paneller. Bir kez kurulur, durum geldikçe güncellenir. */
 export class OdaEkrani {
@@ -45,10 +45,11 @@ export class OdaEkrani {
   constructor(private kimlik: string, private sohbet: Sohbet, private ses: Ses, private yenile: () => Promise<void>, private odadanCik: () => void, private cikis: () => void, private anaSayfayaDon: () => void) {
     this.sahne = new Koy3D((tur) => { this.secili = tur; this.binaYaz(); });
     const rayEl = h("nav", { sinif: "hud-ray", "aria-label": "Paneller" }, ...RAY.map(([k, simge, ad]) => {
-      const yazi = h("small", null, ad), d = h("button", { sinif: "ray-dugme", title: ad, "aria-label": ad, onclick: () => this.ac(this.acik === k ? null : k) }, h("span", null, simge), yazi);
+      const yazi = h("small", null, ad), d = h("button", { sinif: "ray-dugme", title: ad, "aria-label": ad, onclick: () => this.ac(this.acik === k ? null : k) }, h("span", null, simge), yazi, h("i", { sinif: "nokta" }));
       if (k === "sef") this.sefYazi = yazi;
       this.rayDugme.set(k, d); return d;
     }));
+    this.sohbet.okunmamisDegisti = () => this.noktaYaz();
     const kapat = h("button", { sinif: "kapat", "aria-label": "Paneli kapat", onclick: () => this.ac(null) }, "✕");
     this.cekmece.append(kapat, this.icerik);
     this.kok.append(this.sahne.kok, this.ust, this.kart, this.bina, rayEl, this.cekmece);
@@ -56,8 +57,17 @@ export class OdaEkrani {
     new ResizeObserver(() => { const alt = `${this.ust.offsetTop + this.ust.offsetHeight + 12}px`; this.kok.style.setProperty("--ust-alt", alt); document.documentElement.style.setProperty("--ust-alt", alt); }).observe(this.ust);   // ❓ düğmesi de üst çubuğun altına yerleşir
   }
 
+  /** Okunmamış sohbet mesajı olan düğmede kırmızı nokta; o pencere açıksa mesajlar okunmuş sayılır. */
+  private noktaYaz() {
+    if (this.acik === "sohbet") this.sohbet.okunmamis.kabile = 0;
+    if (this.acik === "genel") this.sohbet.okunmamis.genel = 0;
+    this.rayDugme.get("sohbet")?.querySelector(".nokta")?.classList.toggle("var", this.sohbet.okunmamis.kabile > 0);
+    this.rayDugme.get("genel")?.querySelector(".nokta")?.classList.toggle("var", this.sohbet.okunmamis.genel > 0);
+  }
+
   private ac(k: Cekmece | null) {
     this.acik = k;
+    this.noktaYaz();
     this.cekmece.hidden = k === null;
     this.rayDugme.forEach((d, ad) => d.classList.toggle("secili", ad === k));
     this.doldur();
@@ -69,6 +79,7 @@ export class OdaEkrani {
     const o = this.o, k = this.k;
     if (!o || !this.acik) return;
     if (this.acik === "sohbet") this.icerik.replaceChildren(this.sohbet.kok);
+    else if (this.acik === "genel") this.icerik.replaceChildren(this.sohbet.genelKok);
     else if (this.acik === "ses") this.icerik.replaceChildren(this.ses.kok);
     else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur), (g) => void this.anlik(g)) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "bina") this.icerik.replaceChildren(k ? this.binalar(k) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
