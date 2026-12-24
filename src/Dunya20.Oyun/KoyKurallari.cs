@@ -520,7 +520,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 yil = oda.Yil, sezon = oda.Sezon, yilBitis = oda.YilBaslangic + YilSuresi, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = SonrakiCag(oda)?.Esik ?? oda.GelisimPuani, cagAdi = Caglar.First(c => c.Kod == oda.Cag).Ad, hazine = oda.Hazine,
                 yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
                 barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
-                orduGucu = oda.OrduGucu, asker = oda.Asker, silah = oda.Silah, belge = oda.Belge, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
+                orduGucu = oda.OrduGucu, asker = oda.Asker, silah = oda.Silah, belge = oda.Belge, mevsim = Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi), mevsimAd = Mevsimler.Ad(Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi)), mevsimSimge = Mevsimler.Simge(Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi)), mevsimIpucu = Mevsimler.Ipucu(Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi)), diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
             secim = await secim.DurumAsync(odaId, kim),
@@ -529,7 +529,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             cagHedefi = CagHedefiDto(oda, uyeler.Where(u => u.Id != oda.SefId && u.Durum != "ata").Select(u => u.YilGorev).ToList(), await db.Odalar.AnyAsync(x => x.Id != odaId), await db.Ittifaklar.AnyAsync(x => x.Durum == "aktif" && (x.OdaA == odaId || x.OdaB == odaId)), simdi),
             olasiliklar = OlayTablosu.Where(x => x.Yil >= SezonYili(oda.Yil)).Select(x => new { yil = x.Yil, ad = x.Ad, olasilik = (int)(x.Ihtimal * 100) }),
             diplomasi = oda.SefId == kim ? await diplomasi.DurumAsync(oda) : DiplomasiKurallari.Bos(),
-            anlik = AnlikGorevler.Durum(o.Meslek, o.AnlikAdim),
+            anlik = AnlikGorevler.Durum(o.Meslek, o.AnlikAdim, Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi)),
             istekler = yardim.Liste(odaId, kim, o.Meslek),
             casusHedefler = o.Meslek == Meslekler.Casus ? await db.Odalar.AsNoTracking().Where(x => x.Id != odaId).OrderByDescending(x => x.Id).Take(30).Select(x => new { id = x.Id, ad = x.Ad, cag = x.Cag }).ToListAsync<object>() : new List<object>(),
             ben = new

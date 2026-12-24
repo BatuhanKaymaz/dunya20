@@ -18,3 +18,10 @@ eposta-kutusu/
 
 # test hesapları (şifre içerir)
 tools/hesaplar.txt
+
+# yerel gizli/geçici dosyalar (depoya girmez)
+dunya20-hesaplar.txt
+settings-store.json
+*livekit*.txt
+cag_modelleri.zip
+cag_modelleri/

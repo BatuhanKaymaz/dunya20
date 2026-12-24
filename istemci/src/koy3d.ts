@@ -6,7 +6,7 @@ import { Halk, type Uye } from "./halk";
 
 export type BinaD = { tur: string; ad: string; seviye: number; maks: number };
 export type Isci = { ad: string; gorev: string; meslek: string };
-export type KoyDurum = { cag: string; barinak: number; halk: number; binalar: BinaD[]; calisanlar: Isci[]; uyeler: Uye[]; yukseltHedefi: string | null; moral: number; gelisim: number };
+export type KoyDurum = { mevsim?: string; cag: string; barinak: number; halk: number; binalar: BinaD[]; calisanlar: Isci[]; uyeler: Uye[]; yukseltHedefi: string | null; moral: number; gelisim: number };
 
 /** Her binanın kendi arsası (x, z). Köyün merkezinde kamp ateşi vardır. */
 const ARSA_TEMEL: Record<string, [number, number]> = {
@@ -325,6 +325,7 @@ export class Koy3D {
   private arsa: Record<string, [number, number]> = { ...ARSA };   // köy büyüdükçe genişler (halk bu nesneyi paylaşır)
   private halk = new Halk(this.arsa);
   private f = 1; private kameraF = 1;
+  private kar = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 0.55, transparent: true, opacity: 0.85, depthWrite: false }));   // kış kar yağışı
   private sonT = 0; private kare = 0;
   private imza = ""; private nesil = 0;
   private sonDurum: KoyDurum | null = null;
@@ -345,6 +346,8 @@ export class Koy3D {
     this.etiketler.domElement.className = "etiket-katman";
     this.kok.append(this.cizici.domElement, this.etiketler.domElement);
     this.sahne.add(this.dunya, this.ates, this.halka, this.hedefHalka, this.halk.grup);
+    { const n = 700, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * 170; p[i * 3 + 1] = Math.random() * 60; p[i * 3 + 2] = (Math.random() - 0.5) * 170; }
+      this.kar.geometry.setAttribute("position", new THREE.BufferAttribute(p, 3)); this.kar.visible = false; this.kar.frustumCulled = false; this.sahne.add(this.kar); }
     for (const r of [this.halka, this.hedefHalka]) { r.rotation.x = -Math.PI / 2; r.position.y = 0.08; r.visible = false; }
     this.kamera.position.set(82, 100, 90);
     this.kontrol = new OrbitControls(this.kamera, this.cizici.domElement);
@@ -394,6 +397,11 @@ export class Koy3D {
     const dt = Math.min(0.1, t - this.sonT || 0.016); this.sonT = t;
     this.kontrol.update();
     this.halk.adim(dt, t);
+    if (this.kar.visible) {                                                           // kar taneleri yavaşça düşer
+      const a = this.kar.geometry.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * (4 + (i % 5)); if (y < 0) y += 60; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(t + i) * dt * 0.8); }
+      a.needsUpdate = true;
+    }
     const titrek = 1 + Math.sin(t * 17) * 0.08 + Math.sin(t * 9.3) * 0.06;
     this.ates.intensity = (this.sonDurum?.cag !== "cag1" ? 60 : 160) * titrek;
     this.alevler.forEach((s, i) => { const w = 1.9 - i * 0.4 + Math.sin(t * (7 + i * 2)) * 0.22; s.scale.set(w, w * 1.35, 1); s.position.x = Math.sin(t * (3 + i)) * 0.12; });
@@ -407,7 +415,7 @@ export class Koy3D {
     this.boyutla();
     this.halk.esitle(d.uyeler, d.calisanlar, d.cag);
     const f = genislik(d);
-    const imza = JSON.stringify([d.cag, d.barinak, d.binalar.map((b) => b.seviye), d.calisanlar.map((c) => c.ad + c.gorev), d.yukseltHedefi, f]);
+    const imza = JSON.stringify([d.cag, d.barinak, d.binalar.map((b) => b.seviye), d.calisanlar.map((c) => c.ad + c.gorev), d.yukseltHedefi, f, d.mevsim ?? "yaz"]);
     if (imza === this.imza) return;
     this.imza = imza;
     this.f = f; this.halk.olcek = f;
@@ -421,6 +429,7 @@ export class Koy3D {
     this.sahne.remove(this.dunya);
     this.dunya.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
     this.dunya = yeni; this.sahne.add(yeni); this.hitler = hitler;
+    this.kar.visible = d.mevsim === "kis";
     this.hedefHalka.visible = !!d.yukseltHedefi && !!this.arsa[d.yukseltHedefi];
     if (d.yukseltHedefi && this.arsa[d.yukseltHedefi]) { const [x, z] = this.arsa[d.yukseltHedefi]!; this.hedefHalka.position.set(x, 0.08, z); }
     if (Math.abs(f - this.kameraF) > 0.001) {                                                       // köy büyüdü: kamera ve görüş mesafesi de açılır
@@ -448,7 +457,12 @@ export class Koy3D {
     const era = Number(d.cag.replace("cag", "")) || 1, k = era >= 2, rnd = tohum(7), f = this.f;
     evCag = era;
     const GOKYUZU = [0x141a3c, 0x8cc8ee, 0xf0c890, 0xa9bcd0, 0x9fd4f0, 0xb4c6d6, 0xa8a49a, 0x8fd0f5], ZEMIN = [0x6a7448, 0x6c9a40, 0x8a9a45, 0x667a48, 0x6fa046, 0x5f8a42, 0x5a6a50, 0x5aa04a];
-    const gok = GOKYUZU[era - 1] ?? GOKYUZU[1]!, yer = ZEMIN[era - 1] ?? ZEMIN[1]!;
+    const gok0 = GOKYUZU[era - 1] ?? GOKYUZU[1]!, yer0 = ZEMIN[era - 1] ?? ZEMIN[1]!;
+    // mevsim: zemin ve gökyüzü rengi kayar (ilkbahar taze yeşil, sonbahar kahverengi, kış karlı)
+    const MEV: Record<string, [number, number, number, number]> = { ilkbahar: [0x86c45f, 0.35, 0xb8dcf0, 0.2], yaz: [0, 0, 0, 0], sonbahar: [0xb07a30, 0.5, 0xe2b888, 0.28], kis: [0xf1f5f9, 0.88, 0xcdd8e2, 0.55] };
+    const mv = MEV[d.mevsim ?? "yaz"] ?? MEV.yaz!;
+    const karis = (taban: number, hedef: number, oran: number) => new THREE.Color(taban).lerp(new THREE.Color(hedef), oran).getHex();
+    const gok = karis(gok0, mv[2], mv[3]), yer = karis(yer0, mv[0], mv[1]);
     // ışık ve gökyüzü
     this.sahne.background = new THREE.Color(gok);
     this.sahne.fog = new THREE.Fog(gok, 150 * f, 330 * f);

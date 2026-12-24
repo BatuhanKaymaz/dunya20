@@ -96,7 +96,7 @@ public static class AnlikGorevler
     public static decimal TurCarpani(int tur) => 1m + TurArtisi * Math.Min(tur - 1, 5);
 
     /// <summary>İstemciye gösterilen durum.</summary>
-    public static object? Durum(string meslek, int tamamlanan)
+    public static object? Durum(string meslek, int tamamlanan, string mevsim = "yaz")
     {
         if (Siradaki(meslek, tamamlanan) is not { } s) return null;
         var g = s.Gorev; var z = Zincir(meslek)!; var i0 = s.Adim - 1;
@@ -104,7 +104,7 @@ public static class AnlikGorevler
         {
             adim = s.Adim, toplam = s.Toplam, tur = s.Tur, sonraki = s.Adim < s.Toplam ? s.Sonraki?.Ad : "Yeni tur (daha çok ödül)",
             siradakiler = Enumerable.Range(1, 3).Where(n => i0 + n < z.Length).Select(n => z[i0 + n].Ad).ToArray(),
-            gorev = new { kod = g.Kod, ad = g.Ad, mod = g.Mod, simge = g.Simge, simgeler = g.Simgeler, odulTuru = g.OdulTuru, odul = Math.Round(g.Odul * TurCarpani(s.Tur), 2), sure = g.Sure, hedef = g.Hedef, aciklama = g.Aciklama },
+            gorev = new { kod = g.Kod, ad = g.Ad, mod = g.Mod, simge = g.Simge, simgeler = Mevsimler.Simgeler(mevsim, g.OdulTuru, g.Mod) ?? g.Simgeler, odulTuru = g.OdulTuru, odul = Math.Round(g.Odul * TurCarpani(s.Tur) * Mevsimler.Carpan(mevsim, g.OdulTuru, g.Mod), 2), sure = g.Sure, hedef = g.Hedef, aciklama = g.Aciklama },
         };
     }
 }
@@ -118,7 +118,7 @@ public sealed class AnlikOturumlari
     public readonly ConcurrentDictionary<(Guid, int), DateTimeOffset> SonSizma = new();
 }
 
-public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOturumlari oturumlar, IstekDeposu depo, IRastgele zar)
+public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOturumlari oturumlar, IstekDeposu depo, IRastgele zar, Microsoft.Extensions.Configuration.IConfiguration ayar)
 {
     /// <summary>Saatte en çok bu kadar anlık görev oynanabilir; ödüller küçük olduğu için bu sınır dengeyi korur.</summary>
     public const int SaattaEnCok = 30;
@@ -286,7 +286,8 @@ public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOtur
         if (AnlikGorevler.Siradaki(o.Meslek, o.AnlikAdim) is not { } sira || sira.Gorev.Kod != g.Kod) return (Sonuc.Hatali(409, "Bu görev artık sıranda değil."), null);
         await KilitleOda(odaId);
         var oda = await db.Odalar.SingleAsync(x => x.Id == odaId);
-        var miktar = Math.Round(g.Odul * AnlikGorevler.TurCarpani(sira.Tur) * skor / 100m * Ustalik.Carpan(Ustalik.Seviye(o.Ustalik)), 2);
+        var mevsim = Mevsimler.Bul(oda.YilBaslangic, simdi, Mevsimler.YilSuresi(ayar));
+        var miktar = Math.Round(g.Odul * AnlikGorevler.TurCarpani(sira.Tur) * Mevsimler.Carpan(mevsim, g.OdulTuru, g.Mod) * skor / 100m * Ustalik.Carpan(Ustalik.Seviye(o.Ustalik)), 2);
         switch (g.OdulTuru)
         {
             case "yiyecek": oda.Yiyecek += miktar; break;

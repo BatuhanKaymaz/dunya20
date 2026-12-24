@@ -6,7 +6,7 @@ export type Gorev = { kod: string; ad: string; saat: number; odul: string; mikta
 export type Takas = { id: number; oda: number; ad: string; verTur: string; verMiktar: number; isteTur: string; isteMiktar: number };
 export type Acik = { kod: string; ad: string; bitis: string; hazir: boolean; bonus: number; miniOynandi: boolean; sefVerdi: boolean } | null;
 export type Koy = {
-  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; hazine: number; cagAdi: string; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; asker: number; silah: number; belge: number; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null; ekipEmriHazir: boolean; ekipEmriBitis: string | null; yilBitis: string | null };
+  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; hazine: number; cagAdi: string; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; asker: number; silah: number; belge: number; mevsim: string; mevsimAd: string; mevsimSimge: string; mevsimIpucu: string; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null; ekipEmriHazir: boolean; ekipEmriBitis: string | null; yilBitis: string | null };
   binalar: { tur: string; ad: string; seviye: number; maks: number }[];
   ekipSecenekleri: { meslek: string; kisi: number; gorevler: { kod: string; ad: string; saat: number; seviye: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null }[] }[];
   ben: { meslek: string; durum: string; ustalik: { puan: number; seviye: number; sonraki: number | null; onceki: number; unvan: string; minioyun: string | null } };
@@ -99,6 +99,7 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
   const anlikKutu = al && anlikAc ? h("div", { sinif: "anlik" }, h("h3", null, `⚡ Anlık görev · ${al.adim}/${al.toplam}${al.tur > 1 ? ` · ${al.tur}. tur` : ""}`),
     h("div", { sinif: "anlik-adimlar", "aria-hidden": "true" }, ...Array.from({ length: al.toplam }, (_, i) => h("i", { sinif: i + 1 < al.adim ? "bitti" : i + 1 === al.adim ? "simdi" : "" }))),
     h("p", { sinif: "not" }, al.gorev.aciklama),
+    h("small", { sinif: "not" }, `${k.oda.mevsimSimge} ${k.oda.mevsimIpucu}`),
     h("button", { onclick: () => anlikAc(al.gorev) }, `${al.gorev.simge} ${al.gorev.ad} · ${al.gorev.odul} ${ODUL[al.gorev.odulTuru] ?? al.gorev.odulTuru}`),
     h("small", { sinif: "not" }, `Sıradakiler: ${(al.siradakiler?.length ? al.siradakiler : [al.sonraki ?? "—"]).join(" → ")}`)) : null;
   const durum = k.ben.durum === "ata" ? h("div", { sinif: "cagri", role: "status" }, "👻 Ata ruhusun: görev yapamaz, oy veremezsin ama sohbet edebilirsin. Ertesi yıl yeni doğan olarak döneceksin.")

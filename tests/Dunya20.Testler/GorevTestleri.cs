@@ -903,11 +903,11 @@ public class GorevTestleri(Uygulama uyg)
     public async Task Anlik_gorev_zinciri_bitince_yeni_tur_baslar_odul_artar_ve_saatlik_sinir_vardir()
     {
         var (c, _, _, _) = await Koy("toplayici");
-        var uzunluk = (await Siradaki(c)).GetProperty("toplam").GetInt32();
+        var uzunluk = (await Siradaki(c)).GetProperty("toplam").GetInt32(); var baz = (await Siradaki(c)).GetProperty("gorev").GetProperty("odul").GetDecimal();
         for (var i = 0; i < uzunluk; i++) Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 100)).StatusCode);                          // tüm zinciri bitir
         var tur2 = await Siradaki(c);
         Assert.Equal("meyve_1", tur2.GetProperty("gorev").GetProperty("kod").GetString()); Assert.Equal(2, tur2.GetProperty("tur").GetInt32());   // başa döner, 2. tur
-        Assert.True(tur2.GetProperty("gorev").GetProperty("odul").GetDecimal() > 3m);                                                    // 2. tur ödülü daha yüksek
+        Assert.True(tur2.GetProperty("gorev").GetProperty("odul").GetDecimal() > baz);                                                    // 2. tur ödülü daha yüksek
         for (var i = uzunluk; i < Dunya20.Oyun.AnlikGorevKurallari.SaattaEnCok; i++) Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 60)).StatusCode);
         var kod = (await Siradaki(c)).GetProperty("gorev").GetProperty("kod").GetString();
         Assert.Equal(HttpStatusCode.TooManyRequests, (await c.Gonder("/api/anlik/basla", new { kod })).StatusCode);
@@ -1035,6 +1035,32 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/sef/belge", new { tur = "barinak" })).StatusCode);               // 1 belge kaldı, yetmez
         Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/belge", new { tur = "kesif" })).StatusCode);                       // 1 belge
         Assert.Equal(0, (await Koyum(sef)).GetProperty("belge").GetInt32());
+    }
+
+    [Fact]
+    public void Mevsim_yilin_dort_diliminden_bulunur()
+    {
+        var simdi = DateTimeOffset.Parse("2026-01-01T00:00:00Z"); var yil = TimeSpan.FromHours(168);
+        Assert.Equal("ilkbahar", Dunya20.Oyun.Mevsimler.Bul(null, simdi, yil));
+        Assert.Equal("ilkbahar", Dunya20.Oyun.Mevsimler.Bul(simdi - TimeSpan.FromHours(10), simdi, yil));
+        Assert.Equal("yaz", Dunya20.Oyun.Mevsimler.Bul(simdi - TimeSpan.FromHours(50), simdi, yil));
+        Assert.Equal("sonbahar", Dunya20.Oyun.Mevsimler.Bul(simdi - TimeSpan.FromHours(100), simdi, yil));
+        Assert.Equal("kis", Dunya20.Oyun.Mevsimler.Bul(simdi - TimeSpan.FromHours(150), simdi, yil));
+    }
+
+    [Fact]
+    public async Task Mevsim_gorev_odulunu_ve_hayvanlari_degistirir()
+    {
+        var (c, _, odaId, _) = await Koy("sifaci");
+        await Duzenle(odaId, o => o.YilBaslangic = uyg.Saat.GetUtcNow() - TimeSpan.FromHours(10));
+        var bahar = await Siradaki(c); Assert.Equal("ilkbahar", (await Koyum(c)).GetProperty("mevsim").GetString());
+        await Duzenle(odaId, o => o.YilBaslangic = uyg.Saat.GetUtcNow() - TimeSpan.FromHours(150));
+        var kis = await Siradaki(c); Assert.Equal("kis", (await Koyum(c)).GetProperty("mevsim").GetString());
+        Assert.True(bahar.GetProperty("gorev").GetProperty("odul").GetDecimal() > kis.GetProperty("gorev").GetProperty("odul").GetDecimal());   // ot ilkbaharda bol, kışın kıt
+        Assert.NotEqual(bahar.GetProperty("gorev").GetProperty("simgeler").GetString(), kis.GetProperty("gorev").GetProperty("simgeler").GetString());   // mevsime göre bitkiler
+        var (avci, _, odaA, _) = await Koy("avci");
+        await Duzenle(odaA, o => o.YilBaslangic = uyg.Saat.GetUtcNow() - TimeSpan.FromHours(150));
+        Assert.Contains("🐺", (await Siradaki(avci)).GetProperty("gorev").GetProperty("simgeler").GetString());                              // kışın avlanılan hayvanlar
     }
 
     [Fact]
