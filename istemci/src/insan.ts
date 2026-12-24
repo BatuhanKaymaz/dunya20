@@ -3,7 +3,7 @@ import * as THREE from "three";
 /** Kodla üretilmiş, eklemli 3B insan. Kol ve bacaklar menteşelidir; yürür, çalışır, talim yapar. Kişiye özgü yüz ve saç rengi kullanıcı adından gelir. */
 export type Mod = "bekle" | "yuru" | "calis" | "talim";
 
-const TEN = [0xf0c9a0, 0xe0b48a, 0xd9a477, 0xc98b5e, 0xb97a4f, 0x8a5a3c];
+const TEN = [0xe3b78e, 0xd4a07a, 0xc48e66, 0xb37a52, 0x9c6540, 0x7a4e32];
 const SAC = [0x2b1a12, 0x3b2a20, 0x4a3a2a, 0x7a2e1a, 0xc2562e, 0xd8d2c8, 0x111111];
 const GOMLEK: Record<string, number> = { avci: 0x8a5a33, toplayici: 0x6f8f3f, oduncu: 0x9a4a2e, insaatci: 0xc79a3a, sifaci: 0x3f8f86, tasusta: 0x6e7480, izci: 0x6a4a8f, asker: 0x7a2c25, komutan: 0x5a1f1a, cirak: 0x8a7a63, ciftci: 0x5f8a3a, comlekci: 0xa8583a, dokumaci: 0x8a6fb0, sef: 0x7a3f1d, elci: 0x2f5f9a };
 const ozet = (s: string) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -68,7 +68,7 @@ export class Insan {
     const ust = GOMLEK[meslek] ?? (0x707070 + (ozet(meslek) % 0x80) * 0x010203);
     // çağın giyimi: üst giysinin boyu ve genişliği, bacak ve ayakkabı malzemesi
     const KETEN = 0xd9ccaa, YUN = 0x6e5a42, KURK = 0x6a4a2e, DERI = 0x4a3220;
-    const govdeRenk = [KURK, KETEN, ust, YUN, 0xe8e0cc, ust, ust, ust][e - 1]!;                    // 1 kürk, 2 keten, 3 renkli tunik, 4 yün, 5 krem tunik, 6-8 mesleğin rengi
+    const govdeRenk = [0x7d5c3a, KETEN, ust, YUN, 0xe8e0cc, ust, ust, ust][e - 1]!;                    // 1 kürk, 2 keten, 3 renkli tunik, 4 yün, 5 krem tunik, 6-8 mesleğin rengi
     const alt = [0, 0, 0, 0x4b3d30, 0, 0x6a3a3a, 0x3a3a42, 0x3c5078][e - 1]!;                      // pantolon/çorap: 4 yün, 6 çorap, 7 ceket pantolonu, 8 kot
     const yb = [-0.16, -0.38, -0.26, -0.18, -0.8, -0.3, -0.12, -0.02][e - 1]!;                    // üst giysinin etek ucu
     const rb = [0.2, 0.25, 0.23, 0.2, 0.33, 0.23, 0.18, 0.17][e - 1]!;                             // etek ucu genişliği
@@ -78,8 +78,8 @@ export class Insan {
     this.d = d;
     this.grup.add(kalca); kalca.add(govde);
     // gövde: göğüsten çağın etek boyuna inen yumuşak koni (yassı: göğüs derinliği genişliğinin üçte ikisi)
-    const gh = 0.62 - yb, tunik = silindir(0.17, rb, gh, e === 1 ? ten : gomlek, 16); tunik.scale.z = 0.66; tunik.position.y = 0.62 - gh / 2; govde.add(tunik);
-    const omuz = kapsul(0.075, 0.28, e === 1 ? ten : gomlek); omuz.rotation.z = Math.PI / 2; omuz.position.y = 0.56; omuz.scale.z = 1.2; govde.add(omuz);
+    const gh = 0.62 - yb, tunik = silindir(0.17, rb, gh, gomlek, 16); tunik.scale.z = 0.66; tunik.position.y = 0.62 - gh / 2; govde.add(tunik);
+    const omuz = kapsul(0.075, 0.28, gomlek); omuz.rotation.z = Math.PI / 2; omuz.position.y = 0.56; omuz.scale.z = 1.2; govde.add(omuz);
     const kmr = silindir(0.16, 0.165, 0.05, kemer, 16); kmr.scale.z = 0.7; kmr.position.y = 0.05; if (e !== 8 || meslek !== "doktor") govde.add(kmr);
     const boyun = silindir(0.045, 0.055, 0.12, ten, 10); boyun.position.y = 0.65; govde.add(boyun);
     if (e === 1) {                                                                                  // kürk: omuzdan sarılı post, bel kürkü

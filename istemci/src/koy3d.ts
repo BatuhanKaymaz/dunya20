@@ -363,6 +363,15 @@ function dokuAl(ad: string, renk: boolean, tekrar: number): THREE.Texture {
   }
   return t;
 }
+/** Kenarı yumuşakça sönen daire: toprak meydan çime keskin çizgiyle değil, karışarak geçer. */
+let daireDoku: THREE.CanvasTexture | null = null;
+function yumusakDaire(): THREE.CanvasTexture {
+  if (daireDoku) return daireDoku;
+  const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d")!;
+  const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "#fff"); gr.addColorStop(0.68, "#fff"); gr.addColorStop(1, "#000");
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+  return (daireDoku = new THREE.CanvasTexture(c));
+}
 function dokuUygula(m: THREE.MeshStandardMaterial, ad: string, tekrar: number, renkli: boolean) {
   if (renkli) m.map = dokuAl(ad, true, tekrar);
   m.normalMap = dokuAl(ad, false, tekrar); m.normalScale.set(0.8, 0.8);
@@ -580,9 +589,9 @@ export class Koy3D {
     dokuUygula(zeminMat, "cim", 260 * f / 14, !kisZemin);
     const zemin = new THREE.Mesh(new THREE.CircleGeometry(300 * f, 96), zeminMat);   // zemin sisle birlikte ufka kadar uzanır; keskin kenar görünmez
     zemin.rotation.x = -Math.PI / 2; zemin.receiveShadow = true; g.add(zemin);
-    const meydanMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(k ? 0xc9b890 : 0xa89878).lerp(new THREE.Color(0xffffff), 0.5), roughness: 1 });
-    dokuUygula(meydanMat, "toprak", 72 * f / 12, true);
-    const meydan = new THREE.Mesh(new THREE.CircleGeometry(36 * f, 64), meydanMat);
+    const meydanMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(k ? 0x9a9684 : 0x8c8878).lerp(new THREE.Color(0xffffff), 0.3), roughness: 1, transparent: true, opacity: 0.62, alphaMap: yumusakDaire(), depthWrite: false });   // kenarı çimle karışan, ezilmiş toprak
+    dokuUygula(meydanMat, "toprak", 80 * f / 12, true);
+    const meydan = new THREE.Mesh(new THREE.CircleGeometry(40 * f, 64), meydanMat);
     meydan.rotation.x = -Math.PI / 2; meydan.position.y = 0.02; meydan.receiveShadow = true; g.add(meydan);
     const ic = new THREE.Mesh(new THREE.CircleGeometry(8, 48), new THREE.MeshStandardMaterial({ color: k ? 0xa38c5e : 0x75604a, roughness: 1 }));
     ic.rotation.x = -Math.PI / 2; ic.position.y = 0.03; ic.receiveShadow = true; g.add(ic);
