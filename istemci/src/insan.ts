@@ -233,3 +233,25 @@ export class Insan {
     }
   }
 }
+
+/** Uzaktan görünen çok hafif insan: gövde, bacak ve baş (3 parça, paylaşılan geometri ve malzeme). Kameraya yaklaşınca yerini ayrıntılı modele bırakır. */
+const UZAK_GOVDE = new THREE.CapsuleGeometry(0.2, 0.55, 3, 8), UZAK_BACAK = new THREE.CapsuleGeometry(0.13, 0.5, 3, 6), UZAK_BAS = new THREE.SphereGeometry(0.17, 8, 6);
+const uzakMat = new Map<number, THREE.MeshStandardMaterial>();
+const uzakMalzeme = (c: number) => { let m = uzakMat.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }); uzakMat.set(c, m); } return m; };
+export class UzakInsan {
+  readonly grup = new THREE.Group();
+  private govde: THREE.Mesh; private bacak: THREE.Mesh; private faz = Math.random() * 6.28;
+  constructor(ad: string, meslek: string, cag: string) {
+    const h = ozet(ad), e = Number(cag.replace("cag", "")) || 1;
+    this.bacak = new THREE.Mesh(UZAK_BACAK, uzakMalzeme(e === 1 || e === 2 || e === 3 || e === 5 ? TEN[h % TEN.length]! : 0x4b3d30)); this.bacak.scale.x = 1.45; this.bacak.position.y = 0.5;
+    this.govde = new THREE.Mesh(UZAK_GOVDE, uzakMalzeme(GOMLEK[meslek] ?? 0x8a7a63)); this.govde.position.y = 1.18;
+    const bas = new THREE.Mesh(UZAK_BAS, uzakMalzeme(TEN[h % TEN.length]!)); bas.position.y = 1.78;
+    this.grup.add(this.bacak, this.govde, bas);
+  }
+  guncelle(t: number, mod: Mod, hiz = 1) {
+    const yuru = mod === "yuru";
+    const z = yuru ? Math.abs(Math.sin(t * 6 * hiz + this.faz)) * 0.07 : mod === "calis" || mod === "talim" ? Math.sin(t * 4 + this.faz) * 0.05 : 0;
+    this.govde.position.y = 1.18 + z; this.grup.children[2]!.position.y = 1.78 + z;
+    this.govde.rotation.x = mod === "calis" ? 0.25 + Math.sin(t * 4 + this.faz) * 0.15 : 0;
+  }
+}

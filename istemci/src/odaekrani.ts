@@ -34,7 +34,7 @@ export class OdaEkrani {
   private icerik = h("div", { sinif: "cekmece-ic" });
   private rayDugme = new Map<Cekmece, HTMLButtonElement>();
   private sefYazi: HTMLElement | null = null;
-  private ustKapali = false;
+  private ustKapali = innerWidth < 700;                  // dar telefon ekranında kaynak satırı kapalı başlar: köy daha geniş görünür
   private sonBildirim = -1;
   private raporGosteriliyor = false;
   private bildirimler: Bildirim[] = [];
@@ -53,6 +53,7 @@ export class OdaEkrani {
       this.rayDugme.set(k, d); return d;
     }));
     rayEl.append(h("button", { sinif: "ray-dugme", title: "Dünya haritası", "aria-label": "Dünya haritası", onclick: () => void dunyaHaritasiAc(this.kok, this.o?.ad ?? "Köyüm", this.k?.oda.cag ?? "cag1", (id) => void this.kabileDurumu(id)) }, h("span", null, "🧭"), h("small", null, "Harita")));
+    this.ust.classList.toggle("kapali", this.ustKapali);
     this.sohbet.okunmamisDegisti = () => this.noktaYaz();
     this.sohbet.yoneticiMesaji = (m) => { this.bildir(m); void this.yenile(); };   // yönetici bildirimi anında görünür, zil sayısı güncellenir
     const kapat = h("button", { sinif: "kapat", "aria-label": "Paneli kapat", onclick: () => this.ac(null) }, "✕");

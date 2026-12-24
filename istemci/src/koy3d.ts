@@ -10,6 +10,7 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { clone as iskeletKopyala } from "three/addons/utils/SkeletonUtils.js";
 export { iskeletKopyala };
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Halk, type Uye } from "./halk";
 import { gercekInsanHazirla } from "./gercekinsan";
 
@@ -23,6 +24,51 @@ const ARSA_TEMEL: Record<string, [number, number]> = {
 };
 const BUYUME = 2.4;   // köy yarıçapı çarpanı
 const ARSA: Record<string, [number, number]> = Object.fromEntries(Object.entries(ARSA_TEMEL).map(([t, [x, z]]) => [t, [x * BUYUME, z * BUYUME]]));
+/** Telefon/tablet (dokunmatik ya da dar ekran): daha az doğa, gölge yalnız binalarda ve insanlarda, daha düşük çözünürlük. */
+const MOBIL = matchMedia("(pointer: coarse)").matches || innerWidth < 900;
+const YOG = MOBIL ? 0.45 : 1;                         // ağaç, kaya, ot sayısı çarpanı
+
+/** Hareket etmeyen parçaları (ağaç, kaya, ev, sur...) malzemeye ve bölgeye göre tek geometride birleştirir: çizim çağrısı binlerden birkaç yüze iner, telefonda kasma azalır.
+ *  İnsanlar, hayvanlar, işaretler ve tıklanabilir arsalar birleştirilmez. */
+function statikBirlestir(kok: THREE.Object3D) {
+  kok.updateMatrixWorld(true);
+  type Grup = { mat: THREE.Material; geo: THREE.BufferGeometry[]; kaynak: THREE.Mesh[]; golge: boolean };
+  const gruplar = new Map<string, Grup>();
+  const f32 = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
+    const n = new Float32Array(a.count * a.itemSize), fn = ["getX", "getY", "getZ", "getW"] as const;
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) n[i * a.itemSize + k] = a[fn[k]!](i);
+    return new THREE.BufferAttribute(n, a.itemSize);
+  };
+  const gez = (o: THREE.Object3D) => {
+    if (o.userData.dinamik) return;
+    for (const c of o.children) gez(c);
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || m.userData.tur || Array.isArray(m.material) || !m.geometry.getAttribute("position")) return;
+    const mat = m.material as THREE.Material & { vertexColors?: boolean };
+    const p = new THREE.Vector3().setFromMatrixPosition(m.matrixWorld);
+    const anahtar = `${mat.uuid}|${Math.floor(p.x / 80)}|${Math.floor(p.z / 80)}|${m.castShadow ? 1 : 0}`;
+    const g = m.geometry.clone();
+    for (const ad of Object.keys(g.attributes)) if (ad !== "position" && ad !== "normal" && ad !== "uv" && !(ad === "color" && mat.vertexColors)) g.deleteAttribute(ad);
+    g.morphAttributes = {};
+    for (const ad of Object.keys(g.attributes)) g.setAttribute(ad, f32(g.getAttribute(ad)));        // önce ondalıklı sayıya çevir (sıkıştırılmış modellerde dönüşüm tam sayıya yuvarlanıp parçaları bozmasın)
+    g.applyMatrix4(m.matrixWorld);
+    if (!g.getAttribute("normal")) g.computeVertexNormals();
+    if (!g.getAttribute("uv")) g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position")!.count * 2), 2));
+    if (!g.index) { const n = g.getAttribute("position")!.count, idx = new Uint32Array(n); for (let i = 0; i < n; i++) idx[i] = i; g.setIndex(new THREE.BufferAttribute(idx, 1)); }
+    let gr = gruplar.get(anahtar); if (!gr) { gr = { mat, geo: [], kaynak: [], golge: m.castShadow }; gruplar.set(anahtar, gr); }
+    gr.geo.push(g); gr.kaynak.push(m);
+  };
+  gez(kok);
+  for (const gr of gruplar.values()) {
+    if (gr.geo.length < 2) continue;
+    const b = mergeGeometries(gr.geo, false);
+    if (!b) continue;                                                                        // birleşmediyse parçalar olduğu gibi kalır
+    for (const m of gr.kaynak) m.removeFromParent();
+    const mesh = new THREE.Mesh(b, gr.mat); mesh.castShadow = gr.golge; mesh.receiveShadow = true; kok.add(mesh);
+  }
+  for (const gr of gruplar.values()) for (const g of gr.geo) g.dispose();
+}
+
 /** Köyün büyüme çarpanı: halk, çağ ve bina seviyeleri arttıkça zemin, sur, doğa halkası, evler ve arsalar genişler (küçük köy 1.0'dır, en çok 2.0). */
 export function genislik(d: KoyDurum): number {
   const era = Number(d.cag.replace("cag", "")) || 1, bina = d.binalar.reduce((t, b) => t + b.seviye, 0);
@@ -51,6 +97,7 @@ type Yer = { m: string; o?: () => THREE.Object3D; x?: number; y?: number; z?: nu
 async function koy(ust: THREE.Object3D, y: Yer) {
   const m = y.o ? y.o() : y.m === "ev" ? ev() : (await modelYukle(y.m)).clone(true);
   m.position.set(y.x ?? 0, y.y ?? 0, y.z ?? 0);
+  if (MOBIL && /^(cag\/ortak_|nature\/)/.test(y.m)) m.traverse((o) => { o.castShadow = false; });        // telefonda ağaç/kaya/otlar gölge düşürmez
   m.rotation.y = y.r ?? 0;
   m.scale.setScalar((y.s ?? 1) * (y.m === "ev" ? 0.55 : 1));
   if (y.boy) { const kt = new THREE.Box3().setFromObject(m), en = Math.max(kt.max.x - kt.min.x, kt.max.z - kt.min.z, 1e-6); m.scale.multiplyScalar(y.boy / en); const k2 = new THREE.Box3().setFromObject(m); m.position.y += -k2.min.y; }
@@ -303,7 +350,7 @@ const yildizDoku = (() => { let t: THREE.CanvasTexture | null = null; return () 
 function seviyeSusu(tur: string, s: number, cag: string, boy: number): Yer[] {
   const L = Math.min(3, Math.max(1, s)), e = Number(cag.replace("cag", "")) || 1, out: Yer[] = [];
   const bayrak = (x: number, z: number) => out.push({ m: "", o: () => { const g = new THREE.Group(); g.add(silM(0.07, 0.09, 4.2, 0x5a4630, 0, 2.1, 0, 8)); const bez = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0), new THREE.MeshStandardMaterial({ color: BAYRAK_RENK[e] ?? 0xb04a2a, side: THREE.DoubleSide, roughness: 0.9 })); bez.position.set(0.85, 3.6, 0); bez.castShadow = true; g.add(bez); return g; }, x, z });
-  const mesale = (x: number, z: number) => out.push({ m: "", o: () => { const g = new THREE.Group(); g.add(silM(0.06, 0.08, 1.8, 0x4a3a2a, 0, 0.9, 0, 8)); const alev = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffa040 })); alev.position.y = 2; g.add(alev); const isik = new THREE.PointLight(0xffa860, 6, 9, 2); isik.position.y = 2.2; g.add(isik); return g; }, x, z });
+  const mesale = (x: number, z: number) => out.push({ m: "", o: () => { const g = new THREE.Group(); g.add(silM(0.06, 0.08, 1.8, 0x4a3a2a, 0, 0.9, 0, 8)); const alev = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffa040 })); alev.position.y = 2; g.add(alev); return g; }, x, z });
   if (L >= 2) { bayrak(-boy * 0.62, boy * 0.35); mesale(-boy * 0.34, boy * 0.62); mesale(boy * 0.34, boy * 0.62); out.push({ m: S("barrel"), x: boy * 0.62, z: boy * 0.4, s: 1.5 }, { m: S("box"), x: boy * 0.62, z: boy * 0.4 - 1.4, s: 1.4 }); }
   if (L >= 3) {
     bayrak(boy * 0.62, boy * 0.35);
@@ -467,7 +514,7 @@ export class Koy3D {
       const obj = iskeletKopyala(kaynak.scene);
       obj.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.frustumCulled = false; } });
       const kutu = (obj.updateMatrixWorld(true), new THREE.Box3().setFromObject(obj, true)), boy = Math.max(kutu.max.x - kutu.min.x, kutu.max.z - kutu.min.z, 0.001);
-      const sar = new THREE.Group(); obj.scale.setScalar(uzunluk / boy); sar.add(obj);
+      const sar = new THREE.Group(); sar.userData.dinamik = true; obj.scale.setScalar(uzunluk / boy); sar.add(obj);
       const a = rnd() * Math.PI * 2, r = (58 + rnd() * 50) * f; sar.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.add(sar);
       const mixer = new THREE.AnimationMixer(obj), klipler = kaynak.animations, c = klipler.find((k) => k.name === klip) ?? klipler[0];
       if (c) { const e = mixer.clipAction(c); e.timeScale = hizli; e.time = rnd() * c.duration; e.play(); }
@@ -491,7 +538,7 @@ export class Koy3D {
   readonly kok = document.createElement("div");
   private sahne = new THREE.Scene();
   private kamera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
-  private cizici = new THREE.WebGLRenderer({ antialias: devicePixelRatio < 1.5, powerPreference: "high-performance" });
+  private cizici = new THREE.WebGLRenderer({ antialias: !MOBIL && devicePixelRatio < 1.5, powerPreference: "high-performance" });
   private etiketler = new CSS2DRenderer();
   private kontrol: OrbitControls;
   private dunya = new THREE.Group();
@@ -508,6 +555,15 @@ export class Koy3D {
   private gokGunduz = new THREE.Color(0x8cc8ee); private sonGun = -10; private geceK = 1;
   private kar = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 0.55, transparent: true, opacity: 0.85, depthWrite: false }));   // kış kar yağışı
   private sonT = 0; private kare = 0;
+  private kalite = MOBIL ? 1 : 2; private kareSay = 0; private kareTop = 0;
+  private frustum = new THREE.Frustum(); private pm = new THREE.Matrix4();
+  /** Çerçeve süresi sürekli uzunsa kalite basamak basamak düşer: önce gölge ve parlama kapanır, sonra çözünürlük azalır. */
+  private kaliteDusur() {
+    if (this.kalite >= 2) { this.kalite = 1; this.efekt = null; this.cizici.shadowMap.enabled = false; if (this.gunes) this.gunes.castShadow = false; }
+    else if (this.kalite === 1) { this.kalite = 0; this.cizici.shadowMap.enabled = false; if (this.gunes) this.gunes.castShadow = false; this.cizici.setPixelRatio(1); this.boyutla(); }
+    else return;
+    this.sahne.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m)) m.needsUpdate = true; });
+  }
   private efekt: EffectComposer | null = null;                                     // yalnız bilgisayarda: hafif parlama, vinyet, renk ayarı
   private imza = ""; private nesil = 0;
   private sonDurum: KoyDurum | null = null;
@@ -521,7 +577,7 @@ export class Koy3D {
   constructor(tikla: (tur: string) => void) {
     this.tikla = tikla;
     this.kok.className = "koy3d";
-    this.cizici.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    this.cizici.setPixelRatio(Math.min(devicePixelRatio, MOBIL ? 1.1 : 1.5));
     this.cizici.shadowMap.enabled = true; this.cizici.shadowMap.type = THREE.PCFSoftShadowMap;
     this.cizici.toneMapping = THREE.ACESFilmicToneMapping; this.cizici.toneMappingExposure = 1.05;
     // gerçekçi ışık: gökyüzü HDRI'sı ortam ışığı olur (Poly Haven, CC0)
@@ -538,6 +594,7 @@ export class Koy3D {
       }));
       c.addPass(new OutputPass()); this.efekt = c;
     }
+    if (location.search.includes("perf")) (window as unknown as { __koy: Koy3D }).__koy = this;                 // yalnız ölçüm: adrese ?perf eklenince çizim istatistikleri okunur
     this.cizici.domElement.setAttribute("aria-label", "Köyün 3 boyutlu görünümü"); this.cizici.domElement.tabIndex = 0;
     this.etiketler.domElement.className = "etiket-katman";
     this.kok.append(this.cizici.domElement, this.etiketler.domElement);
@@ -558,7 +615,7 @@ export class Koy3D {
 
     const dom = this.cizici.domElement;
     dom.addEventListener("pointerdown", (e) => { this.basma = { x: e.clientX, y: e.clientY }; });
-    dom.addEventListener("pointerup", (e) => { const b = this.basma; this.basma = null; if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) < 6) { if (this.zeminTikla) { const p = this.zeminNoktasi(e); if (p) this.zeminTikla(p); } else { const t = this.sec(e); if (t) this.tikla(t); } } });
+    dom.addEventListener("pointerup", (e) => { const b = this.basma; this.basma = null; if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) < (e.pointerType === "touch" ? 16 : 6)) { if (this.zeminTikla) { const p = this.zeminNoktasi(e); if (p) this.zeminTikla(p); } else { const t = this.sec(e); if (t) this.tikla(t); } } });
     dom.addEventListener("contextmenu", (e) => { if (!this.zeminTikla) return; e.preventDefault(); const p = this.zeminNoktasi(e); if (p) this.sagTik?.(p); });
     dom.addEventListener("pointermove", (e) => { if (this.zeminTikla) { this.vurgula(null); dom.style.cursor = "crosshair"; return; }   // görev sırasında inşaat arsası işaretleri çıkmaz
       const t = this.basma ? null : this.sec(e); dom.style.cursor = t ? "pointer" : "grab"; this.vurgula(t); });
@@ -626,7 +683,10 @@ export class Koy3D {
     this.kontrol.update();
     if (this.takip) { const d = new THREE.Vector3(this.takip.x - this.kontrol.target.x, 0, this.takip.z - this.kontrol.target.z).multiplyScalar(Math.min(1, dt * 4)); this.kontrol.target.add(d); this.kamera.position.add(d); }
     this.kareDinleyici?.(dt, t);
-    this.halk.adim(dt, t); this.hayvanGuncelle(dt);
+    this.kamera.updateMatrixWorld(); this.kamera.matrixWorldInverse.copy(this.kamera.matrixWorld).invert();
+    this.pm.multiplyMatrices(this.kamera.projectionMatrix, this.kamera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.pm);
+    this.halk.yakinMesafe = MOBIL ? 90 : 150; this.halk.adim(dt, t, this.frustum, this.kamera.position); this.hayvanGuncelle(dt);
+    if (this.hazir && this.kalite > 0 && !this.zeminTikla) { this.kareSay++; this.kareTop += dt; if (this.kareSay >= 150) { if (this.kareTop / this.kareSay > 0.05) this.kaliteDusur(); this.kareSay = 0; this.kareTop = 0; } }
     if (this.kar.visible) {                                                           // kar taneleri yavaşça düşer
       const a = this.kar.geometry.getAttribute("position") as THREE.BufferAttribute;
       for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * (4 + (i % 5)); if (y < 0) y += 60; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(t + i) * dt * 0.8); }
@@ -658,6 +718,7 @@ export class Koy3D {
     this.kur(yeni, d, etiketler, hitler);
     try { await Promise.all(this.bekleyenler.splice(0)); } catch (e) { console.error("Model yüklenemedi", e); }
     if (benim !== this.nesil) return;                    // daha yeni bir istek geldi
+    try { if (!location.search.includes("birlesme=0")) statikBirlestir(yeni); } catch (e) { console.warn("Birleştirme atlandı", e); }
     this.sahne.remove(this.dunya);
     this.dunya.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
     this.dunya = yeni; this.sahne.add(yeni); this.hitler = hitler;
@@ -723,18 +784,18 @@ export class Koy3D {
     const meydanMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(k ? 0x9a9684 : 0x8c8878).lerp(new THREE.Color(0xffffff), 0.3), roughness: 1, transparent: true, opacity: 0.62, alphaMap: yumusakDaire(), depthWrite: false });   // kenarı çimle karışan, ezilmiş toprak
     dokuUygula(meydanMat, "toprak", 80 * f / 12, true);
     const meydan = new THREE.Mesh(new THREE.CircleGeometry(49 * f, 72), meydanMat);
-    meydan.rotation.x = -Math.PI / 2; meydan.position.y = 0.02; meydan.receiveShadow = true; g.add(meydan);
+    meydan.rotation.x = -Math.PI / 2; meydan.position.y = 0.25; meydan.receiveShadow = true; g.add(meydan);   // zemine yapışık katmanlar yeterince yukarıda: telefonda derinlik hassasiyeti düşük, z-çakışması (titreyen çizgiler) olmasın
     const ic = new THREE.Mesh(new THREE.CircleGeometry(8, 48), new THREE.MeshStandardMaterial({ color: k ? 0xa38c5e : 0x75604a, roughness: 1 }));
-    ic.rotation.x = -Math.PI / 2; ic.position.y = 0.03; ic.receiveShadow = true; g.add(ic);
+    ic.rotation.x = -Math.PI / 2; ic.position.y = 0.4; ic.receiveShadow = true; g.add(ic);
 
     // doğa: ağaçlar, kayalar, çalılar (köyün dışı)
     const agac = [C("ortak_mese"), C("ortak_cam"), C("ortak_cam")];
-    for (let i = 0; i < Math.round(170 * f); i++) { const a = rnd() * Math.PI * 2, r = (53 + rnd() * 70) * f; this.ekle(g, { m: agac[Math.floor(rnd() * agac.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.9 + rnd() * 0.9 }); }
-    for (let i = 0; i < Math.round(50 * f); i++) { const a = rnd() * Math.PI * 2, r = (46 + rnd() * 60) * f; this.ekle(g, { m: C("ortak_kaya"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.5 + rnd() * 0.8 }); }
-    for (let i = 0; i < Math.round(130 * f); i++) { const a = rnd() * Math.PI * 2, r = (40 + rnd() * 70) * f, cali = rnd() < 0.4; this.ekle(g, { m: C(cali ? "ortak_cali" : "ortak_cimen"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: cali ? 0.8 + rnd() * 0.6 : 1.8 + rnd() }); }
+    for (let i = 0; i < Math.round(170 * f * YOG); i++) { const a = rnd() * Math.PI * 2, r = (53 + rnd() * 70) * f; this.ekle(g, { m: agac[Math.floor(rnd() * agac.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.9 + rnd() * 0.9 }); }
+    for (let i = 0; i < Math.round(50 * f * YOG); i++) { const a = rnd() * Math.PI * 2, r = (46 + rnd() * 60) * f; this.ekle(g, { m: C("ortak_kaya"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.5 + rnd() * 0.8 }); }
+    for (let i = 0; i < Math.round(130 * f * YOG); i++) { const a = rnd() * Math.PI * 2, r = (40 + rnd() * 70) * f, cali = rnd() < 0.4; this.ekle(g, { m: C(cali ? "ortak_cali" : "ortak_cimen"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: cali ? 0.8 + rnd() * 0.6 : 1.8 + rnd() }); }
 
     // çiçekler ve yabani otlar: köyün içi ve dışı daha canlı
-    for (let i = 0; i < Math.round(60 * f); i++) { const a = rnd() * Math.PI * 2, r = (14 + rnd() * 90) * f; this.ekle(g, { m: N(rnd() < 0.5 ? "flower_yellowA" : "flower_redA"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 2 + rnd() }); }
+    for (let i = 0; i < Math.round(60 * f * YOG); i++) { const a = rnd() * Math.PI * 2, r = (50 + rnd() * 80) * f; this.ekle(g, { m: N(rnd() < 0.5 ? "flower_yellowA" : "flower_redA"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 2 + rnd() }); }
     this.bekleyenler.push(this.hayvanEkle(g, "tilki", 1.7, 3, rnd, f, "Survey", 0.6).catch(() => {}));
     this.bekleyenler.push(this.hayvanEkle(g, "at", 3.2, 2, rnd, f, "", 0.25).catch(() => {}));
 

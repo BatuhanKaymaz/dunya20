@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { Insan, type Mod } from "./insan";
+import { Insan, UzakInsan, type Mod } from "./insan";
 import { GercekInsan, gercekInsanVar } from "./gercekinsan";
 
 export type Uye = { ad: string; meslek: string; seviye?: number };
 export type Calisan = { ad: string; gorev: string; meslek: string };
-type Figur = { insan: Insan | GercekInsan; meslek: string; seviye: number; hedef: THREE.Vector3 | null; bekle: number; mod: Mod; aci: number; baktigi: [number, number] | null };
+type Figur = { gizli?: boolean; ad: string; cag: string; basit: UzakInsan; gercek?: GercekInsan | Insan; yakin: boolean; insan: Insan | GercekInsan | UzakInsan; meslek: string; seviye: number; hedef: THREE.Vector3 | null; bekle: number; mod: Mod; aci: number; baktigi: [number, number] | null };
 
 const MESLEK_BINA: Record<string, string> = { avci: "av_kulubesi", oduncu: "odunluk", sifaci: "sifaci_cadiri", tasusta: "tas_atolyesi", izci: "gozcu_kulesi", komutan: "kisla", insaatci: "ambar", toplayici: "ambar", asker: "kisla", ciftci: "ambar", comlekci: "ambar", dokumaci: "sifaci_cadiri", sef: "elcilik", elci: "elcilik" };
 const BOY = 2.3;
@@ -19,18 +19,18 @@ export class Halk {
   constructor(private arsa: Record<string, [number, number]>) {}
 
   private yeniFigur(u: Uye, cag: string, i: number): Figur {
-    const insan = gercekInsanVar() ? new GercekInsan(u.ad, u.meslek, cag, u.seviye ?? 1) : new Insan(u.ad, u.meslek, cag, u.seviye ?? 1);
+    const insan = new UzakInsan(u.ad, u.meslek, cag);                 // uzaktan çok hafif model (3 parça); kameraya yaklaşınca ayrıntılı insan modeli devreye girer
     insan.grup.scale.setScalar(BOY);
     const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 7;
     insan.grup.position.set(Math.cos(a) * r, 0, 11 + Math.sin(a) * r);
     this.grup.add(insan.grup);
-    return { insan, meslek: u.meslek, seviye: u.seviye ?? 1, hedef: null, bekle: Math.random() * 3, mod: "bekle", aci: (i / 6) * Math.PI * 2, baktigi: null };
+    return { ad: u.ad, cag, basit: insan, yakin: false, insan, meslek: u.meslek, seviye: u.seviye ?? 1, hedef: null, bekle: Math.random() * 3, mod: "bekle", aci: (i / 6) * Math.PI * 2, baktigi: null };
   }
 
   /** Oyuncunun kendi figürünü gizler/gösterir (saha görevinde kendi karakterini yönetir); köydeki konumunu döndürür. */
   gizle(ad: string, gizle: boolean): { x: number; z: number } | null {
     const f = this.f.get(ad); if (!f) return null;
-    f.insan.grup.visible = !gizle; return { x: f.insan.grup.position.x, z: f.insan.grup.position.z };
+    f.gizli = gizle; f.insan.grup.visible = !gizle; return { x: f.insan.grup.position.x, z: f.insan.grup.position.z };
   }
 
   private sil(f: Figur) { this.grup.remove(f.insan.grup); }
@@ -70,8 +70,23 @@ export class Halk {
     f.hedef = new THREE.Vector3((Math.random() - 0.5) * 6, 0, 9.5 + (Math.random() - 0.3) * 3);
   }
 
-  adim(dt: number, t: number) {
+  private kure = new THREE.Sphere();
+  /** Kameraya bu mesafeden yakın figürler gerçek insan modeliyle, uzaktakiler hafif modelle çizilir (telefonda büyük kazanç). */
+  yakinMesafe = 140;
+  private mesafeDegis(f: Figur, yakin: boolean, u: { meslek: string; seviye: number }) {
+    const eski = f.insan.grup;
+    const yeni = yakin ? (f.gercek ??= gercekInsanVar() ? new GercekInsan(f.ad, u.meslek, f.cag, u.seviye) : new Insan(f.ad, u.meslek, f.cag, u.seviye)) : f.basit;
+    yeni.grup.scale.setScalar(BOY); yeni.grup.position.copy(eski.position); yeni.grup.rotation.y = eski.rotation.y; yeni.grup.visible = eski.visible;
+    this.grup.remove(eski); this.grup.add(yeni.grup); f.insan = yeni; f.yakin = yakin;
+  }
+  /** Her kare: figürleri yürütür; kameranın görmediği figürler gizlenir ve animasyonları ilerletilmez (telefonda büyük kazanç). */
+  adim(dt: number, t: number, kamera?: THREE.Frustum, kamKonum?: THREE.Vector3) {
     for (const f of this.f.values()) {
+      if (kamKonum) {
+        const uz = kamKonum.distanceTo(f.insan.grup.position);
+        if (!f.yakin && uz < this.yakinMesafe) this.mesafeDegis(f, true, f);
+        else if (f.yakin && uz > this.yakinMesafe * 1.3) this.mesafeDegis(f, false, f);
+      }
       const g = f.insan.grup;
       let hiz = 2.1, yurur = false;
       if (f.meslek === "asker" && !f.baktigi) {                                   // devriye: köyün çevresinde tur
@@ -91,7 +106,9 @@ export class Halk {
         f.bekle -= dt; f.mod = "bekle";
         if (f.bekle <= 0) this.yenisiniSec(f);
       }
-      f.insan.guncelle(t, f.mod, yurur ? hiz / 2.1 : 1);
+      const gor = !kamera || kamera.intersectsSphere(this.kure.set(g.position, 10));
+      g.visible = gor && !f.gizli;
+      if (gor) f.insan.guncelle(t, f.mod, yurur ? hiz / 2.1 : 1);
     }
   }
 

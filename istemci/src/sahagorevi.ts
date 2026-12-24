@@ -120,14 +120,15 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
 
     // arayüz
     const hedefIsaret = h("small", { sinif: "not" }, ""), sayac = h("b", null, "0:00"), puan = h("b", null, "0");
-    const kart = h("div", { sinif: "saha-hud" }, h("div", { sinif: "saha-baslik" }, h("b", null, `${g.simge} ${g.ad}`), h("span", { sinif: "not" }, (g.mod === "av" ? amac + ". Sağ tık: ok at. " : "") + "🌲 Surun kapısından çık, ormana git. " + ay.yonerge)),
+    const kart = h("div", { sinif: "saha-hud" }, h("div", { sinif: "saha-baslik" }, h("b", null, `${g.simge} ${g.ad}`), h("span", { sinif: "not" }, (g.mod === "av" ? amac + ". Sağ tık: ok at. " : "") + "🌲 Karakter ormana kendisi yürür. Gitmek istediğin yere dokun ya da 📍 Hedefe git düğmesine bas. " + ay.yonerge)),
       h("div", { sinif: "saha-sayac" }, h("span", null, "⏱ ", sayac), h("span", null, `${g.simge} `, puan, ` / ${hedefSayi}`, hedefIsaret)));
     const vazgec = h("button", { sinif: "ikincil kucuk saha-vazgec", onclick: () => { if (!bitti) kapat(null); } }, "Vazgeç");
     const ok = h("div", { sinif: "saha-ok" }, h("span", { sinif: "saha-ok-isaret" }, "➤"), h("small", null, "")); ok.hidden = true;
     const bitirDugme = h("button", { sinif: "kucuk saha-bitir", onclick: () => bitir() }, "✅ Şimdi bitir (ödülü al)"); bitirDugme.hidden = true;
     let okModu = false;
     const okDugme = h("button", { sinif: "kucuk ikincil saha-okmod", onclick: () => { okModu = !okModu; okDugme.classList.toggle("acik", okModu); okDugme.textContent = okModu ? "🏹 Ok modu açık (kapat)" : "🏹 Ok modu"; } }, "🏹 Ok modu"); okDugme.hidden = g.mod !== "av";
-    const alt = h("div", { sinif: "saha-alt" }, vazgec, okDugme, bitirDugme);
+    const gitDugme = h("button", { sinif: "kucuk saha-git", onclick: () => hedefeGit() }, "📍 Hedefe git");
+    const alt = h("div", { sinif: "saha-alt" }, vazgec, gitDugme, okDugme, bitirDugme);
     const arayuz = h("div", { sinif: "saha-katman" }, kart, alt, ok); koy.kok.append(arayuz);
 
     // kontrol: fareyle/dokunarak yürü; WASD/ok tuşları kameraya göre yürütür
@@ -148,19 +149,28 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
       oklar.push({ m, yon, omur: MENZIL / OK_HIZ }); atisBekle = 0.55; atisAnim = 0.5; bakis = Math.atan2(yon.x, yon.z); yuruyor = false; yol = []; isaret.visible = false;
     };
     koy.sagTik = okAt;
+    /** En yakın hedefe (gerekirse sur kapısından geçerek) otomatik yürür: ne yapacağını bilmeyen oyuncu tek düğmeyle görevin başına gider. */
+    const hedefeGit = () => {
+      let en: Hedef | null = null, enM = 1e9;
+      for (const n of hedefler) { if (g.mod === "kesif" && n.acildi) continue; if (g.mod === "ulastir" && n !== bayrak) continue; const m = Math.hypot(n.x - o.x, n.z - o.z); if (m < enM) { enM = m; en = n; } }
+      const p = en ? new THREE.Vector3(en.x, 0, en.z) : merkez.clone();
+      yol = []; if ((Math.hypot(o.x, o.z) < Rw * 0.97) !== (Math.hypot(p.x, p.z) < Rw * 0.97)) yol.push(kapi.clone());
+      hedef.copy(p); yol.push(p.clone()); yuruyor = true; isaret.position.set(p.x, 0.12, p.z); isaret.visible = true; isaret.scale.setScalar(1.6);
+    };
     koy.zeminTikla = (p) => {
       if (okModu && g.mod === "av") { okAt(p); return; }
       yol = []; const icerde = Math.hypot(o.x, o.z) < Rw * 0.97, hedefIcerde = Math.hypot(p.x, p.z) < Rw * 0.97;
       if (icerde !== hedefIcerde) yol.push(kapi.clone());                                       // sur içinden dışına ya da tersine kapıdan geçer
-      hedef.set(p.x, 0, p.z); yol.push(hedef.clone()); isaret.position.set(p.x, 0.12, p.z); isaret.visible = true; isaret.scale.setScalar(1.6); };
+      hedef.set(p.x, 0, p.z); yol.push(hedef.clone()); yuruyor = true; isaret.position.set(p.x, 0.12, p.z); isaret.visible = true; isaret.scale.setScalar(1.6); };
     const tus = new Set<string>();
     const asagi = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s"].includes(k)) { tus.add(k); yuruyor = false; e.preventDefault(); } else if (e.key === "Escape" && !bitti) kapat(null); };
     const yukari = (e: KeyboardEvent) => tus.delete(e.key.toLowerCase());
     document.addEventListener("keydown", asagi); document.addEventListener("keyup", yukari);
-    koy.kameraGorev(true, o);
+    koy.kameraGorev(true, o); document.body.classList.add("saha-aktif");
+    if (!new URLSearchParams(location.search).has("test-orman")) setTimeout(() => { if (!bitti && !yuruyor && !tus.size) hedefeGit(); }, 700);   // görev başlayınca karakter kendiliğinden görev alanına yürümeye başlar   // görev sırasında ekranı kalabalıklaştıran kartlar gizlenir
 
     function kapat(skor: number | null) {
-      koy.kareDinleyici = null; koy.zeminTikla = null; koy.sagTik = null; koy.kameraGorev(false, null);
+      koy.kareDinleyici = null; koy.zeminTikla = null; koy.sagTik = null; koy.kameraGorev(false, null); document.body.classList.remove("saha-aktif");
       document.removeEventListener("keydown", asagi); document.removeEventListener("keyup", yukari);
       sahne.remove(kok); arayuz.remove(); koy.figurGizle(oyuncuAd, false); coz(skor);
     }
@@ -210,7 +220,7 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
           if (e.icinde) ok.hidden = true;
           else {
             ok.hidden = false; const cx = e.w / 2, cy = e.h / 2; let ax = e.x - cx, ay = e.y - cy; if (e.x === cx && e.y === cy) ay = -1;
-            const aci = Math.atan2(ay, ax), k = Math.min((cx - 46) / Math.max(1e-3, Math.abs(Math.cos(aci))), (cy - 70) / Math.max(1e-3, Math.abs(Math.sin(aci))));
+            const aci = Math.atan2(ay, ax), ust = e.w < 700 ? 215 : 130, alt = e.w < 700 ? 190 : 90, kenarY = Math.sin(aci) > 0 ? cy - alt : cy - ust, k = Math.min((cx - 46) / Math.max(1e-3, Math.abs(Math.cos(aci))), kenarY / Math.max(1e-3, Math.abs(Math.sin(aci))));   // ok, üst kartların ve alt düğmelerin üstüne binmesin
             ok.style.transform = `translate(${cx + Math.cos(aci) * k - 24}px, ${cy + Math.sin(aci) * k - 24}px)`;
             (ok.firstChild as HTMLElement).style.transform = `rotate(${aci}rad)`; (ok.lastChild as HTMLElement).textContent = `${Math.round(enM)} m`;
           }

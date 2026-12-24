@@ -12,6 +12,7 @@ public static class StatikDosyalar
         var p = new FileExtensionContentTypeProvider();
         p.Mappings[".glb"] = "model/gltf-binary";
         p.Mappings[".gltf"] = "model/gltf+json";
+        p.Mappings[".hdr"] = "application/octet-stream";   // gökyüzü ışığı (HDRI); tanımsız uzantı 404 verirdi
         return p;
     }
 }

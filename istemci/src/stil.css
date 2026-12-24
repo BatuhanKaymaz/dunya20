@@ -363,3 +363,41 @@ body:not(.oyunda) a{color:var(--och)}
 .ekip-meslek h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px}
 .secilen-gorev{color:var(--och);font-weight:800;font-size:13px}
 .ekip-dagit{position:sticky;bottom:0;display:grid;gap:4px;padding:10px 0 4px;background:linear-gradient(180deg,transparent,var(--hud) 30%)}
+
+/* görev sırasında (özellikle telefonda dikey) ekran sade: görev kartı, yardım düğmesi ve ayrıntılı üst çubuk gizlenir */
+body.saha-aktif .hud-gorev,body.saha-aktif .hud-bina,body.saha-aktif .rehber-dugme{display:none!important}
+@media(max-width:700px){
+  body.saha-aktif .hud-ust .ambarlar,body.saha-aktif .hud-ust .gelisim,body.saha-aktif .hud-ust .cagri{display:none}
+  body.saha-aktif .hud-ust{flex-wrap:nowrap;padding:6px 10px}
+  .saha-hud{padding:8px 12px}.saha-baslik b{font-size:16px}.saha-baslik .not{font-size:12px}
+}
+
+/* ===== Telefon yatay (kısa ekran): üst çubuk tek satır, düğmeler iki sütun, paneller üst çubuğun altından başlar ===== */
+@media(max-height:520px) and (orientation:landscape){
+  .oyun .hud-ust{flex-wrap:nowrap;gap:6px 8px;padding:4px 10px;top:6px;left:8px;right:8px;border-radius:14px}
+  .oyun .hud-ust .gelisim,.oyun .hud-ust .cagri,.oyun .hud-baslik small{display:none}
+  .oyun .hud-baslik b{font-size:15px}
+  .oyun .hud-ust .ambarlar{flex-wrap:nowrap;overflow-x:auto;width:auto;flex:1 1 auto;order:0;scrollbar-width:none}
+  .oyun .hud-ust .ambarlar>*{font-size:12px;padding:2px 8px;min-height:26px}
+  .oyun .hud-ust button{min-height:30px;padding:2px 10px;font-size:13px}
+  .oyun .hud-ray{top:var(--ust-alt,56px);bottom:8px;right:8px;grid-template-columns:repeat(2,44px);grid-auto-rows:40px;align-content:start;gap:5px;overflow-y:auto}
+  .oyun .ray-dugme{width:44px;height:40px;min-height:0;border-radius:12px}.oyun .ray-dugme span{font-size:18px}.oyun .ray-dugme small{display:none}
+  .oyun .hud-gorev{bottom:8px;left:8px;width:min(300px,calc(100vw - 130px));padding:6px 10px;gap:4px}
+  .oyun .hud-gorev small,.oyun .hud-gorev h3{display:none}
+  .oyun .cekmece{top:var(--ust-alt,56px);bottom:8px;right:108px;left:auto;width:min(430px,calc(100vw - 130px));height:auto;border-radius:16px}
+  .oyun .hud-bina{bottom:8px}
+  body.oyunda .rehber-dugme{top:auto;bottom:8px;left:auto;right:108px;width:34px;height:34px;font-size:16px}
+  .saha-hud{top:var(--ust-alt,56px);width:min(460px,calc(100vw - 140px));padding:6px 12px}.saha-alt{bottom:8px}
+  .defter{height:calc(100% - 4px)}.defter-govde{grid-template-columns:170px 1fr}
+}
+
+/* sohbet çekmecesi: mesaj listesi kalan alana yayılır, yazma alanı hep altta görünür (sayfayı kaydırmaya gerek kalmaz) */
+.cekmece-ic:has(.mesajlar){height:100%;grid-template-rows:minmax(0,1fr);padding-bottom:10px}
+.cekmece .panel:has(.mesajlar){display:flex;flex-direction:column;height:100%;min-height:0;gap:8px}
+.cekmece .panel:has(.mesajlar) h2{flex:none;margin:0}
+.cekmece .panel:has(.mesajlar) .mesajlar{flex:1 1 0;height:auto;min-height:90px;margin:0}
+.cekmece .panel:has(.mesajlar) form{flex:none}
+@media(max-width:700px){.cekmece{height:62vh;height:62dvh}}
+.saha-git{pointer-events:auto}
+.oyun .cekmece .panel{background:transparent;border:0;box-shadow:none;border-radius:0}
+.cekmece .panel:has(.mesajlar) h2{padding-right:44px}

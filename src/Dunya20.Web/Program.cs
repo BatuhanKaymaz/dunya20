@@ -17,6 +17,12 @@ if (uretim && Dunya20.Web.UretimKontrolu.Hatalar(b.Configuration) is { Count: > 
 b.Services.AddDbContext<DunyaDb>(o => o.UseNpgsql(b.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings:Postgres ayarlanmadı.")));
 
+b.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true;
+    o.MimeTypes = Microsoft.AspNetCore.ResponseCompression.ResponseCompressionDefaults.MimeTypes.Concat(["model/gltf-binary", "model/gltf+json", "image/svg+xml", "application/octet-stream", "font/woff", "font/woff2"]);
+});
+b.Services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
 b.Services.AddDataProtection().SetApplicationName("Dunya20").PersistKeysToDbContext<DunyaDb>();
 
 b.Services.AddIdentityCore<Kullanici>(o =>
@@ -165,8 +171,19 @@ app.Use(async (ctx, next) =>
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseResponseCompression();                                                  // metin, betik ve 3B model dosyaları sıkıştırılarak gider (telefonda ilk açılış hızlanır)
 app.UseDefaultFiles();
-app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = Dunya20.Web.StatikDosyalar.Saglayici });
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = Dunya20.Web.StatikDosyalar.Saglayici,
+    OnPrepareResponse = x =>
+    {
+        var yol = x.Context.Request.Path;
+        x.Context.Response.Headers.CacheControl = yol.StartsWithSegments("/assets") ? "public,max-age=31536000,immutable"                      // adı içeriğe bağlı dosyalar: bir yıl
+            : yol.StartsWithSegments("/modeller") || yol.StartsWithSegments("/dunya") || yol.StartsWithSegments("/gorsel") ? "public,max-age=604800"   // modeller ve dokular: bir hafta
+            : "no-cache";                                                                                                                              // index.html: her seferinde yeni sürüm kontrolü
+    },
+});
 
 HesapUclari.Ekle(app);
 OdaUclari.Ekle(app);

@@ -139,8 +139,9 @@ function kurtarmaSayfasi() {
 
 // ---------- oda seçimi ----------
 function odaSecimi() {
+  if (document.getElementById("oda-secimi")) return;           // her 5 saniyelik yoklamada form yeniden çizilip yazılan oda adı silinmesin
   void eskiOdaKutusu();
-  sayfa(h("section", { sinif: "ikili" },
+  sayfa(h("section", { sinif: "ikili", id: "oda-secimi" },
     h("div", { sinif: "panel" }, h("h2", null, "Oda kur"), h("p", { sinif: "not" }, "Odayı kuran kişi o odanın şefi olur."),
       guvenliForm(async (f) => { const r = await gonder("/api/oda", { ad: f.get("ad") }); if (!r.ok) return r.veri?.hata ?? "Kurulamadı."; await basla(); },
         alan("Oda adı", "ad", "text", { minlength: "3", maxlength: "40", placeholder: "Mağara Halkı" }), h("button", null, "Odayı kur, şef ol"))),
