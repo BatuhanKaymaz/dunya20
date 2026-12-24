@@ -232,3 +232,4 @@ button,a,select,input,summary{touch-action:manipulation}
 .alan-oyuncu.yuruyor svg{animation:yuru .3s infinite alternate ease-in-out}@keyframes yuru{from{translate:0 0}to{translate:0 -3px}}
 /* sade görev paneli */
 .gorev-sade{display:grid;gap:10px}.gorev-sade details>summary{cursor:pointer;font-weight:800;padding:6px 0}.gorev-sade .ustalik{margin:0}
+.yardim-dugmeler{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.yardim .liste li{gap:8px}

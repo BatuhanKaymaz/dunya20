@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dunya20.Oyun;
 
 /// <summary>Görevler, ortak ambar, bina yükseltme, keşif ve çağ. Süreler sunucu saatiyle; her değişiklik oda satırı kilitlenerek yapılır.</summary>
-public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, BinaOylamaKurallari binaOylama, DiplomasiKurallari diplomasi, SecimKurallari secim, Microsoft.Extensions.Configuration.IConfiguration ayar)
+public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, BinaOylamaKurallari binaOylama, DiplomasiKurallari diplomasi, SecimKurallari secim, Microsoft.Extensions.Configuration.IConfiguration ayar, YardimKurallari yardim)
 {
     /// <summary>Bir oyun yılının gerçek süresi (varsayılan 1 hafta; test döneminde kısaltılır).</summary>
     TimeSpan YilSuresi => TimeSpan.FromHours(double.TryParse(ayar["Oyun:YilSaati"], System.Globalization.CultureInfo.InvariantCulture, out var sa) && sa > 0 ? sa : 168);
@@ -527,6 +527,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             olasiliklar = OlayTablosu.Where(x => x.Yil >= SezonYili(oda.Yil)).Select(x => new { yil = x.Yil, ad = x.Ad, olasilik = (int)(x.Ihtimal * 100) }),
             diplomasi = oda.SefId == kim ? await diplomasi.DurumAsync(oda) : DiplomasiKurallari.Bos(),
             anlik = AnlikGorevler.Durum(o.Meslek, o.AnlikAdim),
+            istekler = yardim.Liste(odaId, kim, o.Meslek),
             ben = new
             {
                 meslek = o.Meslek, durum = o.Durum,

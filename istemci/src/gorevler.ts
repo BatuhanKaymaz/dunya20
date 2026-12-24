@@ -13,6 +13,7 @@ export type Koy = {
   bildirimSayisi: number;
   secim: { id: number; tip: "guven" | "secim"; acik: boolean; kapanis: string; sonuc: string | null; benimOyum: string | null; adayim: boolean; secenekler: { id: string; ad: string; oy: number | null }[] } | null;
   sonRapor: { yil: number } | null;
+  istekler?: { id: number; isteyen: string; tur: string; miktar: number; karsilanan: number; benim: boolean; yardimEdebilir: boolean }[];
   anlik?: { adim: number; toplam: number; tur: number; sonraki: string | null; siradakiler?: string[]; gorev: AnlikGorev } | null;
   cagHedefi: { sonraki: { kod: string; ad: string } | null; hazir: boolean; gelisim?: { mevcut: number; hedef: number }; kesifler?: { kod: string; ad: string; yapildi: boolean }[]; uretim?: { mevcut: number; hedef: number };
     katilim?: { mevcut: number; hedef: number; kisiBasiGorev: number }; gelisimEylemi?: { mevcut: number; hedef: number }; ticaret?: { mevcut: number; hedef: number; gerekli: boolean };
@@ -65,7 +66,7 @@ export function cagHedefiKutusu(k: Koy, acikBaslat = true): HTMLElement | null {
     h("p", { sinif: "not" }, "Koşulların hepsi sağlandığı anda çağ kendiliğinden atlanır; belirli bir gün ya da saat yoktur."));
 }
 
-export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void): HTMLElement {
+export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void, yardimAc?: (id: number) => void): HTMLElement {
   const fark = new Date(k.sunucuSaati).getTime() - Date.now();          // sunucu saati ile bu cihazın farkı
   const git = (yol: string, govde?: unknown) => async () => { const r = await gonder(yol, govde); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yenile(); };
   if (k.oda.benSef) {
@@ -103,6 +104,16 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
     : k.ben.durum === "hasta" ? h("div", { sinif: "cagri", role: "status" }, "🤒 Hastasın: bir şifacının tedavisini bekle. Tedavi edilmezsen bir sonraki yıl sonunda ölürsün.") : null;
   const tehlike = k.olasiliklar.length ? h("div", null, h("h3", null, "Yaklaşan tehlikeler"), h("ul", { sinif: "liste" }, ...k.olasiliklar.map((o) => h("li", null, h("span", { sinif: "kim" }, `${o.yil}. yıl · ${o.ad}`), h("small", { sinif: "not" }, `ihtimal %${o.olasilik}`))))) : null;
   const katkiEl = k.katki.length ? h("div", null, h("h3", null, "Bu haftanın emektarları"), h("ul", { sinif: "liste" }, ...k.katki.map((x, i) => h("li", null, h("span", { sinif: "kim" }, `${["🥇", "🥈", "🥉"][i] ?? "•"} @${x.ad}`), h("small", { sinif: "not" }, `${x.sayi} görev`))))) : null;
+  const TUR: Record<string, string> = { ot: "🌿 Ot", yiyecek: "🍖 Yiyecek", odun: "🪵 Odun", tas: "🪨 Taş" };
+  const istekler = k.istekler ?? [], yardimimVar = istekler.some((x) => x.yardimEdebilir);
+  const yardim = h("details", { sinif: "yardim", open: yardimimVar },
+    h("summary", null, `🙋 Yardımlaşma${istekler.length ? ` (${istekler.length})` : ""}`),
+    h("p", { sinif: "not" }, "Bir şeye ihtiyacın varsa iste: ilgili meslekler bildirim alır ve süresiz görevle sana yardım eder."),
+    h("div", { sinif: "yardim-dugmeler" }, ...Object.entries(TUR).map(([t, ad]) => h("button", { sinif: "kucuk ikincil", onclick: git("/api/istek", { tur: t }) }, `${ad} iste`)),
+      acik && !acik.hazir ? h("button", { sinif: "kucuk ikincil", onclick: git("/api/istek/sure") }, "⏳ Görevime yardım iste") : null),
+    istekler.length ? h("ul", { sinif: "liste" }, ...istekler.map((x) => h("li", null,
+      h("span", { sinif: "kim" }, x.tur === "sure" ? `@${x.isteyen}: görev süresine yardım (${Math.floor(x.karsilanan)}/${x.miktar})` : `@${x.isteyen}: ${TUR[x.tur] ?? x.tur} · ${Math.floor(x.karsilanan)}/${x.miktar}`),
+      x.benim ? h("small", { sinif: "not" }, "senin isteğin") : x.yardimEdebilir && yardimAc ? h("button", { sinif: "kucuk", onclick: () => yardimAc(x.id) }, "Yardım et ▶") : null))) : null);
   const sureliAcik = !al || (!!k.oda.yukseltHedefi && k.ben.meslek === "insaatci");           // bina emri inşaatçıya süreli görevden yapılır; anlık görevi olmayan mesleklerde liste açık gelir
   const sureli = h("details", { sinif: "sureli", open: sureliAcik },
     h("summary", null, "⏳ Süreli görevler (isteğe bağlı)"),
@@ -110,7 +121,7 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
   const bilgi = katkiEl || tehlike ? h("details", null, h("summary", null, "📊 Köy bilgisi"), katkiEl, tehlike) : null;
   return h("section", { sinif: "panel gorev-sade" }, h("h2", null, "Görevler"), durum,
     ...k.cagrilar.map((c) => h("div", { sinif: "cagri", role: "status" }, "⚡ " + c.mesaj)),
-    acik ? ust : null, anlikKutu, ustalik, sureli, cagHedefiKutusu(k, false), bilgi);
+    acik ? ust : null, anlikKutu, yardim, ustalik, sureli, cagHedefiKutusu(k, false), bilgi);
 }
 
 /** Geri sayımlar her saniye yalnızca metni günceller; ekran yeniden çizilmez. */

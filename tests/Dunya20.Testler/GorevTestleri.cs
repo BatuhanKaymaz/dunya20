@@ -915,6 +915,69 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/anlik/basla", new { kod })).StatusCode);
     }
 
+    async Task<(HttpClient c, string ad)> OdayaKatil(HttpClient sef, string meslek)
+    {
+        var kod = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("davetKodu").GetString();
+        var (c, ad, _) = await Yardim.Uye(uyg); await c.Gonder("/api/oda/katil", new { kod });
+        if (meslek != "cirak") await sef.Gonder("/api/sef/meslek", new { hedef = ad, meslek });
+        return (c, ad);
+    }
+
+    static async Task<JsonElement[]> Istekler(HttpClient c) => (await (await c.GetAsync("/api/koy")).Json()).GetProperty("istekler").EnumerateArray().ToArray();
+
+    async Task<HttpResponseMessage> YardimOyna(HttpClient c, int istekId, int skor = 100)
+    {
+        var b = await c.Gonder("/api/anlik/basla", new { kod = "istek:" + istekId }); Assert.Equal(HttpStatusCode.OK, b.StatusCode);
+        var j = await b.Json(); Assert.Equal("topla", j.GetProperty("gorev").GetProperty("mod").GetString());
+        uyg.Saat.Advance(TimeSpan.FromSeconds(30));
+        return await c.Gonder("/api/anlik/bitir", new { token = j.GetProperty("token").GetGuid(), skor });
+    }
+
+    [Fact]
+    public async Task Yardim_istegi_ilgili_mesleklere_bildirim_gider_yardim_ambara_girer_karsilaninca_kapanir()
+    {
+        var (sifaci, sAd, _, sef) = await Koy("sifaci");
+        var (top, _) = await OdayaKatil(sef, "toplayici");
+        var (oduncu, _) = await OdayaKatil(sef, "oduncu");
+        Assert.Equal(HttpStatusCode.BadRequest, (await sifaci.Gonder("/api/istek", new { tur = "elmas" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sifaci.Gonder("/api/istek", new { tur = "ot", miktar = 10 })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await sifaci.Gonder("/api/istek", new { tur = "ot" })).StatusCode);                    // aynı istek ikinci kez açılmaz
+        var ist = (await Istekler(top)).Single();
+        Assert.True(ist.GetProperty("yardimEdebilir").GetBoolean()); Assert.False(ist.GetProperty("benim").GetBoolean());
+        Assert.False((await Istekler(oduncu)).Single().GetProperty("yardimEdebilir").GetBoolean());                                     // odun ustası ota yardım edemez
+        Assert.True((await Istekler(sifaci)).Single().GetProperty("benim").GetBoolean());
+        var bild = (await (await top.GetAsync("/api/bildirimler")).Json()).GetProperty("liste").EnumerateArray().Select(x => x.GetProperty("metin").GetString()!).ToArray();
+        Assert.Contains(bild, m => m.Contains("istiyor") && m.Contains(sAd));                                                          // toplayıcıya bildirim düştü
+        var id = ist.GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.BadRequest, (await sifaci.Gonder("/api/anlik/basla", new { kod = "istek:" + id })).StatusCode);   // kendi isteğine yardım edemez
+        Assert.Equal(HttpStatusCode.Forbidden, (await oduncu.Gonder("/api/anlik/basla", new { kod = "istek:" + id })).StatusCode);    // mesleği uygun değil
+        var once = Say(await Koyum(top), "ot");
+        Assert.Equal(HttpStatusCode.OK, (await YardimOyna(top, id)).StatusCode);
+        Assert.True(Say(await Koyum(top), "ot") >= once + 7);                                                                          // yardım ambara girdi (6 × 1,25)
+        Assert.Equal(HttpStatusCode.OK, (await YardimOyna(top, id)).StatusCode);                                                       // ikinci yardım isteği karşılar
+        Assert.Empty(await Istekler(sifaci));
+        var sifaciBild = (await (await sifaci.GetAsync("/api/bildirimler")).Json()).GetProperty("liste").EnumerateArray().Select(x => x.GetProperty("metin").GetString()!).ToArray();
+        Assert.Contains(sifaciBild, m => m.Contains("karşılandı"));
+    }
+
+    [Fact]
+    public async Task Gorev_suresine_yardim_gorevi_kisaltir_en_cok_yarisina_kadar()
+    {
+        var (avci, _, _, sef) = await Koy("avci");
+        var (yardimci, _) = await OdayaKatil(sef, "cirak");
+        Assert.Equal(HttpStatusCode.Conflict, (await avci.Gonder("/api/istek/sure")).StatusCode);                                       // açık görev yoksa istenemez
+        Assert.Equal(HttpStatusCode.OK, (await avci.Gonder("/api/gorev/basla", new { kod = "kucuk_av" })).StatusCode);                 // 1 saatlik görev
+        var once = DateTimeOffset.Parse((await (await avci.GetAsync("/api/koy")).Json()).GetProperty("acikGorev").GetProperty("bitis").GetString()!);
+        Assert.Equal(HttpStatusCode.OK, (await avci.Gonder("/api/istek/sure")).StatusCode);
+        var id = (await Istekler(yardimci)).Single().GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.OK, (await YardimOyna(yardimci, id)).StatusCode);
+        var sonra = DateTimeOffset.Parse((await (await avci.GetAsync("/api/koy")).Json()).GetProperty("acikGorev").GetProperty("bitis").GetString()!);
+        Assert.InRange((once - sonra).TotalMinutes, 5.5, 6.5);                                                                          // %10: 6 dakika
+        for (var i = 0; i < 6; i++) { var ist = await Istekler(yardimci); if (ist.Length == 0) break; await YardimOyna(yardimci, id); }
+        var enSon = DateTimeOffset.Parse((await (await avci.GetAsync("/api/koy")).Json()).GetProperty("acikGorev").GetProperty("bitis").GetString()!);
+        Assert.True((once - enSon).TotalMinutes <= 30.5);                                                                               // en çok yarısı (30 dk) kısalır
+    }
+
     [Fact]
     public async Task Sef_binayi_oylamasiz_dogrudan_onaylar_ve_emir_olur()
     {

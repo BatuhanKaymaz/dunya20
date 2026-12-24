@@ -82,7 +82,7 @@ export class OdaEkrani {
     if (this.acik === "sohbet") this.icerik.replaceChildren(this.sohbet.kok);
     else if (this.acik === "genel") this.icerik.replaceChildren(this.sohbet.genelKok);
     else if (this.acik === "ses") this.icerik.replaceChildren(this.ses.kok);
-    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur), (g) => void this.anlik(g)) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
+    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur), (g) => void this.anlik(g), (id) => void this.anlik(null, "istek:" + id)) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "bina") this.icerik.replaceChildren(k ? this.binalar(k) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "kabile") this.icerik.replaceChildren(...this.kabile(o), this.hata);
     else if (this.acik === "bildirim") this.icerik.replaceChildren(this.bildirimPaneli(), this.hata);
@@ -162,10 +162,10 @@ export class OdaEkrani {
   private guncelleUstDugme() { const d = this.ust.querySelector(".ust-toggle"); if (d) { d.textContent = this.ustKapali ? "▾" : "▴"; d.setAttribute("aria-label", this.ustKapali ? "Üst çubuğu aç" : "Üst çubuğu küçült"); } }
 
   /// <summary>Anlık görev: bekleme yok; pencerede karakter oynanır, bitince ödül hemen ambara girer.</summary>
-  private async anlik(g: AnlikGorev) {
-    const b = await gonder("/api/anlik/basla", { kod: g.kod });
+  private async anlik(g: AnlikGorev | null, kod = g?.kod ?? "") {
+    const b = await gonder("/api/anlik/basla", { kod });
     if (!b.ok) { this.hata.textContent = b.veri?.hata ?? "Görev başlatılamadı."; return; }
-    const skor = await alanOyna(g, this.kimlik);
+    const skor = await alanOyna((b.veri.gorev ?? g) as AnlikGorev, this.kimlik);   // yardım isteklerinde oyunun tanımı sunucudan gelir
     if (skor === null) return;
     const once = { ...this.k!.oda }, seviye = this.k!.ben.ustalik.seviye;
     const r = await gonder("/api/anlik/bitir", { token: b.veri.token, skor });

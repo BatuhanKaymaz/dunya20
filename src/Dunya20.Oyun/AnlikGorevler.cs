@@ -113,7 +113,7 @@ public sealed class AnlikOturumlari
     public readonly ConcurrentDictionary<Guid, List<DateTimeOffset>> Bitenler = new();
 }
 
-public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOturumlari oturumlar)
+public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOturumlari oturumlar, IstekDeposu depo)
 {
     /// <summary>Saatte en çok bu kadar anlık görev oynanabilir; ödüller küçük olduğu için bu sınır dengeyi korur.</summary>
     public const int SaattaEnCok = 30;
@@ -132,6 +132,7 @@ public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOtur
         var o = await db.Oyuncular.AsNoTracking().SingleAsync(x => x.Id == kim);
         if (o.OdaId is null) return (Sonuc.Hatali(404, "Bir odada değilsin."), null);
         if (o.Durum is "ata" or "hasta") return (Sonuc.Hatali(403, o.Durum == "ata" ? "Ata ruhları görev yapamaz." : "Hastayken görev yapamazsın."), null);
+        if (kod is not null && kod.StartsWith("istek:")) return IstekBaslat(o, kod);
         var g = AnlikGorevler.Bul(kod);
         if (g is null) return (Sonuc.Hatali(400, "Böyle bir anlık görev yok."), null);
         if (g.Meslek != o.Meslek) return (Sonuc.Hatali(403, "Bu görev mesleğine uygun değil."), null);
@@ -145,9 +146,78 @@ public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOtur
         return (Sonuc.Ok, new { token = jeton, sure = g.Sure });
     }
 
+    const int IstekSuresi = 25;
+    const decimal IstekOdulu = 6m * 1.25m;   // yardım ödülü: normal görevden %25 fazla
+
+    /// <summary>Yardım isteği için süresiz pencere: istemciye oyunun tanımı da döner (zincirdeki göreve bağlı değildir).</summary>
+    (Sonuc, object?) IstekBaslat(Oyuncu o, string kod)
+    {
+        if (!int.TryParse(kod["istek:".Length..], out var id)) return (Sonuc.Hatali(400, "Geçersiz istek."), null);
+        var simdi = saat.GetUtcNow();
+        if (depo.Bul(id, simdi) is not { Acik: true } i || i.OdaId != o.OdaId) return (Sonuc.Hatali(409, "İstek artık geçerli değil (karşılandı ya da süresi doldu)."), null);
+        if (i.Isteyen == o.Id) return (Sonuc.Hatali(400, "Kendi isteğine yardım edemezsin."), null);
+        if (!IstekDeposu.YardimEdebilir(o.Meslek, i.Tur)) return (Sonuc.Hatali(403, "Bu isteğe mesleğin uygun değil."), null);
+        if (Kullanilan(o.Id, simdi) >= SaattaEnCok) return (Sonuc.Hatali(429, $"Bu saat için görev hakkın doldu (saatte {SaattaEnCok})."), null);
+        foreach (var eski in oturumlar.Acik.Where(x => x.Value.Kim == o.Id).Select(x => x.Key).ToArray()) oturumlar.Acik.TryRemove(eski, out _);
+        var jeton = Guid.NewGuid(); oturumlar.Acik[jeton] = (o.Id, kod, simdi);
+        var sure = i.Tur == "sure";
+        return (Sonuc.Ok, new
+        {
+            token = jeton, sure = IstekSuresi,
+            gorev = new { kod, ad = sure ? $"@{i.IsteyenAd} için yardım" : $"Yardım: {IstekDeposu.Etiket(i.Tur)} topla", mod = "topla", simge = IstekDeposu.Simge(i.Tur), simgeler = (string?)null, odulTuru = sure ? "yardim" : i.Tur, odul = sure ? 0m : IstekOdulu, sure = IstekSuresi, hedef = 10, aciklama = sure ? "Yardıma koş: topladıkça arkadaşının görev süresi kısalır." : $"@{i.IsteyenAd} {IstekDeposu.Etiket(i.Tur)} istiyor: dolaşıp topla, ambara girsin." },
+        });
+    }
+
+    async Task<(Sonuc, object?)> IstekBitirAsync(Guid kim, (Guid Kim, string Kod, DateTimeOffset Basla) s, int skor)
+    {
+        var simdi = saat.GetUtcNow();
+        if ((simdi - s.Basla).TotalSeconds < IstekSuresi * 0.3) return (Sonuc.Hatali(400, "Görev bu kadar çabuk bitmez."), null);
+        skor = Math.Clamp(skor, 0, 100);
+        if (!int.TryParse(s.Kod["istek:".Length..], out var id) || depo.Bul(id, simdi) is not { Acik: true } i) return (Sonuc.Hatali(409, "İstek artık geçerli değil (karşılandı ya da süresi doldu)."), null);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var o = await db.Oyuncular.SingleAsync(x => x.Id == kim);
+        if (o.OdaId is not { } odaId || odaId != i.OdaId) return (Sonuc.Hatali(409, "Artık bu isteğe yardım edemezsin."), null);
+        await KilitleOda(odaId);
+        var oda = await db.Odalar.SingleAsync(x => x.Id == odaId);
+        var basari = skor >= AnlikGorevler.BasariSkoru; decimal miktar = 0; var kapandi = false;
+        var ad = await db.Users.Where(u => u.Id == kim).Select(u => u.UserName!).SingleAsync();
+        if (i.Tur == "sure")
+        {
+            if (basari)
+            {
+                var gorev = await db.Gorevler.SingleOrDefaultAsync(x => x.Id == i.GorevId && !x.Toplandi);
+                if (gorev is not null)
+                {
+                    var toplam = TimeSpan.FromHours(GorevTanimlari.Bul(gorev.Kod)?.Saat ?? 1);
+                    var yeni = gorev.Bitis - toplam / 10;                                // her yardım süreyi %10 kısaltır
+                    var enErken = gorev.Baslangic + toplam / 2;                          // en çok yarıya kadar
+                    if (yeni < enErken) yeni = enErken;
+                    if (yeni < simdi) yeni = simdi;
+                    if (yeni < gorev.Bitis) { gorev.Bitis = yeni; Bildirimler.Ekle(db, i.Isteyen, "yardim", $"⏳ @{ad} görevine yardım etti: süre kısaldı.", simdi); }
+                }
+                kapandi = depo.Katki(i, 1);
+            }
+        }
+        else
+        {
+            miktar = Math.Round(IstekOdulu * skor / 100m * Ustalik.Carpan(Ustalik.Seviye(o.Ustalik)), 2);
+            switch (i.Tur) { case "yiyecek": oda.Yiyecek += miktar; break; case "odun": oda.Odun += miktar; break; case "tas": oda.Tas += miktar; break; case "ot": oda.Ot += miktar; break; }
+            oda.YilUretimi += miktar;
+            kapandi = depo.Katki(i, miktar);
+        }
+        if (kapandi) Bildirimler.Ekle(db, i.Isteyen, "yardim", i.Tur == "sure" ? "✅ Görev süren için yeterince yardım geldi, teşekkürler!" : $"✅ İsteğin karşılandı: {IstekDeposu.Etiket(i.Tur)}. Ambara girdi!", simdi);
+        if (basari) o.YilGorev++;
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        var l = oturumlar.Bitenler.GetOrAdd(kim, _ => []);
+        lock (l) l.Add(simdi);
+        return (Sonuc.Ok, new { skor, odulTuru = i.Tur, miktar, basari, sonraki = (string?)null, turTamam = false, yardim = true, kapandi });
+    }
+
     public async Task<(Sonuc, object?)> BitirAsync(Guid kim, Guid jeton, int skor)
     {
         if (!oturumlar.Acik.TryRemove(jeton, out var s) || s.Kim != kim) return (Sonuc.Hatali(400, "Anlık görev oturumu geçersiz ya da süresi dolmuş."), null);
+        if (s.Kod.StartsWith("istek:")) return await IstekBitirAsync(kim, s, skor);
         var g = AnlikGorevler.Bul(s.Kod)!;
         var simdi = saat.GetUtcNow(); var gecen = (simdi - s.Basla).TotalSeconds;
         if (gecen < g.Sure * 0.3) return (Sonuc.Hatali(400, "Görev bu kadar çabuk bitmez."), null);

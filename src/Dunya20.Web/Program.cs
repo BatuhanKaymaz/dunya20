@@ -69,6 +69,8 @@ b.Services.AddScoped<Dunya20.Oyun.YoneticiKurallari>();
 b.Services.AddScoped<Dunya20.Oyun.DiplomasiKurallari>();
 b.Services.AddScoped<Dunya20.Oyun.SecimKurallari>();
 b.Services.AddSingleton<Dunya20.Oyun.AnlikOturumlari>();
+b.Services.AddSingleton<Dunya20.Oyun.IstekDeposu>();
+b.Services.AddScoped<Dunya20.Oyun.YardimKurallari>();
 b.Services.AddScoped<Dunya20.Oyun.AnlikGorevKurallari>();
 b.Services.AddSingleton(TimeProvider.System);
 b.Services.AddSingleton<Dunya20.Oyun.IRastgele, Dunya20.Oyun.SistemRastgele>();

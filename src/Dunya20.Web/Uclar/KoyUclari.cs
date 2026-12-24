@@ -13,6 +13,7 @@ public record SavasIstegi(int Hedef, string? Taktik);
 public record VitrinIstegi(string? Aciklama, bool IttifagaAcik);
 public record SecimOyIstegi(string? Secim);
 public record AnlikBaslatIstegi(string? Kod);
+public record IstekIstegi(string? Tur, decimal? Miktar);
 public record AnlikBitirIstegi(Guid Token, int Skor);
 public record OyuncuEngelIstegi(string? Hedef, bool Engelle);
 public record KimlikIstegi(int Id);
@@ -33,6 +34,18 @@ public static class KoyUclari
         g.MapPost("/gorev/basla", async (GorevIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.BaslatAsync(Kim(h), i.Kod)));
         g.MapPost("/gorev/topla", async (HttpContext h, KoyKurallari k) => Cevap(await k.ToplaAsync(Kim(h))));
         g.MapPost("/secim/guven-ac", async (HttpContext h, SecimKurallari s) => Cevap(await s.GuvenAcAsync(Kim(h))));
+        g.MapPost("/istek", async (IstekIstegi i, HttpContext h, YardimKurallari y, SohbetBaglantilari t) =>
+        {
+            var (s, kimler, metin) = await y.IsteAsync(Kim(h), i.Tur, i.Miktar);
+            if (s.Tamam && kimler is { Count: > 0 }) await t.CanliAsync(kimler, metin!);
+            return Cevap(s);
+        });
+        g.MapPost("/istek/sure", async (HttpContext h, YardimKurallari y, SohbetBaglantilari t) =>
+        {
+            var (s, kimler, metin) = await y.SureIsteAsync(Kim(h));
+            if (s.Tamam && kimler is { Count: > 0 }) await t.CanliAsync(kimler, metin!);
+            return Cevap(s);
+        });
         g.MapPost("/anlik/basla", async (AnlikBaslatIstegi i, HttpContext h, AnlikGorevKurallari a) =>
         {
             var (s, veri) = await a.BaslatAsync(Kim(h), i.Kod);
