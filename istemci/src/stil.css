@@ -252,3 +252,31 @@ button,a,select,input,summary{touch-action:manipulation}
 .oyun[data-cag=cag8] .hud-ust,.oyun[data-cag=cag8] .hud-gorev,.oyun[data-cag=cag8] .ray-dugme{backdrop-filter:blur(10px)}
 .oyun button:not(.ikincil):not(.ray-dugme){color:#1c1206}
 .oyun[data-cag=cag4] button:not(.ikincil):not(.ray-dugme),.oyun[data-cag=cag8] button:not(.ikincil):not(.ray-dugme){color:#0c1118}
+
+/* ===== Görev defteri: büyük MMO tarzı görev penceresi ===== */
+.defter-perde{position:absolute;inset:0;z-index:40;display:grid;place-items:center;background:rgba(5,4,10,.66);padding:10px;backdrop-filter:blur(3px)}
+.defter{width:min(1000px,100%);height:min(660px,100%);display:grid;grid-template-rows:auto 1fr;background:linear-gradient(180deg,var(--parlak),transparent 30%),var(--hud);border:1px solid var(--och);border-radius:var(--yar);box-shadow:0 30px 80px -20px #000,inset 0 1px 0 var(--parlak);overflow:hidden}
+.defter-ust{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.defter-ust h2{margin:0;font-size:22px}.defter-ust .not{margin-right:auto}
+.defter-govde{display:grid;grid-template-columns:230px 1fr;min-height:0}
+.defter-sol{display:grid;align-content:start;gap:4px;padding:10px;border-right:1px solid var(--line);overflow-y:auto;background:rgba(0,0,0,.18)}
+.defter-kat{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;min-height:42px;border-radius:calc(var(--yar) - 4px);background:transparent;color:var(--ink);box-shadow:none;font-weight:700;padding:6px 12px}
+.defter-kat:hover{background:var(--parlak);transform:none}
+.defter-kat.secili{background:linear-gradient(135deg,var(--och),var(--och2));color:#1c1206}
+.defter-sayi{background:rgba(0,0,0,.35);color:var(--ink);border-radius:999px;padding:0 8px;font-size:12px}.defter-kat.secili .defter-sayi{background:rgba(0,0,0,.25);color:#fff}
+.defter-sag{overflow-y:auto;padding:14px 18px 22px}
+.defter-bolum{display:grid;gap:10px}.defter-bolum h3{font-size:20px;margin:0}.defter-bolum h4{margin:8px 0 0;font-size:14px;color:var(--mute)}
+.defter-gorev{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:calc(var(--yar) - 2px);background:rgba(0,0,0,.2)}
+.defter-gorev>div{display:grid;gap:2px}.defter-gorev.kilitli{opacity:.55}
+.defter-odul{color:var(--och);font-weight:800;font-size:13px}
+.defter-ac{width:100%;margin:2px 0 6px}
+@media(max-width:700px){
+  .defter-govde{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .defter-sol{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:6px}
+  .defter-kat{flex:none;min-height:38px}
+  .defter-gorev{flex-direction:column;align-items:stretch}
+}
+
+.oyun .defter{background:linear-gradient(180deg,var(--parlak),transparent 30%),#17120e}
+.oyun .defter-kat:not(.secili){color:var(--ink)}
+.oyun .defter-kat.secili{color:#1c1206}

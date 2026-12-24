@@ -67,7 +67,7 @@ export function cagHedefiKutusu(k: Koy, acikBaslat = true): HTMLElement | null {
     h("p", { sinif: "not" }, "Koşulların hepsi sağlandığı anda çağ kendiliğinden atlanır; belirli bir gün ya da saat yoktur."));
 }
 
-export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void, yardimAc?: (id: number) => void, sizmaAc?: (odaId: number) => void): HTMLElement {
+export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void, yardimAc?: (id: number) => void, sizmaAc?: (odaId: number) => void, defterAc?: () => void): HTMLElement {
   const fark = new Date(k.sunucuSaati).getTime() - Date.now();          // sunucu saati ile bu cihazın farkı
   const git = (yol: string, govde?: unknown) => async () => { const r = await gonder(yol, govde); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yenile(); };
   if (k.oda.benSef) {
@@ -90,7 +90,9 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
   const yuzde = u.sonraki ? Math.min(100, Math.round(((u.puan - u.onceki) / (u.sonraki - u.onceki)) * 100)) : 100;
   const ustalik = h("div", { sinif: "ustalik" }, h("b", null, u.unvan), h("small", { sinif: "not" }, `Ustalık ${u.seviye}. seviye · ödüller +%${(u.seviye - 1) * 5}${u.sonraki ? ` · sonraki seviyeye ${u.sonraki - u.puan} puan` : " · en üst seviye"}`),
     h("div", { sinif: "cubuk" }, h("i", { style: `width:${yuzde}%` })));
-  const sirali = k.gorevler.filter((g) => !g.kilit).sort((a, b) => Number(b.kod === "bina_yukselt") - Number(a.kod === "bina_yukselt")).slice(0, 4);   // süreli görevler az: en çok 4 (bina emri varsa önde)
+  const OZEL = ["bina_yukselt", "elcilik", "elci_muzakere"];                                      // panelde yalnız bina, elçilik ve özel (usta) süreli görevler; gerisi görev defterinde
+  const al0 = k.anlik;
+  const sirali = k.gorevler.filter((g) => !g.kilit && (!al0 || OZEL.includes(g.kod) || g.seviye >= 3)).sort((a, b) => Number(b.kod === "bina_yukselt") - Number(a.kod === "bina_yukselt")).slice(0, 4);   // süreli görevler az: en çok 4 (bina emri varsa önde)
   const liste = h("ul", { sinif: "gorevler" }, ...sirali.map((g) => h("li", { sinif: g.kilit ? "kilitli" : "" },
     h("div", null, h("b", null, g.ad), h("small", { sinif: "not" }, ` · ${g.saat} saat`), g.cagri && !g.kilit ? h("span", { sinif: "rozet" }, "⚡ çift ödül") : null, h("p", { sinif: "not" }, g.aciklama),
       h("p", { sinif: "odul" }, g.kod === "bina_yukselt" ? `Emir: ${k.binalar.find((b) => b.tur === k.oda.yukseltHedefi)?.ad ?? "halk oylamasıyla belirlenir"} +1 seviye` : `Ödül: ${g.miktar ? g.miktar + " " : ""}${ODUL[g.odul] ?? g.odul}`, g.bedel ? ` · Bedel: ${g.bedelMiktar} ${BEDEL[g.bedel] ?? g.bedel}` : "")),
@@ -125,11 +127,12 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
   }
   const sureliAcik = !al || (!!k.oda.yukseltHedefi && k.ben.meslek === "insaatci");           // bina emri inşaatçıya süreli görevden yapılır; anlık görevi olmayan mesleklerde liste açık gelir
   const sureli = h("details", { sinif: "sureli", open: sureliAcik },
-    h("summary", null, "⏳ Süreli görevler (isteğe bağlı)"),
+    h("summary", null, "⏳ Özel süreli görevler"),
     h("p", { sinif: "not" }, "Bekleyerek tamamlanan görevler. Günlük hakkın: ", h("b", null, "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak)))), liste);
   const bilgi = katkiEl || tehlike ? h("details", null, h("summary", null, "📊 Köy bilgisi"), katkiEl, tehlike) : null;
   return h("section", { sinif: "panel gorev-sade" }, h("h2", null, "Görevler"), durum,
     ...k.cagrilar.map((c) => h("div", { sinif: "cagri", role: "status" }, "⚡ " + c.mesaj)),
+    defterAc ? h("button", { sinif: "defter-ac", onclick: defterAc }, "📜 Görev defterini aç (tüm görevler)") : null,
     acik ? ust : null, anlikKutu, gizli, yardim, ustalik, sureli, cagHedefiKutusu(k, false), bilgi);
 }
 

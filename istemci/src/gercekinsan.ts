@@ -53,7 +53,7 @@ export class GercekInsan {
   private aksiyon = new Map<Klip, THREE.AnimationAction>();
   private suan: Klip | null = null;
   private sonT = 0;
-  private etek: THREE.Object3D[] = [];
+  private parcalar: [THREE.Object3D, string][] = [];
 
   constructor(ad: string, meslek: string, cag: string, seviye = 1) {
     this.meslek = meslek;
@@ -81,6 +81,9 @@ export class GercekInsan {
       }
     });
     this.giysiEkle(e, ust, h);
+    // giysileri iskelete bağla: model eğilirken, yürürken, çömelirken giysi gövdeyle birlikte hareket eder (dünya konumu korunur)
+    this.grup.updateMatrixWorld(true);
+    for (const [o, kemik] of this.parcalar) { const b = m.getObjectByName("mixamorig" + kemik); if (b) b.attach(o); }
     // eldeki alet
     const el = m.getObjectByName("mixamorigRightHand");
     if (el) {
@@ -101,27 +104,29 @@ export class GercekInsan {
   /** İlk çağda kürk, sonra keten tunik, tunç şeritli tunik, yün pelerin, toga, ortaçağ pelerini, yelek. Gövdeyle birlikte durur. */
   private giysiEkle(e: number, ust: number, h: number) {
     const g = this.grup, KURK = kumas(0x6a4a2e, 1), kemer = kumas(0x3a2a1c);
-    const ekle = (o: THREE.Object3D) => { g.add(o); return o; };
+    const ekle = (o: THREE.Object3D, kemik = "Spine") => { g.add(o); this.parcalar.push([o, kemik]); return o; };   // giysi, bağlı olduğu kemikle birlikte eğilir ve döner
     if (e === 1) {
-      ekle(hamur(0.2, 0.3, 0.38, KURK, 0.86, 0.9, 0.08));                                    // bel kürkü
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.5, 0.05), KURK); post.position.set(0.05, 1.3, 0.12); post.rotation.z = 0.55; post.castShadow = true; ekle(post);
+      ekle(hamur(0.2, 0.27, 0.3, KURK, 0.9, 0.95, 0.14), "Hips");                            // bel kürkü: etek ucu pürüzlü
+      const kayis = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 28, Math.PI * 1.55), KURK); kayis.scale.set(1, 1, 0.8);   // omuzdan çaprazlama sarılı kürk şerit
+      kayis.rotation.set(Math.PI / 2 + 0.25, 0, 0.9); kayis.position.y = 1.33; kayis.castShadow = true; ekle(kayis, "Spine2");
+      const sirt = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.05), KURK); sirt.position.set(0, 1.28, -0.15); sirt.castShadow = true; ekle(sirt, "Spine2");   // sırttan sarkan post
     } else if (e === 2) {
-      const keten = kumas(0xd9ccaa); ekle(hamur(0.205, 0.3, 0.98, keten, 1.0, 0.82)); ekle(omuzluk(keten));            // keten tunik (dize kadar) + kısa kol
+      const keten = kumas(0xd9ccaa); ekle(hamur(0.205, 0.3, 0.98, keten, 1.0, 0.82)); ekle(omuzluk(keten), "Spine2");            // keten tunik (dize kadar) + kısa kol
       ekle(hamur(0.21, 0.21, 0.07, kemer, 1.03, 0.8, 0));
     } else if (e === 3) {
-      const tk = kumas(ust); ekle(hamur(0.205, 0.28, 0.74, tk, 1.13, 0.82)); ekle(omuzluk(tk));                // renkli kısa tunik + kısa kol
+      const tk = kumas(ust); ekle(hamur(0.205, 0.28, 0.74, tk, 1.13, 0.82)); ekle(omuzluk(tk), "Spine2");                // renkli kısa tunik + kısa kol
       ekle(hamur(0.285, 0.285, 0.04, kumas(0xb87333, 0.4), 0.78, 0.82, 0));                  // tunç kenar şeridi
       ekle(hamur(0.21, 0.21, 0.07, kemer, 1.05, 0.8, 0));
     } else if (e === 4 || e === 6) {
       const pm = kumas(e === 4 ? 0x3d4a3a : 0x5a2a2a, 1);
-      const pel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.05), pm); pel.position.set(0, 1.08, -0.16); pel.rotation.x = 0.05; pel.castShadow = true; ekle(pel);
-      const yaka = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.2), pm); yaka.position.set(0, 1.52, -0.08); yaka.castShadow = true; ekle(yaka);        // omuzlara oturan yaka: pelerin havada durmaz
-      const toka = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), mat(0xc8ccd6, 0.4, 0.6)); toka.position.set(0.17, 1.5, 0.08); ekle(toka);
+      const pel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.05), pm); pel.position.set(0, 1.08, -0.16); pel.rotation.x = 0.05; pel.castShadow = true; ekle(pel, "Spine2");
+      const yaka = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.2), pm); yaka.position.set(0, 1.52, -0.08); yaka.castShadow = true; ekle(yaka, "Spine2");        // omuzlara oturan yaka: pelerin havada durmaz
+      const toka = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), mat(0xc8ccd6, 0.4, 0.6)); toka.position.set(0.17, 1.5, 0.08); ekle(toka, "Spine2");
     } else if (e === 5) {
-      const tg = kumas(0xe8e0cc); ekle(hamur(0.21, 0.36, 1.4, tg, 0.83, 0.85, 0.06)); ekle(omuzluk(tg, 1.51));   // toga (bileğe kadar) + omuz
-      const seri = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.0, 0.02), kumas(0x7a2f45)); seri.position.set(-0.05, 0.95, 0.15); seri.rotation.z = -0.3; ekle(seri);
+      const tg = kumas(0xe8e0cc); ekle(hamur(0.21, 0.36, 1.4, tg, 0.83, 0.85, 0.06)); ekle(omuzluk(tg, 1.51), "Spine2");   // toga (bileğe kadar) + omuz
+      const seri = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.0, 0.02), kumas(0x7a2f45)); seri.position.set(-0.05, 0.95, 0.15); seri.rotation.z = -0.3; ekle(seri, "Spine2");
     } else if (e === 7) {
-      ekle(hamur(0.2, 0.19, 0.44, kumas(0x2a2a30), 1.28, 0.7, 0));                          // yelek (gövdeyi saran)
+      ekle(hamur(0.2, 0.19, 0.44, kumas(0x2a2a30), 1.28, 0.7, 0), "Spine2");                          // yelek (gövdeyi saran)
     }
     void h;
   }

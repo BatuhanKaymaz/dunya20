@@ -20,7 +20,7 @@ export type KoyDurum = { olaylar?: string[]; mevsim?: string; cag: string; barin
 const ARSA_TEMEL: Record<string, [number, number]> = {
   ambar: [-6, 15.5], av_kulubesi: [-11.5, -5], odunluk: [11.5, -5], sifaci_cadiri: [-10, 7.5], tas_atolyesi: [10.5, 8], gozcu_kulesi: [2.5, 14], kisla: [14.5, 3.5], elcilik: [-15, 2],
 };
-const BUYUME = 1.7;   // köy yarıçapı çarpanı
+const BUYUME = 2.15;   // köy yarıçapı çarpanı
 const ARSA: Record<string, [number, number]> = Object.fromEntries(Object.entries(ARSA_TEMEL).map(([t, [x, z]]) => [t, [x * BUYUME, z * BUYUME]]));
 /** Köyün büyüme çarpanı: halk, çağ ve bina seviyeleri arttıkça zemin, sur, doğa halkası, evler ve arsalar genişler (küçük köy 1.0'dır, en çok 2.0). */
 export function genislik(d: KoyDurum): number {
@@ -61,14 +61,14 @@ const C = (ad: string) => `cag/${ad}`;
 const CAG_ANA = ["01_yontma_tas_magara", "02_cilali_tas_kulube", "03_tunc_kerpic_ev", "04_demir_uzun_ev", "05_antik_tapinak", "06_orta_cag_ev", "07_sanayi_fabrika", "08_gunumuz_bina"];
 const CAG_EV = ["01_yontma_tas_av_kulubesi", "02_cilali_tas_kulube", "03_tunc_kerpic_ev", "04_demir_uzun_ev", "03_tunc_kerpic_ev", "06_orta_cag_ev", "06_orta_cag_ev", "08_gunumuz_bina"];
 const CAG_SUR = ["01_yontma_tas", "02_cilali_tas", "03_tunc", "04_demir", "05_antik", "06_orta_cag", "07_sanayi", "08_gunumuz"];
-const ANA_OLCEK = [1.9, 2.1, 2.4, 2.0, 2.3, 2.5, 1.9, 1.5];   // şefin ana yapısı
-const EV_OLCEK = [1.5, 1.3, 1.5, 1.2, 1.5, 1.4, 1.4, 0.8];   // halkın evleri
+const ANA_OLCEK = [2.5, 2.7, 3.1, 2.6, 3.0, 3.2, 2.5, 2.0];   // şefin ana yapısı
+const EV_OLCEK = [1.8, 1.55, 1.8, 1.45, 1.8, 1.65, 1.65, 1.0];   // halkın evleri
 
 /** Sur: çağa özel duvar, kapı ve kule parçaları daire şeklinde dizilir (kapı kameraya bakar); sur seviyesi büyüdükçe duvar yükselir ve kule sıklaşır. */
 async function surDoldur(g: THREE.Group, era: number, seviye: number, f: number) {
   const ad = CAG_SUR[Math.min(8, Math.max(1, era)) - 1]!;
   const [duvar, kapi, kule] = (await Promise.all(["duvar", "kapi", "kule"].map((p) => modelYukle(`cag/surlar/sur_${ad}_${p}`)))) as [THREE.Group, THREE.Group, THREE.Group];
-  const K = 1.6 * (seviye >= 3 ? 1.2 : seviye === 2 ? 1.1 : 1), DW = 4 * K, KW = 6 * K, R0 = 39.5 * f;
+  const K = 1.6 * (seviye >= 3 ? 1.2 : seviye === 2 ? 1.1 : 1), DW = 4 * K, KW = 6 * K, R0 = 48 * f;
   const n = Math.max(12, Math.round((2 * Math.PI * R0 - KW) / DW));
   const dizi = [KW, ...Array<number>(n).fill(DW)];
   const aci = (w: number, R: number) => 2 * Math.asin(Math.min(1, w / 2 / R));
@@ -411,7 +411,7 @@ export class Koy3D {
       obj.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.frustumCulled = false; } });
       const kutu = new THREE.Box3().setFromObject(obj), boy = Math.max(kutu.max.x - kutu.min.x, kutu.max.z - kutu.min.z, 0.001);
       const sar = new THREE.Group(); obj.scale.setScalar(uzunluk / boy); sar.add(obj);
-      const a = rnd() * Math.PI * 2, r = (46 + rnd() * 50) * f; sar.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.add(sar);
+      const a = rnd() * Math.PI * 2, r = (58 + rnd() * 50) * f; sar.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.add(sar);
       const mixer = new THREE.AnimationMixer(obj), klipler = kaynak.animations, c = klipler.find((k) => k.name === klip) ?? klipler[0];
       if (c) { const e = mixer.clipAction(c); e.timeScale = hizli; e.time = rnd() * c.duration; e.play(); }
       this.hayvanlar.push({ obj: sar, mixer, hedef: new THREE.Vector2(sar.position.x, sar.position.z), hiz: 1.4 + rnd(), bekle: rnd() * 4, yaricap: r });
@@ -495,7 +495,7 @@ export class Koy3D {
     this.kontrol.minDistance = 46; this.kontrol.maxDistance = 210; this.kontrol.zoomSpeed = 0.9;
     this.kontrol.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     this.kontrol.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
-    this.kontrol.addEventListener("change", () => { const t = this.kontrol.target, r = Math.hypot(t.x, t.z), sinir = 41 * this.f; if (r > sinir) { t.x *= sinir / r; t.z *= sinir / r; } });
+    this.kontrol.addEventListener("change", () => { const t = this.kontrol.target, r = Math.hypot(t.x, t.z), sinir = 50 * this.f; if (r > sinir) { t.x *= sinir / r; t.z *= sinir / r; } });
 
     for (let i = 0; i < 4; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite(i % 2 ? "rgba(255,170,60,.55)" : "rgba(255,80,20,.5)"), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(0, 1.5 + i * 0.55, 0); this.alevler.push(sp); this.sahne.add(sp); }
 
@@ -648,16 +648,16 @@ export class Koy3D {
     zemin.rotation.x = -Math.PI / 2; zemin.receiveShadow = true; g.add(zemin);
     const meydanMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(k ? 0x9a9684 : 0x8c8878).lerp(new THREE.Color(0xffffff), 0.3), roughness: 1, transparent: true, opacity: 0.62, alphaMap: yumusakDaire(), depthWrite: false });   // kenarı çimle karışan, ezilmiş toprak
     dokuUygula(meydanMat, "toprak", 80 * f / 12, true);
-    const meydan = new THREE.Mesh(new THREE.CircleGeometry(40 * f, 64), meydanMat);
+    const meydan = new THREE.Mesh(new THREE.CircleGeometry(49 * f, 72), meydanMat);
     meydan.rotation.x = -Math.PI / 2; meydan.position.y = 0.02; meydan.receiveShadow = true; g.add(meydan);
     const ic = new THREE.Mesh(new THREE.CircleGeometry(8, 48), new THREE.MeshStandardMaterial({ color: k ? 0xa38c5e : 0x75604a, roughness: 1 }));
     ic.rotation.x = -Math.PI / 2; ic.position.y = 0.03; ic.receiveShadow = true; g.add(ic);
 
     // doğa: ağaçlar, kayalar, çalılar (köyün dışı)
     const agac = [C("ortak_mese"), C("ortak_cam"), C("ortak_cam")];
-    for (let i = 0; i < Math.round(170 * f); i++) { const a = rnd() * Math.PI * 2, r = (44 + rnd() * 70) * f; this.ekle(g, { m: agac[Math.floor(rnd() * agac.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.9 + rnd() * 0.9 }); }
-    for (let i = 0; i < Math.round(50 * f); i++) { const a = rnd() * Math.PI * 2, r = (36 + rnd() * 60) * f; this.ekle(g, { m: C("ortak_kaya"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.5 + rnd() * 0.8 }); }
-    for (let i = 0; i < Math.round(130 * f); i++) { const a = rnd() * Math.PI * 2, r = (32 + rnd() * 70) * f, cali = rnd() < 0.4; this.ekle(g, { m: C(cali ? "ortak_cali" : "ortak_cimen"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: cali ? 0.8 + rnd() * 0.6 : 1.8 + rnd() }); }
+    for (let i = 0; i < Math.round(170 * f); i++) { const a = rnd() * Math.PI * 2, r = (53 + rnd() * 70) * f; this.ekle(g, { m: agac[Math.floor(rnd() * agac.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.9 + rnd() * 0.9 }); }
+    for (let i = 0; i < Math.round(50 * f); i++) { const a = rnd() * Math.PI * 2, r = (46 + rnd() * 60) * f; this.ekle(g, { m: C("ortak_kaya"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.5 + rnd() * 0.8 }); }
+    for (let i = 0; i < Math.round(130 * f); i++) { const a = rnd() * Math.PI * 2, r = (40 + rnd() * 70) * f, cali = rnd() < 0.4; this.ekle(g, { m: C(cali ? "ortak_cali" : "ortak_cimen"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: cali ? 0.8 + rnd() * 0.6 : 1.8 + rnd() }); }
 
     // çiçekler ve yabani otlar: köyün içi ve dışı daha canlı
     for (let i = 0; i < Math.round(60 * f); i++) { const a = rnd() * Math.PI * 2, r = (14 + rnd() * 90) * f; this.ekle(g, { m: N(rnd() < 0.5 ? "flower_yellowA" : "flower_redA"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 2 + rnd() }); }
@@ -669,7 +669,7 @@ export class Koy3D {
     if (sur > 0) { const surG = new THREE.Group(); g.add(surG); this.bekleyenler.push(surDoldur(surG, era, sur, f)); }
     const cit = Math.round((k ? 52 : 64) * f);
     for (let i = 0; i < (sur > 0 ? 0 : cit); i++) {
-      const a = (i / cit) * Math.PI * 2, x = Math.cos(a) * 39 * f, z = Math.sin(a) * 39 * f;
+      const a = (i / cit) * Math.PI * 2, x = Math.cos(a) * 47.5 * f, z = Math.sin(a) * 47.5 * f;
       if (a > Math.PI * 1.18 && a < Math.PI * 1.82) continue;          // mağaraların önü açık
       this.ekle(g, k ? { m: S("fence"), x, z, r: -a + Math.PI / 2, s: 1.7 } : { m: C("ortak_kaya"), x, z, r: i, s: 0.35 + (i % 4) * 0.08 });
     }
@@ -695,7 +695,7 @@ export class Koy3D {
     // ilk çağda halk küçük mağaralarda ve av kulübelerinde yaşar; sonraki çağlarda çağın evi
     const evler = era === 1 ? [{ m: C(CAG_ANA[0]!), s: 1.0 }, { m: C(CAG_EV[0]!), s: EV_OLCEK[0]! }] : [{ m: C(CAG_EV[era - 1]!), s: EV_OLCEK[era - 1]! }];
     for (let i = 0; i < n; i++) {
-      const a = (i / Math.max(n, 7)) * Math.PI * 2 + 0.4, r = (33 + (i % 2) * 1.8) * f;
+      const a = (i / Math.max(n, 7)) * Math.PI * 2 + 0.4, r = (41 + (i % 2) * 2) * f;
       const ev = evler[i % evler.length]!; this.ekle(g, { m: ev.m, x: Math.cos(a) * r, z: Math.sin(a) * r, r: -a - Math.PI / 2, s: ev.s });
     }
 
