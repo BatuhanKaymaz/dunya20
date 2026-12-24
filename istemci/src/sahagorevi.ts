@@ -30,7 +30,7 @@ type Hedef = { obj: THREE.Group; sprite: THREE.Sprite; x: number; z: number; vx:
 export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string, cag: string): Promise<number | null> {
   return new Promise((coz) => {
     const ay = AYAR[g.mod], hedefSayi = g.hedef && g.hedef > 0 ? g.hedef : ay.hedef, f = koy.olcekF, sahne = koy.sahneNesnesi;
-    const Rw = 48 * f, ZR = 26, havuz = g.simgeler ? g.simgeler.split(",") : [g.simge], hayvanlar = g.mod === "av" && g.simgeler ? havuz : ["🦌", "🐗", "🐇"];
+    const Rw = 48 * f, ZR = 26, havuz = g.simgeler ? g.simgeler.split(",") : [g.simge], hayvanlar = g.mod === "av" && g.simgeler ? havuz : ["🦌", "🐺", "🦬"];
     const secim = () => havuz[Math.floor(rast(0, havuz.length))]!;
     const kok = new THREE.Group(); sahne.add(kok);
 
@@ -60,12 +60,11 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
     const sil = (n: Hedef) => { kok.remove(n.obj); hedefler.splice(hedefler.indexOf(n), 1); };
     /** Av hayvanları: tilki ve at gerçek modelle, diğerleri simgeyle gösterilir. */
     type Av = { model?: string; boy: number; yuk?: number; simge: string; sald?: boolean };
-    const era = Number(cag.replace("cag", "")) || 1;
-    // emoji -> o çağda görülen hayvanlar (gerçek modeller: Quaternius CC0; model yoksa simge)
+    // emoji -> gerçek hayvan modelleri (Quaternius CC0)
     const TABLO: Record<string, Av[]> = {
-      "🐇": [{ simge: "🐇", boy: 2.4 }], "🦌": [{ model: "q_deer", boy: 5.5, simge: "🦌" }, { model: "q_stag", boy: 6.5, simge: "🦌" }],
-      "🐗": [{ simge: "🐗", boy: 4 }], "🐺": [{ model: "q_wolf", boy: 3.6, simge: "🐺", sald: true }], "🦊": [{ model: "tilki", boy: 3.6, simge: "🦊" }],
-      "🦬": era <= 2 ? [{ simge: "🦣", boy: 9 }, { model: "q_bull", boy: 6.5, simge: "🦬" }] : [{ model: "q_bull", boy: 6.5, simge: "🦬" }], "🐻": [{ simge: "🐻", boy: 6, sald: true }],
+      "🦌": [{ model: "q_deer", boy: 5.5, simge: "🦌" }, { model: "q_stag", boy: 6.5, simge: "🦌" }],
+      "🐺": [{ model: "q_wolf", boy: 3.6, simge: "🐺", sald: true }], "🦊": [{ model: "tilki", boy: 3.6, simge: "🦊" }],
+      "🦬": [{ model: "q_bull", boy: 6.5, simge: "🦬" }],
       "🦆": [{ model: "stork", boy: 4, yuk: 2.5, simge: "🦆" }, { model: "flamingo", boy: 4, yuk: 1.8, simge: "🦆" }, { model: "parrot", boy: 2.4, yuk: 3, simge: "🦆" }], "🐐": [{ model: "q_alpaca", boy: 4.5, simge: "🐐" }], "🐦": [{ model: "parrot", boy: 2.4, yuk: 3, simge: "🐦" }],
       "🐄": [{ model: "q_cow", boy: 6, simge: "🐄" }], "🫏": [{ model: "q_donkey", boy: 5.5, simge: "🫏" }], "🐟": [{ simge: "🐟", boy: 2.4 }],
     };

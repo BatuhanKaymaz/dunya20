@@ -37,9 +37,9 @@ public static class AnlikGorevler
             new("Çocuklar için böğürtlen", "🫐", "topla", "🫐,🍓"), new("Kahvaltı için kuş yumurtası", "🥚", "topla"), new("Çorba için nehir kökleri", "🥔", "topla"), new("Bayram için elma bahçesi", "🍏", "topla", "🍏,🍎"),
             new("Bal ve mum için kovanlar", "🍯", "kes"), new("Şenlik için büyük hasat", "🍇", "topla", "🍎,🍇,🍐,🍄")),
         ["avci"] = Z("avci", "av", "yiyecek", 3,
-            new("Yemek için tavşan avı", "🐇", "av", "🐇"), new("Yemek için geyik avı", "🦌", "av", "🦌"), new("Post için kurt avı", "🐺", "av", "🐺"), new("Yemek için yaban domuzu", "🐗", "av", "🐗"),
-            new("Köyü koru: kurt sürüsü", "🐺", "av", "🐺"), new("Post ve et için yaban öküzü", "🦬", "av", "🦬"), new("Yemek için kuş avı", "🦆", "av", "🦆"), new("Köyü koru: ayı izi", "🐻", "av", "🐻"),
-            new("Post için tilki avı", "🦊", "av", "🦊"), new("Büyük av seferi", "🦬", "av", "🦬,🦌,🐗")),
+            new("Yemek için dişi geyik avı", "🦌", "av", "🦌"), new("Yemek için geyik avı", "🦌", "av", "🦌"), new("Post için kurt avı", "🐺", "av", "🐺"), new("Yemek için dağ keçisi avı", "🐐", "av", "🐐"),
+            new("Köyü koru: kurt sürüsü", "🐺", "av", "🐺"), new("Post ve et için yaban öküzü", "🦬", "av", "🦬"), new("Yemek için kuş avı", "🦆", "av", "🦆"), new("Köyü koru: kurt akını", "🐺", "av", "🐺"),
+            new("Post için tilki avı", "🦊", "av", "🦊"), new("Büyük av seferi", "🦬", "av", "🦬,🦌,🐐")),
         ["oduncu"] = Z("oduncu", "agac", "odun", 3,
             new("Yol açmak için çalılık temizliği", "🌳", "kes"), new("Ev yapımı için meşe kes", "🌳", "kes"), new("Yakacak için çam kes", "🌲", "kes"), new("Ateş için kütükleri topla", "🪵", "topla"),
             new("Alet sapı için huş kes", "🌳", "kes"), new("Tutuşturmak için kuru dallar", "🪵", "topla"), new("Mobilya için kayın kes", "🌳", "kes"), new("Kıştan kalan yıkık ağaçlar", "🪵", "topla"),
@@ -79,7 +79,7 @@ public static class AnlikGorevler
             new("İz sür", "❓", "kesif"), new("Sınır ötesi haber", "📜", "ulastir", null, "diplomasi"), new("Gizli yolları bul", "❓", "kesif"), new("Büyük keşif", "❓", "kesif")),
         ["cirak"] = Z("cirak", "yardim", "odun", 2,
             new("Köye odun topla", "🪵", "topla", null, "odun"), new("Meyve topla", "🍎", "topla", "🍎,🍐", "yiyecek"), new("Taş topla", "🪨", "topla", null, "tas"), new("Şifalı ot topla", "🌿", "topla", "🌿,🍃", "ot"),
-            new("Ağaç kes", "🌳", "kes", null, "odun"), new("Yemek için tavşan avla", "🐇", "av", null, "yiyecek"), new("Çevreyi keşfet", "❓", "kesif", null, "kesif"), new("Haber taşı", "📜", "ulastir", null, "diplomasi")),
+            new("Ağaç kes", "🌳", "kes", null, "odun"), new("Yemek için geyik avla", "🦌", "av", null, "yiyecek"), new("Çevreyi keşfet", "❓", "kesif", null, "kesif"), new("Haber taşı", "📜", "ulastir", null, "diplomasi")),
     };
 
     public static AnlikGorev[]? Zincir(string meslek) => Zincirler.GetValueOrDefault(meslek);
