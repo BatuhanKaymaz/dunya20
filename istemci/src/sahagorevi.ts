@@ -49,11 +49,12 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
     const hedefler: Hedef[] = [];
     let bayrak: Hedef | null = null, puanDeger = 0, vurus = 0, gecen = 0, bitti = false, yaratilan = 0;
     const merkez = kapiYon.clone().multiplyScalar(Rw + 46 + ZR * 0.6);       // görev alanı surun dışındaki ormanda
+    if (new URLSearchParams(location.search).has("test-orman")) { o.copy(merkez).add(new THREE.Vector3(-6, 0, -6)); insan.grup.position.copy(o); }   // yalnız deneme: oyuncu doğrudan ormandaki görev alanında başlar
     const yeri = (rmin = 0.25, rmax = 1) => { const a = rast(0, Math.PI * 2), r = rast(rmin, rmax) * ZR; return [merkez.x + Math.cos(a) * r, merkez.z + Math.sin(a) * r] as const; };
     const hedefEkle = (simge: string, x: number, z: number, boy = 5, ek: Partial<Hedef> = {}) => {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: simgeDokusu(simge), transparent: true, depthWrite: false })); sp.scale.set(boy, boy, 1); sp.position.y = boy * 0.55;
       const halka = new THREE.Mesh(new THREE.RingGeometry(boy * 0.45, boy * 0.55, 28), new THREE.MeshBasicMaterial({ color: 0x6ee7a0, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); halka.rotation.x = -Math.PI / 2; halka.position.y = 0.1;
-      const isin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 14, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x6ee7a0, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); isin.position.y = 8;   // uzaktan görünen yeşil ışık sütunu
+      const isin = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 8, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x6ee7a0, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false })); isin.position.y = 4;   // uzaktan görünen yeşil ışık sütunu
       const grup = new THREE.Group(); grup.position.set(x, 0, z); grup.add(sp, halka, isin); kok.add(grup);
       const n: Hedef = { obj: grup, sprite: sp, x, z, vx: 0, vz: 0, ilerleme: 0, faz: rast(0, 6), halka, ...ek }; hedefler.push(n); return n;
     };
@@ -78,7 +79,7 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
       try {
         const k = await hayvanYukle(a.model!), obj = iskeletKopyala(k.scene);
         obj.traverse((o2) => { if ((o2 as THREE.Mesh).isMesh) { o2.castShadow = true; o2.frustumCulled = false; } });
-        const kt = new THREE.Box3().setFromObject(obj), boy = Math.max(kt.max.x - kt.min.x, kt.max.z - kt.min.z, 0.001); obj.scale.setScalar(a.boy / boy);
+        const kt = (obj.updateMatrixWorld(true), new THREE.Box3().setFromObject(obj, true)), boy = Math.max(kt.max.x - kt.min.x, kt.max.z - kt.min.z, 0.001); obj.scale.setScalar(a.boy / boy);
         const sar = new THREE.Group(); obj.position.y = a.yuk ?? 0; sar.add(obj); n.obj.add(sar); n.model = sar; n.sprite.visible = false;
         n.mixer = new THREE.AnimationMixer(obj);
         const bul = (ad: string) => k.animations.find((x) => x.name.endsWith(ad));

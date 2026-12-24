@@ -434,7 +434,7 @@ export class Koy3D {
     for (let i = 0; i < adet; i++) {
       const obj = iskeletKopyala(kaynak.scene);
       obj.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-      const kutu = new THREE.Box3().setFromObject(obj), boy = Math.max(kutu.max.x - kutu.min.x, kutu.max.z - kutu.min.z, 0.001);
+      const kutu = (obj.updateMatrixWorld(true), new THREE.Box3().setFromObject(obj, true)), boy = Math.max(kutu.max.x - kutu.min.x, kutu.max.z - kutu.min.z, 0.001);
       const sar = new THREE.Group(); obj.scale.setScalar(uzunluk / boy); sar.add(obj);
       const a = rnd() * Math.PI * 2, r = (58 + rnd() * 50) * f; sar.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.add(sar);
       const mixer = new THREE.AnimationMixer(obj), klipler = kaynak.animations, c = klipler.find((k) => k.name === klip) ?? klipler[0];
