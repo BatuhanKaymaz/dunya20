@@ -407,6 +407,7 @@ export class Koy3D {
   private hayvanlar: Hayvan[] = [];
   /** Saha görevi bağlantıları: zemin tıklaması, her kare çağrılan dinleyici, kameranın izlediği nokta. */
   zeminTikla: ((p: THREE.Vector3) => void) | null = null;
+  sagTik: ((p: THREE.Vector3) => void) | null = null;                       // görevde sağ tık (av görevinde ok atar)
   kareDinleyici: ((dt: number, t: number) => void) | null = null;
   takip: THREE.Vector3 | null = null;
   get olcekF() { return this.f; }
@@ -418,11 +419,11 @@ export class Koy3D {
   kameraGorev(ac: boolean, nokta: THREE.Vector3 | null) {
     if (ac) {
       this.kameraEski = { min: this.kontrol.minDistance, mesafe: this.kamera.position.clone().sub(this.kontrol.target), hedef: this.kontrol.target.clone() };
-      this.kontrol.enablePan = false; this.kontrol.minDistance = 26;
+      this.kontrol.enablePan = false; this.kontrol.minDistance = 26; this.halka.visible = false; this.hedefHalka.visible = false;   // görev sırasında arsa işaretleri gizlenir
       const yon = this.kameraEski.mesafe.clone().normalize(); if (nokta) this.kontrol.target.set(nokta.x, 0, nokta.z);
       this.kamera.position.copy(this.kontrol.target).addScaledVector(yon, 62);
     } else {
-      this.takip = null; this.kontrol.enablePan = true;
+      this.takip = null; this.kontrol.enablePan = true; this.hedefHalka.visible = !!this.sonDurum?.yukseltHedefi && !!this.arsa[this.sonDurum.yukseltHedefi];
       if (this.kameraEski) { this.kontrol.minDistance = this.kameraEski.min; this.kontrol.target.copy(this.kameraEski.hedef); this.kamera.position.copy(this.kameraEski.hedef).add(this.kameraEski.mesafe); this.kontrol.update(); this.kameraEski = null; }   // görev bitince kamera köye döner (orman uzağında kalmaz)
     }
   }
@@ -526,7 +527,9 @@ export class Koy3D {
     const dom = this.cizici.domElement;
     dom.addEventListener("pointerdown", (e) => { this.basma = { x: e.clientX, y: e.clientY }; });
     dom.addEventListener("pointerup", (e) => { const b = this.basma; this.basma = null; if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) < 6) { if (this.zeminTikla) { const p = this.zeminNoktasi(e); if (p) this.zeminTikla(p); } else { const t = this.sec(e); if (t) this.tikla(t); } } });
-    dom.addEventListener("pointermove", (e) => { const t = this.basma ? null : this.sec(e); dom.style.cursor = t ? "pointer" : "grab"; this.vurgula(t); });
+    dom.addEventListener("contextmenu", (e) => { if (!this.zeminTikla) return; e.preventDefault(); const p = this.zeminNoktasi(e); if (p) this.sagTik?.(p); });
+    dom.addEventListener("pointermove", (e) => { if (this.zeminTikla) { this.vurgula(null); dom.style.cursor = "crosshair"; return; }   // görev sırasında inşaat arsası işaretleri çıkmaz
+      const t = this.basma ? null : this.sec(e); dom.style.cursor = t ? "pointer" : "grab"; this.vurgula(t); });
     dom.addEventListener("pointerleave", () => this.vurgula(null));
     new ResizeObserver(() => this.boyutla()).observe(this.kok);
     this.cizici.setAnimationLoop((t) => this.dongu(t / 1000));
@@ -548,7 +551,7 @@ export class Koy3D {
     const vx = arkada ? -v.x : v.x, vy = arkada ? -v.y : v.y;
     return { x: ((vx + 1) / 2) * k.width, y: ((1 - vy) / 2) * k.height, icinde: !arkada && Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.88, w: k.width, h: k.height };
   }
-  private zeminNoktasi(e: PointerEvent): THREE.Vector3 | null {
+  private zeminNoktasi(e: MouseEvent): THREE.Vector3 | null {
     const r = this.cizici.domElement.getBoundingClientRect();
     this.fare.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(this.fare, this.kamera);

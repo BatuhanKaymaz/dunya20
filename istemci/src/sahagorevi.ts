@@ -103,7 +103,7 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
     // başlangıç düzeni
     if (g.mod === "topla") for (let i = 0; i < 7; i++) { yeniTopla(); yaratilan++; }
     const yeniHayvan = (i: number) => { const a = avHavuzu[i % avHavuzu.length]!, [x, z] = yeri(0.3); const n = hedefEkle(a.simge, x, z, a.model ? 4.5 : a.boy * 1.4); n.sald = !!a.sald && korunma; if (a.model) void hayvan3d(n, a); return n; };
-    if (g.mod === "av") for (let i = 0; i < 6; i++) yeniHayvan(i);
+    if (g.mod === "av") for (let i = 0; i < 14; i++) yeniHayvan(i);   // ormanda bol hayvan var; vurulan/yakalanan yerine yenisi çıkar, sınır yok
     const yeniKes = (i: number) => { const [x, z] = yeri(0.3); const n = hedefEkle(havuz[i % havuz.length]!, x, z, 6.5); void kesilecek(n, havuz[i % havuz.length]!); return n; };
     if (g.mod === "kes") for (let i = 0; i < Math.max(5, hedefSayi); i++) yeniKes(i);
     if (g.mod === "kesif") for (let i = 0; i < hedefSayi; i++) { const [x, z] = yeri(0.35); hedefEkle("❓", x, z, 5.5); }
@@ -114,15 +114,32 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
 
     // arayüz
     const hedefIsaret = h("small", { sinif: "not" }, ""), sayac = h("b", null, "0:00"), puan = h("b", null, "0");
-    const kart = h("div", { sinif: "saha-hud" }, h("div", { sinif: "saha-baslik" }, h("b", null, `${g.simge} ${g.ad}`), h("span", { sinif: "not" }, (g.mod === "av" ? amac + ". " : "") + "🌲 Surun kapısından çık, ormana git. " + ay.yonerge)),
+    const kart = h("div", { sinif: "saha-hud" }, h("div", { sinif: "saha-baslik" }, h("b", null, `${g.simge} ${g.ad}`), h("span", { sinif: "not" }, (g.mod === "av" ? amac + ". Sağ tık: ok at. " : "") + "🌲 Surun kapısından çık, ormana git. " + ay.yonerge)),
       h("div", { sinif: "saha-sayac" }, h("span", null, "⏱ ", sayac), h("span", null, `${g.simge} `, puan, ` / ${hedefSayi}`, hedefIsaret)));
     const vazgec = h("button", { sinif: "ikincil kucuk saha-vazgec", onclick: () => { if (!bitti) kapat(null); } }, "Vazgeç");
     const ok = h("div", { sinif: "saha-ok" }, h("span", { sinif: "saha-ok-isaret" }, "➤"), h("small", null, "")); ok.hidden = true;
     const bitirDugme = h("button", { sinif: "kucuk saha-bitir", onclick: () => bitir() }, "✅ Şimdi bitir (ödülü al)"); bitirDugme.hidden = true;
-    const arayuz = h("div", { sinif: "saha-katman" }, kart, vazgec, bitirDugme, ok); koy.kok.append(arayuz);
+    let okModu = false;
+    const okDugme = h("button", { sinif: "kucuk ikincil saha-okmod", onclick: () => { okModu = !okModu; okDugme.classList.toggle("acik", okModu); okDugme.textContent = okModu ? "🏹 Ok modu açık: dokun ve at" : "🏹 Ok modu"; } }, "🏹 Ok modu"); okDugme.hidden = g.mod !== "av";
+    const arayuz = h("div", { sinif: "saha-katman" }, kart, vazgec, bitirDugme, okDugme, ok); koy.kok.append(arayuz);
 
     // kontrol: fareyle/dokunarak yürü; WASD/ok tuşları kameraya göre yürütür
+    /** Ok atışı: sağ tık (telefonda ok modu) ile tıklanan noktaya ok gider; yoluna çıkan hayvan vurulur. */
+    const oklar: { m: THREE.Group; yon: THREE.Vector3; omur: number }[] = [];
+    let atisBekle = 0, atisAnim = 0;
+    const okAt = (p: THREE.Vector3) => {
+      if (bitti || g.mod !== "av" || atisBekle > 0) return;
+      const yon = new THREE.Vector3(p.x - o.x, 0, p.z - o.z); if (yon.lengthSq() < 1) return; yon.normalize();
+      const m = new THREE.Group();
+      const saft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x8a6a3a })); saft.rotation.x = Math.PI / 2;
+      const uc = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0xc8ccd6, metalness: 0.6, roughness: 0.4 })); uc.rotation.x = Math.PI / 2; uc.position.z = 1.35;
+      const tuy = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.5), new THREE.MeshStandardMaterial({ color: 0xc0362c })); tuy.position.z = -1; m.add(saft, uc, tuy);
+      m.position.set(o.x + yon.x * 1.5, 3.4, o.z + yon.z * 1.5); m.rotation.y = Math.atan2(yon.x, yon.z); kok.add(m);
+      oklar.push({ m, yon, omur: 1.3 }); atisBekle = 0.55; atisAnim = 0.5; bakis = Math.atan2(yon.x, yon.z); yuruyor = false; yol = []; isaret.visible = false;
+    };
+    koy.sagTik = okAt;
     koy.zeminTikla = (p) => {
+      if (okModu && g.mod === "av") { okAt(p); return; }
       yol = []; const icerde = Math.hypot(o.x, o.z) < Rw * 0.97, hedefIcerde = Math.hypot(p.x, p.z) < Rw * 0.97;
       if (icerde !== hedefIcerde) yol.push(kapi.clone());                                       // sur içinden dışına ya da tersine kapıdan geçer
       hedef.set(p.x, 0, p.z); yol.push(hedef.clone()); isaret.position.set(p.x, 0.12, p.z); isaret.visible = true; isaret.scale.setScalar(1.6); };
@@ -133,7 +150,7 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
     koy.kameraGorev(true, o);
 
     function kapat(skor: number | null) {
-      koy.kareDinleyici = null; koy.zeminTikla = null; koy.kameraGorev(false, null);
+      koy.kareDinleyici = null; koy.zeminTikla = null; koy.sagTik = null; koy.kameraGorev(false, null);
       document.removeEventListener("keydown", asagi); document.removeEventListener("keyup", yukari);
       sahne.remove(kok); arayuz.remove(); koy.figurGizle(oyuncuAd, false); coz(skor);
     }
@@ -168,7 +185,8 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
       let fark = bakis - insan.grup.rotation.y; fark = Math.atan2(Math.sin(fark), Math.cos(fark)); insan.grup.rotation.y += fark * Math.min(1, dt * 10);
       const kesilen = g.mod === "kes" && !hareketli ? hedefler.find((n) => !n.dusuyor && Math.hypot(n.x - o.x, n.z - o.z) < 6.5) : undefined, yakinKes = !!kesilen;
       if (kesilen) bakis = Math.atan2(kesilen.x - o.x, kesilen.z - o.z);
-      const mod: Mod = hareketli ? "yuru" : yakinKes || (g.mod === "topla" && false) ? "calis" : "bekle";
+      atisBekle = Math.max(0, atisBekle - dt); atisAnim = Math.max(0, atisAnim - dt);
+      const mod: Mod = atisAnim > 0 ? "calis" : hareketli ? "yuru" : yakinKes || (g.mod === "topla" && false) ? "calis" : "bekle";
       insan.guncelle(t, mod, 1.4);
       koy.takip = o;
       {                                                                           // görev oku: hedef ekranın dışındaysa yönünü gösterir (MMO görev işareti gibi)
@@ -187,6 +205,12 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
         }
       }
       if (isaret.visible) { isaret.scale.setScalar(Math.max(0.7, isaret.scale.x - dt * 2)); }
+      for (const ok2 of [...oklar]) {
+        ok2.m.position.addScaledVector(ok2.yon, 60 * dt); ok2.omur -= dt;
+        const vurulan = bitti ? undefined : hedefler.find((n) => g.mod === "av" && Math.hypot(n.x - ok2.m.position.x, n.z - ok2.m.position.z) < 2.4);
+        if (vurulan) { sil(vurulan); puanla(); yeniHayvan(Math.floor(rast(0, 9))); ok2.omur = 0; }
+        if (ok2.omur <= 0) { kok.remove(ok2.m); oklar.splice(oklar.indexOf(ok2), 1); }
+      }
       if (bitti) return;
       // hedeflerin davranışı
       for (const n of [...hedefler]) {
