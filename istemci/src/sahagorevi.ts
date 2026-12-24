@@ -120,7 +120,8 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
 
     // arayüz
     const hedefIsaret = h("small", { sinif: "not" }, ""), sayac = h("b", null, "0:00"), puan = h("b", null, "0");
-    const kart = h("div", { sinif: "saha-hud" }, h("div", { sinif: "saha-baslik" }, h("b", null, `${g.simge} ${g.ad}`), h("span", { sinif: "not" }, (g.mod === "av" ? amac + ". Sağ tık: ok at. " : "") + "🌲 Karakter ormana kendisi yürür. Gitmek istediğin yere dokun ya da 📍 Hedefe git düğmesine bas. " + ay.yonerge)),
+    const kartDugme = h("button", { sinif: "ikincil kucuk saha-kucult", "aria-label": "Görev kartını küçült ya da aç", onclick: () => { kart.classList.toggle("kapali"); kartDugme.textContent = kart.classList.contains("kapali") ? "▴" : "▾"; } }, "▾");
+    const kart = h("div", { sinif: "saha-hud" }, kartDugme, h("div", { sinif: "saha-baslik" }, h("b", null, `${g.simge} ${g.ad}`), h("span", { sinif: "not" }, (g.mod === "av" ? amac + ". Sağ tık: ok at. " : "") + "🌲 Karakter ormana kendisi yürür. Gitmek istediğin yere dokun ya da 📍 Hedefe git düğmesine bas. " + ay.yonerge)),
       h("div", { sinif: "saha-sayac" }, h("span", null, "⏱ ", sayac), h("span", null, `${g.simge} `, puan, ` / ${hedefSayi}`, hedefIsaret)));
     const vazgec = h("button", { sinif: "ikincil kucuk saha-vazgec", onclick: () => { if (!bitti) kapat(null); } }, "Vazgeç");
     const ok = h("div", { sinif: "saha-ok" }, h("span", { sinif: "saha-ok-isaret" }, "➤"), h("small", null, "")); ok.hidden = true;

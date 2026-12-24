@@ -401,3 +401,10 @@ body.saha-aktif .hud-gorev,body.saha-aktif .hud-bina,body.saha-aktif .rehber-dug
 .saha-git{pointer-events:auto}
 .oyun .cekmece .panel{background:transparent;border:0;box-shadow:none;border-radius:0}
 .cekmece .panel:has(.mesajlar) h2{padding-right:44px}
+
+/* küçültülebilir kartlar: ▾ ile küçülür, ▴ ile yeniden açılır */
+.hud-gorev{padding-right:44px}
+.hud-gorev .kart-toggle{position:absolute;top:6px;right:8px;width:30px;min-height:30px;height:30px;padding:0;border-radius:50%}
+.hud-gorev.kapali>:not(:nth-child(-n+2)):not(.kart-toggle){display:none}
+.saha-hud{position:absolute}.saha-kucult{position:absolute;top:6px;right:8px;width:30px;min-height:30px;height:30px;padding:0;border-radius:50%;pointer-events:auto}
+.saha-hud.kapali .saha-baslik .not{display:none}

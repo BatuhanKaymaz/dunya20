@@ -24,6 +24,7 @@ type Cekmece = "gorev" | "bina" | "sohbet" | "genel" | "ses" | "kabile" | "kesif
 const RAY: [Cekmece, string, string][] = [["gorev", "📋", "Görevler"], ["bina", "🏗", "Binalar"], ["sohbet", "💬", "Sohbet"], ["genel", "🌍", "Genel"], ["ses", "🎙", "Ses"], ["kabile", "👥", "Kabile"], ["kesif", "✨", "Keşif"], ["sef", "⚙", "Şef"]];
 
 /** Kaydırmasız, tam ekran oyun: 3D köy sahnesi ve üzerinde yüzen paneller. Bir kez kurulur, durum geldikçe güncellenir. */
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && OdaEkrani.aktif?.acikPanelVar() && !document.querySelector(".mini-perde,.defter-perde,.harita-perde,.saha-katman")) OdaEkrani.aktif.panelKapat(); });
 export class OdaEkrani {
   readonly kok = h("div", { sinif: "oyun" });
   private sahne: Koy3D;
@@ -34,6 +35,8 @@ export class OdaEkrani {
   private icerik = h("div", { sinif: "cekmece-ic" });
   private rayDugme = new Map<Cekmece, HTMLButtonElement>();
   private sefYazi: HTMLElement | null = null;
+  private kartKapali = localStorage.getItem("dunya20.kart") === "1";                  // Görevim / Şef paneli kartı küçültülmüş mü (cihaz hatırlar)
+  static aktif: OdaEkrani | null = null;
   private ustKapali = innerWidth < 700;                  // dar telefon ekranında kaynak satırı kapalı başlar: köy daha geniş görünür
   private sonBildirim = -1;
   private raporGosteriliyor = false;
@@ -53,6 +56,7 @@ export class OdaEkrani {
       this.rayDugme.set(k, d); return d;
     }));
     rayEl.append(h("button", { sinif: "ray-dugme", title: "Dünya haritası", "aria-label": "Dünya haritası", onclick: () => void dunyaHaritasiAc(this.kok, this.o?.ad ?? "Köyüm", this.k?.oda.cag ?? "cag1", (id) => void this.kabileDurumu(id)) }, h("span", null, "🧭"), h("small", null, "Harita")));
+    OdaEkrani.aktif = this;
     this.ust.classList.toggle("kapali", this.ustKapali);
     this.sohbet.okunmamisDegisti = () => this.noktaYaz();
     this.sohbet.yoneticiMesaji = (m) => { this.bildir(m); void this.yenile(); };   // yönetici bildirimi anında görünür, zil sayısı güncellenir
@@ -165,6 +169,8 @@ export class OdaEkrani {
     document.body.append(perde);
   }
 
+  acikPanelVar() { return this.acik !== null; }
+  panelKapat() { this.ac(null); }
   private guncelleUstDugme() { const d = this.ust.querySelector(".ust-toggle"); if (d) { d.textContent = this.ustKapali ? "▾" : "▴"; d.setAttribute("aria-label", this.ustKapali ? "Üst çubuğu aç" : "Üst çubuğu küçült"); } }
 
   /// <summary>Anlık görev: bekleme yok; pencerede karakter oynanır, bitince ödül hemen ambara girer.</summary>
@@ -574,6 +580,11 @@ export class OdaEkrani {
           : al ? h("button", { onclick: () => void this.anlik(al.gorev) }, `${al.gorev.simge} ${al.gorev.ad}`)         // tek dokunuşla sıradaki anlık görev
             : h("button", { sinif: "kucuk", onclick: () => this.ac("gorev") }, k.kalanHak ? "Görev seç" : "Bugünlük hakkın bitti"));
     } else this.kart.replaceChildren();
+    if (this.kart.children.length) {                                                              // kart küçültülüp yeniden açılabilir (telefonda ve bilgisayarda)
+      const d = h("button", { sinif: "ikincil kucuk kart-toggle", "aria-label": "Kartı küçült ya da aç", title: "Kartı küçült / aç", onclick: () => { this.kartKapali = !this.kartKapali; localStorage.setItem("dunya20.kart", this.kartKapali ? "1" : "0"); this.kart.classList.toggle("kapali", this.kartKapali); d.textContent = this.kartKapali ? "▴" : "▾"; } }, this.kartKapali ? "▴" : "▾");
+      this.kart.append(d);
+    }
+    this.kart.classList.toggle("kapali", this.kartKapali && this.kart.children.length > 0);
     if (k) {
       void this.sahne.guncelle({ cag: k.oda.cag, barinak: k.oda.barinak, halk: k.oda.halk, binalar: k.binalar, yukseltHedefi: k.oda.yukseltHedefi, moral: k.oda.moral, gelisim: k.oda.gelisim, mevsim: k.oda.mevsim, olaylar: k.oda.olaylar, calisanlar: k.calisanlar.map((c) => ({ ad: c.ad, gorev: c.gorev, meslek: c.meslek })), uyeler: k.uyeler });
       this.binaYaz();
