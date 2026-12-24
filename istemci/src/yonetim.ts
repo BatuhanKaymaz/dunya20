@@ -59,6 +59,23 @@ function bildirimKutusu(): HTMLElement {
     } }, "Gönder")));
 }
 
+/** E-posta ayarı: kullanılan sunucu (şifre gösterilmez) ve test iletisi. */
+function epostaKutusu(): HTMLElement {
+  const durum = h("p", { sinif: "not" }, "Yükleniyor…");
+  const kime = h("input", { type: "email", maxlength: "120", placeholder: "Test iletisi gidecek adres", "aria-label": "Test e-postası adresi" });
+  const sonuc = h("p", { sinif: "bilgi", role: "status" }), hata = h("p", { sinif: "hata", role: "alert" });
+  void al<{ smtp: boolean; sunucu: string | null; port: string; gonderen: string | null }>("/api/yonetici/eposta-durum").then((r) => {
+    const v = r.veri; durum.textContent = !r.ok || !v ? "Durum alınamadı." : v.smtp ? `✅ Ayarlı: ${v.sunucu}:${v.port} · gönderen: ${v.gonderen}` : "⚠ E-posta sunucusu ayarlı değil: doğrulama ve şifre sıfırlama e-postaları gönderilmez.";
+  });
+  return h("section", { sinif: "panel" }, h("h2", null, "✉ E-posta ayarı"), durum, kime, hata, sonuc,
+    h("div", { sinif: "sefsatir" }, h("button", { sinif: "kucuk", onclick: async () => {
+      hata.textContent = ""; sonuc.textContent = "";
+      const r = await gonder("/api/yonetici/eposta-test", { kime: (kime as HTMLInputElement).value });
+      if (!r.ok) { hata.textContent = r.veri?.hata ?? "Gönderilemedi."; return; }
+      sonuc.textContent = "Test iletisi gönderildi; gelen kutunu (ve gereksiz kutusunu) kontrol et.";
+    } }, "Test iletisi gönder")));
+}
+
 export function yoneticiSayfasi(geri: (() => void) | null): HTMLElement {
   const hata = h("p", { sinif: "hata", role: "alert" });
   const govde = h("div", { style: "display:grid;gap:16px" });
@@ -81,6 +98,7 @@ export function yoneticiSayfasi(geri: (() => void) | null): HTMLElement {
       h("section", { sinif: "panel" }, h("h2", null, "Site duyurusu"), h("p", { sinif: "not" }, "Tüm oyunculara üstte görünür. Boş bırakıp kaydedersen kalkar."), duyuru,
         h("div", { sinif: "sefsatir" }, h("button", { sinif: "kucuk", onclick: () => islem("/api/yonetici/duyuru", { metin: duyuru.value }) }, "Kaydet"))),
       bildirimKutusu(),
+      epostaKutusu(),
       h("section", { sinif: "panel" }, h("h2", null, `Açık şikâyetler (${sikayetler.length})`), sikayetler.length ? h("ul", { sinif: "liste" }, ...sikayetler) : h("p", { sinif: "not" }, "Açık şikâyet yok.")),
       h("section", { sinif: "panel" }, h("h2", null, "Engelli hesaplar"), (e.veri ?? []).length ? h("ul", { sinif: "liste" }, ...(e.veri ?? []).map((x) => h("li", null,
         h("span", { sinif: "kim" }, `@${x.ad}`, h("small", { sinif: "not" }, ` ${x.sebep ?? ""} · ${x.bitis ? "bitiş: " + new Date(x.bitis).toLocaleString("tr-TR") : "süresiz"}`)),

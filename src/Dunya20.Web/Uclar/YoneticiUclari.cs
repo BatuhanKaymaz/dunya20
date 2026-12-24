@@ -11,6 +11,7 @@ public record EngelIstegi(string? Hedef, string? Sebep, int Saat);
 public record DuyuruIstegi(string? Metin);
 public record BildirimGonderIstegi(string? Kime, string? Ad, string? Metin);
 public record HesapSilIstegi(string? Sifre);
+public record EpostaTestIstegi(string? Kime);
 
 /// <summary>Ayarlardan gelen site yöneticisi kullanıcı adları (Yonetici:Adlar). Hesapları açılışta ayarlanan şifreyle oluşturulur; bu adlar kayıt olunamaz.</summary>
 public sealed class YoneticiListesi(IConfiguration c)
@@ -50,6 +51,16 @@ public static class YoneticiUclari
         }).RequireAuthorization().RequireRateLimiting("kimlik");
 
         var g = app.MapGroup("/api/yonetici").RequireAuthorization("Yonetici").RequireRateLimiting("api");
+        // e-posta ayarı: hangi sunucu kullanılıyor (şifre gösterilmez) ve test iletisi
+        g.MapGet("/eposta-durum", (IConfiguration c, IEpostaGondericisi p) => Results.Ok(new { smtp = p is SmtpEposta, sunucu = c["Eposta:Sunucu"], port = c["Eposta:Port"] ?? "587", gonderen = c["Eposta:Gonderen"], siteAdresi = c["SiteAdresi"] }));
+        g.MapPost("/eposta-test", async (EpostaTestIstegi i, IEpostaGondericisi p, IConfiguration c) =>
+        {
+            var kime = EpostaUclari.Gecerli(i.Kime);
+            if (kime is null) return Results.BadRequest(new { hata = "Geçerli bir e-posta adresi yaz." });
+            if (p is not SmtpEposta) return Results.BadRequest(new { hata = "E-posta sunucusu ayarlı değil (Eposta__Sunucu). Ayar yapılana kadar e-postalar gönderilmez." });
+            try { await p.GonderAsync(kime, "DÜNYA 2.0: e-posta testi", "Bu bir test iletisidir. Bunu görüyorsan DÜNYA 2.0 e-posta ayarları doğru çalışıyor."); return Results.Ok(new { gonderildi = true }); }
+            catch (Exception e) { return Results.BadRequest(new { hata = "Gönderilemedi: " + (e.InnerException?.Message ?? e.Message) }); }
+        });
         g.MapGet("/sikayetler", async (YoneticiKurallari y) => Results.Ok(await y.SikayetleriAsync()));
         g.MapPost("/sikayet-kapat", async (SikayetKapatIstegi i, YoneticiKurallari y) => Cevap(await y.SikayetKapatAsync(i.Id, i.Karar)));
         g.MapGet("/engelliler", async (YoneticiKurallari y) => Results.Ok(await y.EngellileriAsync()));

@@ -80,12 +80,18 @@ function girisSayfasi() {
   const ad = (k: string, t: string) => h("button", { type: "button", role: "tab", "aria-selected": String(sekme === k), onclick: () => { sekme = k as typeof sekme; ciz(); } }, t);
   const kullanici = alan("Kullanıcı adı", "kullanici", "text", { autocomplete: "username", maxlength: "20" });
   const girisAlani = alan("Kullanıcı adı ya da e-posta", "kullanici", "text", { autocomplete: "username", maxlength: "120" });
+  const kayitliAd = localStorage.getItem("dunya20.kullanici");
+  if (kayitliAd) (girisAlani.querySelector("input") as HTMLInputElement).value = kayitliAd;                  // "beni hatırla": kullanıcı adı kendiliğinden gelir
   let form: HTMLFormElement;
   if (sekme === "giris")
     form = guvenliForm(async (f) => {
-      const r = await gonder("/api/giris", { kullanici: f.get("kullanici"), sifre: f.get("sifre") });
-      if (!r.ok) return r.veri?.hata ?? "Giriş yapılamadı."; await basla();
-    }, girisAlani, alan("Şifre", "sifre", "password", { autocomplete: "current-password", maxlength: "128" }), h("button", null, "Giriş yap"));
+      const hatirla = f.get("hatirla") === "on";
+      const r = await gonder("/api/giris", { kullanici: f.get("kullanici"), sifre: f.get("sifre"), hatirla });
+      if (!r.ok) return r.veri?.hata ?? "Giriş yapılamadı.";
+      if (hatirla) localStorage.setItem("dunya20.kullanici", String(f.get("kullanici") ?? "")); else localStorage.removeItem("dunya20.kullanici");
+      await basla();
+    }, girisAlani, alan("Şifre", "sifre", "password", { autocomplete: "current-password", maxlength: "128" }),
+      h("label", { sinif: "satir" }, h("input", { type: "checkbox", name: "hatirla", checked: true }), "Beni hatırla (bu cihazda 30 gün açık kalsın)"), h("button", null, "Giriş yap"));
   else if (sekme === "kayit")
     form = guvenliForm(async (f) => {
       const govde = { kullanici: f.get("kullanici"), eposta: f.get("eposta"), sifre: f.get("sifre"), yas: f.get("yas") === "on", tercih: f.get("tercih") || null };

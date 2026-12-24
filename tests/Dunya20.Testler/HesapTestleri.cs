@@ -93,4 +93,16 @@ public class HesapTestleri(Uygulama uyg)
         Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/cikis")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/ben")).StatusCode);
     }
+
+    [Fact]
+    public async Task Beni_hatirla_aciksa_kalici_cerez_kapaliysa_oturum_cerezi_verilir()
+    {
+        var ad = Yardim.Ad();
+        Assert.Equal(HttpStatusCode.OK, (await uyg.Istemci().Gonder("/api/kayit", new { kullanici = ad, eposta = ad + "@deneme.test", sifre = Yardim.Sifre, yas = true })).StatusCode);
+        var kalici = await uyg.Istemci().Gonder("/api/giris", new { kullanici = ad, sifre = Yardim.Sifre });                            // varsayılan: hatırla
+        Assert.Contains("expires=", string.Join(";", kalici.Headers.GetValues("Set-Cookie")), StringComparison.OrdinalIgnoreCase);
+        var gecici = await uyg.Istemci().Gonder("/api/giris", new { kullanici = ad, sifre = Yardim.Sifre, hatirla = false });
+        var cerez = string.Join(";", gecici.Headers.GetValues("Set-Cookie"));
+        Assert.DoesNotContain("expires=", cerez, StringComparison.OrdinalIgnoreCase); Assert.DoesNotContain("max-age", cerez, StringComparison.OrdinalIgnoreCase);
+    }
 }

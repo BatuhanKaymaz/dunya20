@@ -129,4 +129,17 @@ public class YoneticiTestleri(Uygulama uyg)
         Assert.Equal(HttpStatusCode.OK, (await y.Gonder("/api/yonetici/duyuru", new { metin = "" })).StatusCode);
         Assert.Equal(System.Text.Json.JsonValueKind.Null, (await (await uyg.Istemci().GetAsync("/api/duyuru")).Json()).GetProperty("metin").ValueKind);
     }
+
+    [Fact]
+    public async Task Yonetici_eposta_durumunu_gorur_ayar_yoksa_test_iletisi_gonderilmez_uye_goremez()
+    {
+        var y = await Yonetici();
+        var durum = await y.GetAsync("/api/yonetici/eposta-durum"); Assert.Equal(HttpStatusCode.OK, durum.StatusCode);
+        Assert.False((await durum.Json()).GetProperty("smtp").GetBoolean());                                                       // testlerde SMTP yok: sahte gönderici
+        Assert.Equal(HttpStatusCode.BadRequest, (await y.Gonder("/api/yonetici/eposta-test", new { kime = "ben@deneme.test" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await y.Gonder("/api/yonetici/eposta-test", new { kime = "gecersiz" })).StatusCode);
+        var (uye, _, _) = await Yardim.Uye(uyg);
+        Assert.Equal(HttpStatusCode.Forbidden, (await uye.GetAsync("/api/yonetici/eposta-durum")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await uye.Gonder("/api/yonetici/eposta-test", new { kime = "ben@deneme.test" })).StatusCode);
+    }
 }

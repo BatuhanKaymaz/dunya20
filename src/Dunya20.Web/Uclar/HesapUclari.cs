@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Dunya20.Web.Uclar;
 
 public record KayitIstegi(string? Kullanici, string? Eposta, string? Sifre, bool Yas, string? Tercih = null);
-public record GirisIstegi(string? Kullanici, string? Sifre);
+public record GirisIstegi(string? Kullanici, string? Sifre, bool Hatirla = true);
 public record SifreIstegi(string? EskiSifre, string? YeniSifre);
 public record SifirlaIstegi(string? Kullanici, string? KurtarmaKodu, string? YeniSifre);
 
@@ -62,7 +62,7 @@ public static class HesapUclari
         if (yk.AktifEngel(k))                                                       // şifre doğru: engel bilgisi yalnızca hesabın sahibine söylenir
             return Results.Json(new { hata = $"Hesabın engellendi: {k.EngelSebebi}." + (k.EngelBitis is { } b ? $" Engel {b:dd.MM.yyyy HH:mm} (UTC) tarihinde kalkar." : " Engel süresiz.") }, statusCode: 403);
         k.OturumId = Guid.NewGuid(); await um.UpdateAsync(k);                      // tek oturum: aynı hesapla açık diğer oturumlar geçersiz olur (güvenlik damgasına dokunmadan: e-posta ve şifre sıfırlama bağlantıları bozulmaz)
-        await sm.SignInWithClaimsAsync(k, isPersistent: true, [new System.Security.Claims.Claim("oturum", k.OturumId.ToString())]);
+        await sm.SignInWithClaimsAsync(k, isPersistent: i.Hatirla, [new System.Security.Claims.Claim("oturum", k.OturumId.ToString())]);   // "beni hatırla": kalıcı çerez (30 gün); kapalıysa tarayıcı kapanınca biter
         if (yl.Mi(k.UserName)) await odaK.AyrilAsync(k.Id);                           // yönetici hesabı oyunda kalamaz: varsa odasından çıkarılır
         await baglantilar.KoparAsync(k.Id);                                         // eski oturumun sohbet bağlantısı kesilir
         if (await db.Oyuncular.Where(x => x.Id == k.Id).Select(x => x.OdaId).SingleOrDefaultAsync() is { } odaId) await ses.CikarAsync(odaId, k.Id);   // ve sesli odadan düşer
