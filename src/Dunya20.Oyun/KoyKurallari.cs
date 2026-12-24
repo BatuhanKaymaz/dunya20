@@ -502,7 +502,6 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         if (oda.OrtakTur is not null)                                                                         // süresi doldu: kapanır, bekleme başlar
         {
             oda.OrtakBitis = oda.OrtakBitis!.Value.AddHours(OrtakBeklemeSaat); oda.OrtakTur = null; oda.OrtakHedef = 0; oda.OrtakIlerleme = 0;
-            await Bildirimler.OdayaAsync(db, odaId, "gorev", "⌛ Ortak görevin süresi doldu; yenisi biraz sonra gelecek.", simdi);
             await db.SaveChangesAsync(); await tx.CommitAsync();
             return;
         }
@@ -514,7 +513,6 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         var hedef = Math.Clamp(meslekler.Count * 3, 6, 60);
         oda.OrtakTur = tur; oda.OrtakHedef = hedef; oda.OrtakIlerleme = 0; oda.OrtakBitis = simdi.AddHours(OrtakSureSaat);
         Yaz(odaId, $"Kabileye ortak görev geldi: {hedef} {OrtakAd(tur)} görevi ({OrtakSureSaat} saat içinde).");
-        await Bildirimler.OdayaAsync(db, odaId, "gorev", $"📣 Yeni ortak görev: {OrtakSureSaat} saat içinde birlikte {hedef} {OrtakAd(tur)} görevi tamamlayın!", simdi);
         await db.SaveChangesAsync(); await tx.CommitAsync();
     }
 
