@@ -555,7 +555,7 @@ export class OdaEkrani {
             : h("button", { sinif: "kucuk", onclick: () => this.ac("gorev") }, k.kalanHak ? "Görev seç" : "Bugünlük hakkın bitti"));
     } else this.kart.replaceChildren();
     if (k) {
-      void this.sahne.guncelle({ cag: k.oda.cag, barinak: k.oda.barinak, halk: k.oda.halk, binalar: k.binalar, yukseltHedefi: k.oda.yukseltHedefi, moral: k.oda.moral, gelisim: k.oda.gelisim, mevsim: k.oda.mevsim, calisanlar: k.calisanlar.map((c) => ({ ad: c.ad, gorev: c.gorev, meslek: c.meslek })), uyeler: k.uyeler });
+      void this.sahne.guncelle({ cag: k.oda.cag, barinak: k.oda.barinak, halk: k.oda.halk, binalar: k.binalar, yukseltHedefi: k.oda.yukseltHedefi, moral: k.oda.moral, gelisim: k.oda.gelisim, mevsim: k.oda.mevsim, olaylar: k.oda.olaylar, calisanlar: k.calisanlar.map((c) => ({ ad: c.ad, gorev: c.gorev, meslek: c.meslek })), uyeler: k.uyeler });
       this.binaYaz();
     }
     if (!this.yazıyor()) this.doldur();

@@ -1038,6 +1038,18 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Aktif_olaylar_koy_ekranina_gelir_kuraklik_sert_kis()
+    {
+        var (c, _, odaId, _) = await Koy("avci");
+        await Duzenle(odaId, o => { o.Yil = 6; o.OlaySezonu = 0; o.Olaylar = ["kuraklik", "sertkis"]; });      // 6. yıl: kuraklık yılı (sert kış 3. yılda)
+        var olaylar = (await Koyum(c)).GetProperty("olaylar").EnumerateArray().Select(x => x.GetString()).ToArray();
+        Assert.Contains("kuraklik", olaylar); Assert.DoesNotContain("sertkis", olaylar);
+        await Duzenle(odaId, o => o.Yil = 3);
+        olaylar = (await Koyum(c)).GetProperty("olaylar").EnumerateArray().Select(x => x.GetString()).ToArray();
+        Assert.Contains("sertkis", olaylar); Assert.DoesNotContain("kuraklik", olaylar);
+    }
+
+    [Fact]
     public void Mevsim_yilin_dort_diliminden_bulunur()
     {
         var simdi = DateTimeOffset.Parse("2026-01-01T00:00:00Z"); var yil = TimeSpan.FromHours(168);
