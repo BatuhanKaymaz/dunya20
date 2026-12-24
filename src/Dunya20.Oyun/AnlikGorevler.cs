@@ -20,7 +20,7 @@ public static class AnlikGorevler
     static AnlikGorev[] Z(string meslek, string on, string tur, decimal baz, params O[] ogeler)
         => ogeler.Select((o, i) =>
         {
-            var hedef = o.Mod switch { "topla" => 8 + i / 2, "av" => 4 + i / 3, "kes" => 4 + i / 3, "kesif" => 3 + i / 3, _ => 1 + i / 3 } + (i == ogeler.Length - 1 ? 2 : 0);
+            var hedef = o.Mod switch { "topla" => 8 + i / 2, "av" => meslek == "avci" ? 50 + 5 * (i / 3) : 4 + i / 3, "kes" => 4 + i / 3, "kesif" => 3 + i / 3, _ => 1 + i / 3 } + (i == ogeler.Length - 1 ? 2 : 0);
             var odul = Math.Round(baz * (1 + 0.3m * i) * (i == ogeler.Length - 1 ? 1.8m : 1m), baz < 1 ? 2 : 1);
             var yonerge = o.Mod switch { "topla" => "Dolaş ve topla.", "av" => "Yaklaşınca kaçarlar: köşeye sıkıştırıp yakala.", "kes" => "Yanında bekleyip işi bitir, sonra sıradakine geç.", "kesif" => "Soru işaretli yerlere ulaş.", _ => "Haberi karşı bayrağa ulaştır; kurtlardan kaç." };
             return new AnlikGorev($"{on}_{i + 1}", meslek, o.Ad, o.Mod, o.Simge, o.Tur ?? tur, odul, 25 + i, hedef, yonerge, o.Simgeler);
