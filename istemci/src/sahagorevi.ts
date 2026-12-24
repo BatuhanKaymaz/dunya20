@@ -4,7 +4,7 @@ import type { AnlikGorev } from "./alanoyunu";
 import type { Koy3D } from "./koy3d";
 import { GercekInsan, gercekInsanVar } from "./gercekinsan";
 import { Insan, type Mod } from "./insan";
-import { hayvanYukle, iskeletKopyala } from "./koy3d";
+import { hayvanYukle, iskeletKopyala, modelYukle } from "./koy3d";
 
 /** Saha görevi: anlık görev artık küçük pencerede değil köyün içinde oynanır. Karakter fareyle (dokunarak) ya da WASD/ok tuşlarıyla yürütülür, kamera onu izler. Sonuç eskisi gibi 0–100 skordur. */
 const AYAR: Record<AnlikGorev["mod"], { hedef: number; yonerge: string }> = {
@@ -25,7 +25,7 @@ function simgeDokusu(s: string): THREE.Texture {
   }
   return t;
 }
-type Hedef = { obj: THREE.Group; sprite: THREE.Sprite; x: number; z: number; vx: number; vz: number; ilerleme: number; acildi?: boolean; faz: number; halka: THREE.Mesh; cubuk?: THREE.Sprite; model?: THREE.Object3D; mixer?: THREE.AnimationMixer };
+type Hedef = { obj: THREE.Group; sprite: THREE.Sprite; x: number; z: number; vx: number; vz: number; ilerleme: number; acildi?: boolean; faz: number; halka: THREE.Mesh; cubuk?: THREE.Sprite; model?: THREE.Object3D; mixer?: THREE.AnimationMixer; bar?: THREE.Sprite; bar2?: THREE.Sprite; dusuyor?: number; sald?: boolean; aks?: THREE.AnimationAction[]; durum?: number };
 
 export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string, cag: string): Promise<number | null> {
   return new Promise((coz) => {
@@ -59,20 +59,54 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
     };
     const sil = (n: Hedef) => { kok.remove(n.obj); hedefler.splice(hedefler.indexOf(n), 1); };
     /** Av hayvanları: tilki ve at gerçek modelle, diğerleri simgeyle gösterilir. */
-    const hayvan3d = async (n: Hedef, ad: string, uzunluk: number) => {
+    type Av = { model?: string; boy: number; yuk?: number; simge: string; sald?: boolean };
+    const era = Number(cag.replace("cag", "")) || 1;
+    // emoji -> o çağda görülen hayvanlar (gerçek modeller: Quaternius CC0; model yoksa simge)
+    const TABLO: Record<string, Av[]> = {
+      "🐇": [{ simge: "🐇", boy: 2.4 }], "🦌": [{ model: "q_deer", boy: 5.5, simge: "🦌" }, { model: "q_stag", boy: 6.5, simge: "🦌" }],
+      "🐗": [{ simge: "🐗", boy: 4 }], "🐺": [{ model: "q_wolf", boy: 3.6, simge: "🐺", sald: true }], "🦊": [{ model: "tilki", boy: 3.6, simge: "🦊" }],
+      "🦬": era <= 2 ? [{ simge: "🦣", boy: 9 }, { model: "q_bull", boy: 6.5, simge: "🦬" }] : [{ model: "q_bull", boy: 6.5, simge: "🦬" }], "🐻": [{ simge: "🐻", boy: 6, sald: true }],
+      "🦆": [{ model: "stork", boy: 4, yuk: 2.5, simge: "🦆" }, { model: "flamingo", boy: 4, yuk: 1.8, simge: "🦆" }, { model: "parrot", boy: 2.4, yuk: 3, simge: "🦆" }], "🐐": [{ model: "q_alpaca", boy: 4.5, simge: "🐐" }], "🐦": [{ model: "parrot", boy: 2.4, yuk: 3, simge: "🐦" }],
+      "🐄": [{ model: "q_cow", boy: 6, simge: "🐄" }], "🫏": [{ model: "q_donkey", boy: 5.5, simge: "🫏" }], "🐟": [{ simge: "🐟", boy: 2.4 }],
+    };
+    const korunma = /koru/i.test(g.ad), amac = /post/i.test(g.ad) ? "🧥 Post için" : korunma ? "🛡 Köyü korumak için" : "🍖 Yemek için";
+    const avHavuzu: Av[] = (g.simgeler ? g.simgeler.split(",") : [g.simge]).flatMap((e2) => TABLO[e2] ?? [{ simge: e2, boy: 4 }]);
+    const hayvan3d = async (n: Hedef, a: Av) => {
       try {
-        const k = await hayvanYukle(ad), obj = iskeletKopyala(k.scene);
+        const k = await hayvanYukle(a.model!), obj = iskeletKopyala(k.scene);
         obj.traverse((o2) => { if ((o2 as THREE.Mesh).isMesh) { o2.castShadow = true; o2.frustumCulled = false; } });
-        const kt = new THREE.Box3().setFromObject(obj), boy = Math.max(kt.max.x - kt.min.x, kt.max.z - kt.min.z, 0.001); obj.scale.setScalar(uzunluk / boy);
-        const sar = new THREE.Group(); sar.add(obj); n.obj.add(sar); n.model = sar; n.sprite.visible = false;
-        n.mixer = new THREE.AnimationMixer(obj); const c = k.animations.find((a) => a.name === "Walk") ?? k.animations[0]; if (c) { const e = n.mixer.clipAction(c); e.timeScale = ad === "at" ? 0.5 : 1; e.play(); }
+        const kt = new THREE.Box3().setFromObject(obj), boy = Math.max(kt.max.x - kt.min.x, kt.max.z - kt.min.z, 0.001); obj.scale.setScalar(a.boy / boy);
+        const sar = new THREE.Group(); obj.position.y = a.yuk ?? 0; sar.add(obj); n.obj.add(sar); n.model = sar; n.sprite.visible = false;
+        n.mixer = new THREE.AnimationMixer(obj);
+        const bul = (ad: string) => k.animations.find((x) => x.name.endsWith(ad));
+        const clipler = [bul("Idle") ?? k.animations[0], bul("Walk") ?? k.animations[0], bul("Gallop") ?? bul("Walk") ?? k.animations[0]];
+        n.aks = clipler.map((c) => { const e2 = n.mixer!.clipAction(c!); e2.play(); e2.setEffectiveWeight(0); return e2; });
+        n.aks[0]!.setEffectiveWeight(1); n.durum = 0;
+      } catch { /* model yüklenemezse simge görünür */ }
+    };
+    /** Toplanacak eşya: bilinen simgeler gerçek 3B modelle (odun, taş, bitki, mantar, ürün) gösterilir. */
+    const ESYA: [RegExp, string, number][] = [[/🪵|🪓|🪚|🏗/, "survival/resource-wood", 2.6], [/🪨|⛰|🗿|🧱/, "survival/resource-stone", 2.6], [/🍄/, "nature/mushroom_redGroup", 3], [/🌿|🍃|🌱|🪴|🧵|🌾/, "nature/grass_large", 3], [/🌼|🌸|🌺/, "nature/flower_yellowA", 3.2], [/🍎|🍐|🍏|🫐|🍓|🍇|🥔|🌰|🥜|🍯|🥕|🌽|🎃|🫒|🥚/, "nature/plant_bush", 2.6]];
+    const esyaModel = async (n: Hedef, simge: string) => {
+      const e2 = ESYA.find(([re]) => re.test(simge)); if (!e2) return;
+      try { const m = (await modelYukle(e2[1])).clone(true); m.scale.setScalar(e2[2]); n.model = m; n.obj.add(m); n.sprite.scale.setScalar(2.4); n.sprite.position.y = 4.2; } catch { /* simge kalır */ }
+    };
+    const yeniTopla = () => { const [x, z] = yeri(); const sm = secim(); const n = hedefEkle(sm, x, z); void esyaModel(n, sm); return n; };
+    /** Kesilecek ağaç ya da taş: köydeki gerçek modellerle, ilerleme çubuğuyla. */
+    const kesilecek = async (n: Hedef, simge: string) => {
+      try {
+        const kaya = /🪨|⛏|💎/.test(simge), m = (await modelYukle(kaya ? "cag/ortak_kaya" : Math.random() < 0.5 ? "cag/ortak_cam" : "cag/ortak_mese")).clone(true);
+        m.scale.setScalar(kaya ? 1.6 : 1.5); n.model = m; n.obj.add(m); n.sprite.visible = false;
+        const cubuk = (renk: number) => { const x = new THREE.Sprite(new THREE.SpriteMaterial({ color: renk, depthTest: false, transparent: true })); x.center.set(0, 0.5); x.renderOrder = 10; return x; };
+        n.bar2 = cubuk(0x1a1208); n.bar2.scale.set(4.4, 0.55, 1); n.bar2.position.set(-2.2, 9.5, 0); n.bar = cubuk(0x6ee7a0); n.bar.scale.set(0.001, 0.4, 1); n.bar.position.set(-2.2, 9.5, 0);
+        n.bar.visible = n.bar2.visible = false; n.obj.add(n.bar2, n.bar);
       } catch { /* model yüklenemezse simge görünür */ }
     };
     // başlangıç düzeni
-    if (g.mod === "topla") for (let i = 0; i < 7; i++) { const [x, z] = yeri(); hedefEkle(secim(), x, z); yaratilan++; }
-    const yeniHayvan = (i: number) => { const [x, z] = yeri(0.3); const n = hedefEkle(hayvanlar[i % hayvanlar.length]!, x, z, 4.5); if (i % 3 === 0) void hayvan3d(n, "tilki", 4); else if (i % 3 === 1 && !g.simgeler) void hayvan3d(n, "at", 7); return n; };
+    if (g.mod === "topla") for (let i = 0; i < 7; i++) { yeniTopla(); yaratilan++; }
+    const yeniHayvan = (i: number) => { const a = avHavuzu[i % avHavuzu.length]!, [x, z] = yeri(0.3); const n = hedefEkle(a.simge, x, z, a.model ? 4.5 : a.boy * 1.4); n.sald = !!a.sald && korunma; if (a.model) void hayvan3d(n, a); return n; };
     if (g.mod === "av") for (let i = 0; i < 6; i++) yeniHayvan(i);
-    if (g.mod === "kes") for (let i = 0; i < hedefSayi; i++) { const [x, z] = yeri(0.3); hedefEkle(havuz[i % havuz.length]!, x, z, 6.5); }
+    const yeniKes = (i: number) => { const [x, z] = yeri(0.3); const n = hedefEkle(havuz[i % havuz.length]!, x, z, 6.5); void kesilecek(n, havuz[i % havuz.length]!); return n; };
+    if (g.mod === "kes") for (let i = 0; i < Math.max(5, hedefSayi); i++) yeniKes(i);
     if (g.mod === "kesif") for (let i = 0; i < hedefSayi; i++) { const [x, z] = yeri(0.35); hedefEkle("❓", x, z, 5.5); }
     if (g.mod === "ulastir") {
       bayrak = hedefEkle("🚩", merkez.x + 20, merkez.z - 14, 6);
@@ -80,9 +114,9 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
     }
 
     // arayüz
-    const sayac = h("b", null, "0:00"), puan = h("b", null, "0");
-    const kart = h("div", { sinif: "saha-hud" }, h("div", { sinif: "saha-baslik" }, h("b", null, `${g.simge} ${g.ad}`), h("span", { sinif: "not" }, "🌲 Surun kapısından çık, ormana git. " + ay.yonerge)),
-      h("div", { sinif: "saha-sayac" }, h("span", null, "⏱ ", sayac), h("span", null, `${g.simge} `, puan, ` / ${hedefSayi}`)));
+    const hedefIsaret = h("small", { sinif: "not" }, ""), sayac = h("b", null, "0:00"), puan = h("b", null, "0");
+    const kart = h("div", { sinif: "saha-hud" }, h("div", { sinif: "saha-baslik" }, h("b", null, `${g.simge} ${g.ad}`), h("span", { sinif: "not" }, (g.mod === "av" ? amac + ". " : "") + "🌲 Surun kapısından çık, ormana git. " + ay.yonerge)),
+      h("div", { sinif: "saha-sayac" }, h("span", null, "⏱ ", sayac), h("span", null, `${g.simge} `, puan, ` / ${hedefSayi}`, hedefIsaret)));
     const vazgec = h("button", { sinif: "ikincil kucuk saha-vazgec", onclick: () => { if (!bitti) kapat(null); } }, "Vazgeç");
     const ok = h("div", { sinif: "saha-ok" }, h("span", { sinif: "saha-ok-isaret" }, "➤"), h("small", null, "")); ok.hidden = true;
     const bitirDugme = h("button", { sinif: "kucuk saha-bitir", onclick: () => bitir() }, "✅ Şimdi bitir (ödülü al)"); bitirDugme.hidden = true;
@@ -108,11 +142,11 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
       if (bitti) return; bitti = true;
       let skor = Math.round(Math.min(1, puanDeger / hedefSayi) * 100);
       if (g.mod === "ulastir") skor = Math.max(0, skor - vurus * 10);
-      kart.replaceChildren(h("div", { sinif: "saha-sonuc" }, h("b", null, `Skor: ${skor}`), h("span", { sinif: "not" }, g.mod === "kesif" ? `${puanDeger} yer keşfedildi.` : `${Math.min(puanDeger, hedefSayi)} / ${hedefSayi} tamamlandı.`)));
+      kart.replaceChildren(h("div", { sinif: "saha-sonuc" }, h("b", null, `Skor: ${skor}`), h("span", { sinif: "not" }, g.mod === "kesif" ? `${puanDeger} yer keşfedildi.` : `${puanDeger} / ${hedefSayi} tamamlandı.`)));
       vazgec.textContent = "Ödülü al"; vazgec.classList.remove("ikincil"); vazgec.onclick = () => kapat(skor);
       yuruyor = false; tus.clear();
     }
-    const puanla = () => { puanDeger++; puan.textContent = String(Math.min(puanDeger, hedefSayi)); };
+    const puanla = () => { puanDeger++; puan.textContent = String(puanDeger); if (puanDeger >= hedefSayi) hedefIsaret.textContent = " ✓ hedef tamam, istersen devam et"; };
 
     koy.kareDinleyici = (dt, t) => {
       if (!bitti) { gecen += dt; sayac.textContent = `${Math.floor(gecen / 60)}:${String(Math.floor(gecen % 60)).padStart(2, "0")}`; }   // süre sınırı yok: istediğin kadar sürebilir
@@ -133,7 +167,8 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
       const r = Math.hypot(o.x, o.z), RMAX = Rw * 2.8; if (r > RMAX) { o.x *= RMAX / r; o.z *= RMAX / r; }          // haritanın ucuna kadar gidebilir
       insan.grup.position.copy(o);
       let fark = bakis - insan.grup.rotation.y; fark = Math.atan2(Math.sin(fark), Math.cos(fark)); insan.grup.rotation.y += fark * Math.min(1, dt * 10);
-      const yakinKes = g.mod === "kes" && hedefler.some((n) => Math.hypot(n.x - o.x, n.z - o.z) < 5.5);
+      const kesilen = g.mod === "kes" && !hareketli ? hedefler.find((n) => !n.dusuyor && Math.hypot(n.x - o.x, n.z - o.z) < 6.5) : undefined, yakinKes = !!kesilen;
+      if (kesilen) bakis = Math.atan2(kesilen.x - o.x, kesilen.z - o.z);
       const mod: Mod = hareketli ? "yuru" : yakinKes || (g.mod === "topla" && false) ? "calis" : "bekle";
       insan.guncelle(t, mod, 1.4);
       koy.takip = o;
@@ -162,14 +197,24 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
         if (g.mod === "topla") { if (m < 3) { sil(n); puanla(); } }
         else if (g.mod === "av") {
           if (m < 3) { sil(n); puanla(); yeniHayvan(Math.floor(rast(0, 9))); continue; }
-          if (m < 22) { n.vx = ((n.x - o.x) / m) * 13; n.vz = ((n.z - o.z) / m) * 13; } else if (Math.random() < 0.02) { n.vx = rast(-3, 3); n.vz = rast(-3, 3); }
+          if (n.sald && m < 34) { n.vx = ((o.x - n.x) / m) * 8; n.vz = ((o.z - n.z) / m) * 8; }                 // yırtıcılar köye saldırır: sana doğru koşar
+          else if (m < 22) { n.vx = ((n.x - o.x) / m) * 13; n.vz = ((n.z - o.z) / m) * 13; } else if (Math.random() < 0.02) { n.vx = rast(-3, 3); n.vz = rast(-3, 3); }
+          if (n.aks) { const hz = Math.hypot(n.vx, n.vz), d2 = hz > 7 ? 2 : hz > 0.8 ? 1 : 0; if (d2 !== n.durum) { n.aks.forEach((a2, i2) => a2.setEffectiveWeight(i2 === d2 ? 1 : 0)); n.durum = d2; } }
           n.x += n.vx * dt; n.z += n.vz * dt; { const bx = n.x - merkez.x, bz = n.z - merkez.z, rr = Math.hypot(bx, bz); if (rr > ZR * 1.5) { n.x = merkez.x + (bx * ZR * 1.5) / rr; n.z = merkez.z + (bz * ZR * 1.5) / rr; } }
           n.obj.position.set(n.x, 0, n.z);
           if (n.model && (n.vx || n.vz)) n.model.rotation.y = Math.atan2(n.vx, n.vz);
         } else if (g.mod === "kes") {
-          if (m < 5.5) { n.ilerleme += dt; n.sprite.material.opacity = Math.max(0.3, 1 - n.ilerleme / 1.8); n.sprite.scale.setScalar(n.sprite.scale.x * (1 - dt * 0.15)); if (n.ilerleme >= 1.8) { sil(n); puanla(); } }
+          const SURE = 6;                                                       // bir ağacı kesmek ~6 saniye sürer: sallanır, çubuk dolar, sonra devrilir
+          if (n.dusuyor !== undefined) {
+            n.dusuyor += dt; if (n.model) { n.model.rotation.z = Math.min(1.45, n.dusuyor * 1.9) * (n.faz > 3 ? 1 : -1); n.model.position.y = -n.dusuyor * 0.4; }
+            if (n.dusuyor > 1.1) { sil(n); puanla(); yeniKes(Math.floor(rast(0, 9))); }
+          } else if (m < 6.5 && !yuruyor && !tus.size) {
+            n.ilerleme += dt; if (n.model) n.model.rotation.z = Math.sin(t * 22) * 0.025 * (1 + n.ilerleme);
+            if (n.bar && n.bar2) { n.bar.visible = n.bar2.visible = true; n.bar.scale.x = Math.max(0.001, 4.4 * (n.ilerleme / SURE)); }
+            if (n.ilerleme >= SURE) { n.dusuyor = 0; if (n.bar && n.bar2) n.bar.visible = n.bar2.visible = false; }
+          }
         } else if (g.mod === "kesif") {
-          if (!n.acildi && m < 3.5) { n.acildi = true; n.sprite.material.map = simgeDokusu(Math.random() < 0.6 ? "💎" : "🕳️"); n.sprite.material.needsUpdate = true; puanla(); }
+          if (!n.acildi && m < 3.5) { n.acildi = true; n.sprite.material.map = simgeDokusu(Math.random() < 0.6 ? "💎" : "🕳️"); n.sprite.material.needsUpdate = true; puanla(); if (hedefler.filter((x2) => !x2.acildi).length < 3) { const [x2, z2] = yeri(0.5, 1); hedefEkle("❓", x2, z2, 5.5); } }
         } else if (g.mod === "ulastir") {
           if (n === bayrak) { if (m < 3.5) { puanla(); const [x, z] = yeri(0.5, 0.95); n.x = merkez.x + (n.x > merkez.x ? -20 : 20) + rast(-3, 3); n.z = merkez.z + rast(-16, 16); void x; void z; n.obj.position.set(n.x, 0, n.z); } continue; }
           n.x += n.vx * dt; n.z += n.vz * dt; { const bx = n.x - merkez.x, bz = n.z - merkez.z, rr = Math.hypot(bx, bz); if (rr > ZR) { n.vx = -n.vx; n.vz = -n.vz; n.x = merkez.x + (bx * ZR) / rr; n.z = merkez.z + (bz * ZR) / rr; } }
@@ -177,9 +222,9 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
           if (m < 2.8) { vurus++; o.copy(kapi).multiplyScalar(1.15); yol = []; yuruyor = false; isaret.visible = false; }
         }
       }
-      if (g.mod === "topla" && yaratilan < hedefSayi + 4 && hedefler.length < 8 && Math.random() < 0.05) { const [x, z] = yeri(); hedefEkle(secim(), x, z); yaratilan++; }
-      if (puanDeger >= hedefSayi) bitir();
+      if (g.mod === "topla" && hedefler.length < 8 && Math.random() < 0.05) { yeniTopla(); yaratilan++; }
       bitirDugme.hidden = bitti || puanDeger < Math.ceil(hedefSayi / 2);
+      bitirDugme.textContent = puanDeger >= hedefSayi ? "✅ Görev tamam: ödülü al" : "✅ Şimdi bitir (ödülü al)";
     };
   });
 }

@@ -1,0 +1,2 @@
+Tilki: Khronos Sample Assets (CC0/CC-BY). At, Flamingo, Parrot, Stork: three.js ornekleri, model Mirada (CC-BY 3.0).
+Quaternius Animals Pack (CC0): q_*.glb

@@ -33,7 +33,7 @@ const MESLEK_RENK: Record<string, number> = { avci: 0xb5542e, toplayici: 0x6fae4
 // ---------- model yükleme (Kenney, CC0): her dosya bir kez indirilir, sonra kopyalanır ----------
 const yukleyici = new GLTFLoader();
 const onbellek = new Map<string, Promise<THREE.Group>>();
-function modelYukle(yol: string): Promise<THREE.Group> {
+export function modelYukle(yol: string): Promise<THREE.Group> {
   let p = onbellek.get(yol);
   if (!p) {
     p = yukleyici.loadAsync(`/modeller/${yol}.glb`).then((g) => {
@@ -414,16 +414,16 @@ export class Koy3D {
   /** Kameranın baktığı yönün yataydaki izdüşümü (ileri tuşu bu yöne yürütür). */
   kameraIleri(): THREE.Vector3 { const v = new THREE.Vector3(); this.kamera.getWorldDirection(v); v.y = 0; return v.lengthSq() ? v.normalize() : v.set(0, 0, -1); }
   /** Görev sırasında kamera yaklaşır, sürükleyerek gezme kapanır; bitince eski haline döner. */
-  private kameraEski: { min: number; mesafe: THREE.Vector3 } | null = null;
+  private kameraEski: { min: number; mesafe: THREE.Vector3; hedef: THREE.Vector3 } | null = null;
   kameraGorev(ac: boolean, nokta: THREE.Vector3 | null) {
     if (ac) {
-      this.kameraEski = { min: this.kontrol.minDistance, mesafe: this.kamera.position.clone().sub(this.kontrol.target) };
+      this.kameraEski = { min: this.kontrol.minDistance, mesafe: this.kamera.position.clone().sub(this.kontrol.target), hedef: this.kontrol.target.clone() };
       this.kontrol.enablePan = false; this.kontrol.minDistance = 26;
       const yon = this.kameraEski.mesafe.clone().normalize(); if (nokta) this.kontrol.target.set(nokta.x, 0, nokta.z);
       this.kamera.position.copy(this.kontrol.target).addScaledVector(yon, 62);
     } else {
       this.takip = null; this.kontrol.enablePan = true;
-      if (this.kameraEski) { this.kontrol.minDistance = this.kameraEski.min; this.kamera.position.copy(this.kontrol.target).add(this.kameraEski.mesafe); this.kameraEski = null; }
+      if (this.kameraEski) { this.kontrol.minDistance = this.kameraEski.min; this.kontrol.target.copy(this.kameraEski.hedef); this.kamera.position.copy(this.kameraEski.hedef).add(this.kameraEski.mesafe); this.kontrol.update(); this.kameraEski = null; }   // görev bitince kamera köye döner (orman uzağında kalmaz)
     }
   }
   /** Oyuncunun kendi figürünü köy kalabalığından gizler ya da geri getirir; konumunu döndürür. */
