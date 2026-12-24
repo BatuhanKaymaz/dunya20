@@ -209,6 +209,25 @@ public sealed class OdaKurallari(DunyaDb db)
         return Sonuc.Ok;
     }
 
+    /// <summary>Meslek evrimi: çağ ilerleyince mesleğin yerini sonraki çağın mesleği alabilir. 3 çağ bekleme yoktur; ustalık puanı korunur, görev zinciri yeniden başlar.</summary>
+    public async Task<Sonuc> MeslekEvrimiAsync(Guid kim, string? meslek)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await KilitleOyuncu(kim);
+        var o = await db.Oyuncular.SingleAsync(x => x.Id == kim);
+        if (o.OdaId is not { } odaId) return Sonuc.Hatali(404, "Bir odada değilsin.");
+        await KilitleOda(odaId);
+        var oda = await db.Odalar.SingleAsync(x => x.Id == odaId);
+        if (oda.SefId == kim) return Sonuc.Hatali(409, "Şef üretim mesleği edinemez.");
+        if (meslek is null || !Meslekler.EvrimSecenekleri(o.Meslek, oda.Cag).Any(x => x.Kod == meslek)) return Sonuc.Hatali(409, "Mesleğin bu mesleğe evrimleşemez ya da bu çağda henüz açılmadı.");
+        var eski = o.Meslek;
+        o.Meslek = meslek; o.MeslekDegisimi = DateTimeOffset.UtcNow; o.MeslekCagi = Meslekler.CagSirasi(oda.Cag); o.AnlikAdim = 0;      // ustalık puanı korunur
+        Yaz(odaId, $"{await Ad(kim)} mesleğini evrimleştirdi: {eski} → {meslek}.");
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
     /// <summary>Şef, casusların ele geçirdiği belgeleri harcar: köy planı (barınak), keşif notları, yol haritası (gelişim) ya da savaş planı (ordu).</summary>
     public Task<Sonuc> BelgeKullanAsync(Guid kim, string? tur) => SefIslemi(kim, null, (oda, _, _) =>
     {

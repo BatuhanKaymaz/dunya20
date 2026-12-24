@@ -86,7 +86,7 @@ export class OdaEkrani {
     if (this.acik === "sohbet") this.icerik.replaceChildren(this.sohbet.kok);
     else if (this.acik === "genel") this.icerik.replaceChildren(this.sohbet.genelKok);
     else if (this.acik === "ses") this.icerik.replaceChildren(this.ses.kok);
-    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur), (g) => void this.anlik(g), (id) => void this.anlik(null, "istek:" + id), (id) => void this.anlik(null, "sizma:" + id), () => this.defterAc()) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
+    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur), (g) => void this.anlik(g), (id) => void this.anlik(null, "istek:" + id), (id) => void this.anlik(null, "sizma:" + id), () => this.defterAc(), () => this.ortakGorevDialogu()) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "bina") this.icerik.replaceChildren(k ? this.binalar(k) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "kabile") this.icerik.replaceChildren(...this.kabile(o), this.hata);
     else if (this.acik === "bildirim") this.icerik.replaceChildren(this.bildirimPaneli(), this.hata);
@@ -296,7 +296,8 @@ export class OdaEkrani {
           onclick: () => { this.ekipSecim[e.meslek] = kod; this.doldur(); } }, h("b", null, baslik), h("small", { sinif: "not" }, kilit ?? alt));
         return d;
       };
-      return h("section", { sinif: "ekip-meslek" }, h("h3", null, `${MESLEKLER[e.meslek] ?? e.meslek} · ${e.kisi} kişi`),
+      const secilenAd = e.gorevler.find((g) => g.kod === mevcut)?.ad;
+      return h("section", { sinif: "ekip-meslek" }, h("h3", null, `${MESLEKLER[e.meslek] ?? e.meslek} · ${e.kisi} kişi`, h("small", { sinif: "secilen-gorev" }, secilenAd ? ` → ${secilenAd}` : " → atlanır")),
         h("div", { sinif: "gorev-liste" },
           ...e.gorevler.map((g) => kart(g.kod, g.ad, `${g.saat} sa · ${odulYaz(g)}`, g.kilit)),
           kart("", "Bu turda atla", "Bu meslekteki kimseye görev verilmez", null)));
@@ -304,12 +305,12 @@ export class OdaEkrani {
     return h("div", { style: "display:grid;gap:12px" }, h("h2", null, "Ekibe görev ver"),
       h("p", { sinif: "not" }, "Görevler kendiliğinden verilmez: sen hangi meslek için hangi görevi seçersen yalnızca o mesleğin açık görevi olmayan üyelerine başlatılır; seçmediğin meslek atlanır. Günlük hakkı bitenler ve ambarı yetmeyen görevler atlanır. 7 saatte bir verilebilir."),
       ...(bolumler.length ? bolumler : [h("p", { sinif: "not" }, "Ekipte henüz görev alacak üye yok.")]),
-      h("button", { disabled: !k.oda.ekipEmriHazir || !secenekler.some((e) => secildi(e.meslek) !== ""), onclick: () => {
+      h("div", { sinif: "ekip-dagit" }, h("button", { disabled: !k.oda.ekipEmriHazir || !secenekler.some((e) => secildi(e.meslek) !== ""), onclick: () => {
         const secimler: Record<string, string> = {};
         for (const e of secenekler) secimler[e.meslek] = secildi(e.meslek);
         void this.islem("/api/sef/ekip-gorevi", { secimler });
-      } }, k.oda.ekipEmriHazir ? "📣 Dağıt" : "Ekip emri bekleniyor"),
-      !k.oda.ekipEmriHazir && h("small", { sinif: "not" }, "Sonraki ekip emri: ", h("b", { "data-bitis": k.oda.ekipEmriBitis ?? "", "data-fark": String(new Date(k.sunucuSaati).getTime() - Date.now()) }, "")));
+      } }, k.oda.ekipEmriHazir ? "📣 Seçilen görevleri ver" : "Ekip emri bekleniyor"),
+      !k.oda.ekipEmriHazir && h("small", { sinif: "not" }, "Sonraki ekip emri: ", h("b", { "data-bitis": k.oda.ekipEmriBitis ?? "", "data-fark": String(new Date(k.sunucuSaati).getTime() - Date.now()) }, ""))));
   }
 
   /// <summary>Kabileler arası diplomasi: ittifak, takas ve savaş (yalnızca şef).</summary>

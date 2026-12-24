@@ -9,7 +9,7 @@ export type Koy = {
   oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; hazine: number; cagAdi: string; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; asker: number; silah: number; belge: number; olaylar: string[]; ortak?: { tur: string; ad: string; hedef: number; ilerleme: number; bitis: string } | null; mevsim: string; mevsimAd: string; mevsimSimge: string; mevsimIpucu: string; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null; ekipEmriHazir: boolean; ekipEmriBitis: string | null; yilBitis: string | null };
   binalar: { tur: string; ad: string; seviye: number; maks: number }[];
   ekipSecenekleri: { meslek: string; kisi: number; gorevler: { kod: string; ad: string; saat: number; seviye: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null }[] }[];
-  ben: { meslek: string; durum: string; ustalik: { puan: number; seviye: number; sonraki: number | null; onceki: number; unvan: string; minioyun: string | null } };
+  ben: { meslek: string; durum: string; evrim?: { kod: string; ad: string }[]; ustalik: { puan: number; seviye: number; sonraki: number | null; onceki: number; unvan: string; minioyun: string | null } };
   bildirimSayisi: number;
   secim: { id: number; tip: "guven" | "secim"; acik: boolean; kapanis: string; sonuc: string | null; benimOyum: string | null; adayim: boolean; secenekler: { id: string; ad: string; oy: number | null }[] } | null;
   sonRapor: { yil: number } | null;
@@ -50,21 +50,24 @@ export const sure = (sn: number) => { const s = Math.max(0, Math.ceil(sn)); cons
 export function cagHedefiKutusu(k: Koy, acikBaslat = true): HTMLElement | null {
   const c = k.cagHedefi;
   if (!c?.sonraki) return null;
-  const sat = (tamam: boolean, metin: string) => h("li", { sinif: tamam ? "bulundu" : "" }, h("span", { sinif: "kim" }, (tamam ? "✅ " : "⬜ ") + metin));
+  const kosul: [boolean, string][] = [
+    [c.gelisim!.mevcut >= c.gelisim!.hedef, `Gelişim: ${c.gelisim!.mevcut} / ${c.gelisim!.hedef}`],
+    ...c.kesifler!.map((x): [boolean, string] => [x.yapildi, `Keşif: ${x.ad}`]),
+    [c.uretim!.mevcut >= c.uretim!.hedef, `Üretim: ${Math.floor(c.uretim!.mevcut)} / ${Math.floor(c.uretim!.hedef)}`],
+    [c.katilim!.mevcut >= c.katilim!.hedef, `Görev katılımı: ${c.katilim!.mevcut} / ${c.katilim!.hedef} kişi (kişi başı en az ${c.katilim!.kisiBasiGorev} görev)`],
+    [c.gelisimEylemi!.mevcut >= c.gelisimEylemi!.hedef, `Bina yükseltme ya da keşif: ${c.gelisimEylemi!.mevcut} / ${c.gelisimEylemi!.hedef}`],
+    ...(c.ticaret?.gerekli ? [[c.ticaret.mevcut >= c.ticaret.hedef, `Ticaret: komşuyla takas ${c.ticaret.mevcut} / ${c.ticaret.hedef}`] as [boolean, string]] : []),
+    ...(c.ittifak?.gerekli ? [[c.ittifak.var, "İttifak: bir komşuyla aktif ittifak"] as [boolean, string]] : []),
+    ...(c.savasOrdu?.gerekli ? [[c.savasOrdu.savas >= 1 || c.savasOrdu.ordu >= c.savasOrdu.orduHedef, `Savaş ya da ordu: ${c.savasOrdu.savas} savaş, ordu gücü ${Math.floor(c.savasOrdu.ordu)} / ${c.savasOrdu.orduHedef}`] as [boolean, string]] : []),
+    [c.moral!.mevcut >= c.moral!.enAz, `Moral: ${Math.round(c.moral!.mevcut)} (en az ${c.moral!.enAz})`],
+    ...(c.bekleme?.var ? [[false, "Yeni çağa alışma: kısa bir bekleme"] as [boolean, string]] : []),
+  ];
+  const tamam = kosul.filter((x) => x[0]).length, yuzde = Math.round((tamam / kosul.length) * 100);
   return h("details", { sinif: "cag-hedef", open: acikBaslat && !c.hazir },
-    h("summary", null, c.hazir ? `🏁 ${c.sonraki.ad}: koşullar tamam` : `🏁 Sonraki çağ: ${c.sonraki.ad}`),
-    h("ul", { sinif: "liste" },
-      sat(c.gelisim!.mevcut >= c.gelisim!.hedef, `Gelişim: ${c.gelisim!.mevcut} / ${c.gelisim!.hedef}`),
-      ...c.kesifler!.map((x) => sat(x.yapildi, `Keşif: ${x.ad}`)),
-      sat(c.uretim!.mevcut >= c.uretim!.hedef, `Üretim: ${Math.floor(c.uretim!.mevcut)} / ${Math.floor(c.uretim!.hedef)} (görev yaptıkça artar)`),
-      sat(c.katilim!.mevcut >= c.katilim!.hedef, `Görev katılımı: ${c.katilim!.mevcut} / ${c.katilim!.hedef} kişi, kişi başı en az ${c.katilim!.kisiBasiGorev} görev`),
-      sat(c.gelisimEylemi!.mevcut >= c.gelisimEylemi!.hedef, `Gelişim: bina yükseltme ya da keşif ${c.gelisimEylemi!.mevcut} / ${c.gelisimEylemi!.hedef}`),
-      c.ticaret?.gerekli ? sat(c.ticaret.mevcut >= c.ticaret.hedef, `Ticaret: komşu kabileyle takas ${c.ticaret.mevcut} / ${c.ticaret.hedef}`) : null,
-      c.ittifak?.gerekli ? sat(c.ittifak.var, "İttifak: bir komşu kabileyle aktif ittifak") : null,
-      c.savasOrdu?.gerekli ? sat(c.savasOrdu.savas >= 1 || c.savasOrdu.ordu >= c.savasOrdu.orduHedef, `Savaş ya da ordu: ${c.savasOrdu.savas} savaş, ordu gücü ${Math.floor(c.savasOrdu.ordu)} / ${c.savasOrdu.orduHedef}`) : null,
-      sat(c.moral!.mevcut >= c.moral!.enAz, `Moral: ${Math.round(c.moral!.mevcut)} (en az ${c.moral!.enAz})`),
-      c.bekleme?.var ? sat(false, "Yeni çağa alışma: kısa bir bekleme") : null),
-    h("p", { sinif: "not" }, "Koşulların hepsi sağlandığı anda çağ kendiliğinden atlanır; belirli bir gün ya da saat yoktur."));
+    h("summary", null, h("span", null, c.hazir ? `🏁 ${c.sonraki.ad}: koşullar tamam` : `🏁 Sonraki çağ: ${c.sonraki.ad}`), h("b", { sinif: "cag-sayi" }, `${tamam}/${kosul.length}`)),
+    h("div", { sinif: "cubuk" }, h("i", { style: `width:${yuzde}%` })),
+    h("ul", { sinif: "kosullar" }, ...kosul.map(([t, m]) => h("li", { sinif: t ? "tamam" : "" }, h("span", { sinif: "tik", "aria-hidden": "true" }, t ? "✓" : ""), h("span", null, m)))),
+    h("p", { sinif: "not" }, "Koşulların hepsi sağlandığı anda çağ kendiliğinden atlanır."));
 }
 
 /** Şefin ortak görevi: herkesin aynı türdeki anlık görevleri ortak çubuğu doldurur. */
@@ -76,17 +79,18 @@ export function ortakGorevKutusu(k: Koy): HTMLElement | null {
     h("small", { sinif: "not" }, `${o.ilerleme} / ${o.hedef} tamamlandı · kalan: `, h("b", { "data-bitis": o.bitis, "data-fark": String(fark) }, ""), " · aynı türde ödül veren anlık görevler sayılır; dolunca kabile ödül alır."));
 }
 
-export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void, yardimAc?: (id: number) => void, sizmaAc?: (odaId: number) => void, defterAc?: () => void): HTMLElement {
+export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void, yardimAc?: (id: number) => void, sizmaAc?: (odaId: number) => void, defterAc?: () => void, ortakAc?: () => void): HTMLElement {
   const fark = new Date(k.sunucuSaati).getTime() - Date.now();          // sunucu saati ile bu cihazın farkı
   const git = (yol: string, govde?: unknown) => async () => { const r = await gonder(yol, govde); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yenile(); };
   if (k.oda.benSef) {
-    return h("section", { sinif: "panel" }, h("h2", null, "Şefin işi: diplomasi"), ortakGorevKutusu(k), cagHedefiKutusu(k),
-      h("p", { sinif: "not" }, "Şefin görev çubuğu yoktur. Diplomasi puanı iki yoldan kendiliğinden işlenir:"),
-      h("ul", { sinif: "liste" }, h("li", null, "🗳 Bina oylaması açmak: danışma kurulu sayılır (+2)"), h("li", null, "🕊 Müzakere toplantısı yapmak (+6, 7 saatte bir)")),
-      h("p", { sinif: "bilgi" }, `Diplomasi puanı: ${Math.floor(k.oda.diplomasi)}`),
-      h("button", { disabled: !k.oda.toplantiHazir, onclick: git("/api/sef/toplanti") }, k.oda.toplantiHazir ? "Müzakere toplantısı yap" : "Toplantı bekleniyor"),
-      ekipAc && h("button", { sinif: "ikincil", onclick: ekipAc }, "📣 Ekibe görev ver (7 saatte bir)"),
-      !k.oda.toplantiHazir && k.oda.toplantiBitis && h("p", { sinif: "not" }, "Sonraki toplantıya: ", h("b", { "data-bitis": k.oda.toplantiBitis, "data-fark": String(fark) }, "")));
+    const toplantiKalan = !k.oda.toplantiHazir && k.oda.toplantiBitis ? h("small", { sinif: "not" }, "Sonraki toplantıya: ", h("b", { "data-bitis": k.oda.toplantiBitis, "data-fark": String(fark) }, "")) : null;
+    return h("section", { sinif: "panel gorev-sade sef-gorev" }, h("h2", null, "Şef paneli"), ortakGorevKutusu(k), cagHedefiKutusu(k),
+      h("div", { sinif: "sef-kart" }, h("div", null, h("b", null, `🕊 Diplomasi puanı: ${Math.floor(k.oda.diplomasi)}`), h("small", { sinif: "not" }, "Bina oylaması açmak +2, müzakere toplantısı +6 (7 saatte bir) kazandırır.")),
+        h("button", { sinif: "kucuk", disabled: !k.oda.toplantiHazir, onclick: git("/api/sef/toplanti") }, k.oda.toplantiHazir ? "🕊 Toplantı yap" : "Toplantı bekleniyor"), toplantiKalan),
+      h("div", { sinif: "sef-kart" }, h("div", null, h("b", null, "🎯 Ortak görev"), h("small", { sinif: "not" }, "Kabileye ortak hedef ver; herkesin görevleri çubuğu doldurur, dolunca ödül gelir.")),
+        ortakAc && h("button", { sinif: "kucuk", onclick: ortakAc }, k.oda.ortak ? "Görevi yönet" : "Ortak görev ver")),
+      h("div", { sinif: "sef-kart" }, h("div", null, h("b", null, "📣 Ekibe görev"), h("small", { sinif: "not" }, "Mesleklere özel emir ver (7 saatte bir).")),
+        ekipAc && h("button", { sinif: "kucuk ikincil", onclick: ekipAc }, "Ekibe görev ver")));
   }
   const acik = k.acikGorev, u = k.ben.ustalik;
   const kalan = acik ? h("b", { "data-bitis": acik.bitis, "data-fark": String(fark) }, "") : null;
@@ -139,7 +143,9 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
     h("summary", null, "⏳ Özel süreli görevler"),
     h("p", { sinif: "not" }, "Bekleyerek tamamlanan görevler. Günlük hakkın: ", h("b", null, "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak)))), liste);
   const bilgi = katkiEl || tehlike ? h("details", null, h("summary", null, "📊 Köy bilgisi"), katkiEl, tehlike) : null;
-  return h("section", { sinif: "panel gorev-sade" }, h("h2", null, "Görevler"), durum,
+  const evrim = (k.ben.evrim ?? []).length ? h("div", { sinif: "evrim" }, h("b", null, "🧬 Mesleğin evrimleşebilir"), h("small", { sinif: "not" }, "Çağın ilerledi: ustalığını koruyarak yeni çağın mesleğine geçebilirsin. Görev zincirin yeniden başlar."),
+    h("div", { sinif: "yardim-dugmeler" }, ...k.ben.evrim!.map((x) => h("button", { sinif: "kucuk", onclick: () => { if (confirm(`Mesleğin ${x.ad} olarak evrimleşsin mi?`)) void git("/api/oda/meslek-evrim", { meslek: x.kod })(); } }, `→ ${x.ad}`)))) : null;
+  return h("section", { sinif: "panel gorev-sade" }, h("h2", null, "Görevler"), durum, evrim,
     ...k.cagrilar.map((c) => h("div", { sinif: "cagri", role: "status" }, "⚡ " + c.mesaj)),
     defterAc ? h("button", { sinif: "defter-ac", onclick: defterAc }, "📜 Görev defterini aç (tüm görevler)") : null,
     ortakGorevKutusu(k), acik ? ust : null, anlikKutu, gizli, yardim, ustalik, sureli, cagHedefiKutusu(k, false), bilgi);

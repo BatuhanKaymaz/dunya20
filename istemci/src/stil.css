@@ -342,3 +342,24 @@ body:not(.oyunda) h1,body:not(.oyunda) h2{letter-spacing:.01em}
 body:not(.oyunda) .sekmeler button:not([aria-selected=true]){background:transparent;color:var(--ink);box-shadow:none}
 body:not(.oyunda) .sekmeler button[aria-selected=true]{background:linear-gradient(135deg,var(--och),var(--och2));color:#1c1206}
 body:not(.oyunda) a{color:var(--och)}
+
+/* ===== çağ hedefi ve şef paneli düzeni ===== */
+.cag-hedef{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:calc(var(--yar,14px) - 2px);background:rgba(0,0,0,.18)}
+.cag-hedef>summary{display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;font-weight:800;list-style:none}
+.cag-hedef>summary::-webkit-details-marker{display:none}
+.cag-sayi{background:rgba(0,0,0,.35);border-radius:999px;padding:1px 10px;font-size:13px}
+.kosullar{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.kosullar li{display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.04);font-size:14px;line-height:1.35}
+.kosullar li.tamam{background:rgba(110,231,160,.10)}
+.tik{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:900;color:#10241a;margin-top:1px}
+.tamam .tik{background:#6ee7a0;border-color:#6ee7a0}
+.sef-kart{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:calc(var(--yar,14px) - 2px);background:rgba(0,0,0,.18)}
+.sef-kart>div{display:grid;gap:2px}
+.evrim{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--och);border-radius:calc(var(--yar,14px) - 2px);background:rgba(230,178,90,.10)}
+
+/* ekip görev paneli: kart yazıları okunur, her mesleğin altında seçilen görev görünür, "ver" düğmesi altta sabit */
+.oyun button.gorev-sec:not(.secili):not(.ikincil):not(.ray-dugme){color:var(--ink);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}
+.oyun button.gorev-sec.secili:not(.ikincil):not(.ray-dugme){color:#1c1206}
+.ekip-meslek h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px}
+.secilen-gorev{color:var(--och);font-weight:800;font-size:13px}
+.ekip-dagit{position:sticky;bottom:0;display:grid;gap:4px;padding:10px 0 4px;background:linear-gradient(180deg,transparent,var(--hud) 30%)}

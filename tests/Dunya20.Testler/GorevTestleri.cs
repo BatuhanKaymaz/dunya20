@@ -948,6 +948,21 @@ public class GorevTestleri(Uygulama uyg)
         Assert.Equal(JsonValueKind.Null, (await Koyum(c)).GetProperty("ortak").ValueKind);
     }
 
+    [Fact]
+    public async Task Meslek_cag_ilerleyince_evrimlesir_ustalik_korunur_cagi_acilmamis_meslege_evrimlesemez()
+    {
+        var (c, _, odaId, _) = await Koy("toplayici");
+        Assert.Empty((await (await c.GetAsync("/api/koy")).Json()).GetProperty("ben").GetProperty("evrim").EnumerateArray());                  // çiftçi 2. çağda açılır
+        Assert.Equal(HttpStatusCode.Conflict, (await c.Gonder("/api/oda/meslek-evrim", new { meslek = "ciftci" })).StatusCode);
+        await Duzenle(odaId, o => { o.Cag = "cag2"; });
+        var sec = (await (await c.GetAsync("/api/koy")).Json()).GetProperty("ben").GetProperty("evrim").EnumerateArray().Select(x => x.GetProperty("kod").GetString()).ToArray();
+        Assert.Single(sec); Assert.Equal("ciftci", sec[0]);
+        Assert.Equal(HttpStatusCode.Conflict, (await c.Gonder("/api/oda/meslek-evrim", new { meslek = "madenci" })).StatusCode);                // zincirde yok
+        Assert.Equal(HttpStatusCode.OK, (await c.Gonder("/api/oda/meslek-evrim", new { meslek = "ciftci" })).StatusCode);
+        Assert.Equal("ciftci", (await (await c.GetAsync("/api/koy")).Json()).GetProperty("ben").GetProperty("meslek").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await c.Gonder("/api/oda/meslek-evrim", new { meslek = "ciftlikci" })).StatusCode);              // 4. çağda açılır
+    }
+
     async Task<(HttpClient c, string ad)> OdayaKatil(HttpClient sef, string meslek)
     {
         var kod = (await (await sef.GetAsync("/api/oda")).Json()).GetProperty("davetKodu").GetString();

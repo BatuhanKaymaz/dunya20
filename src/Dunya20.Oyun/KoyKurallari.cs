@@ -574,6 +574,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             ben = new
             {
                 meslek = o.Meslek, durum = o.Durum,
+                evrim = Meslekler.EvrimSecenekleri(o.Meslek, oda.Cag).Select(x => new { kod = x.Kod, ad = x.Ad }).ToArray(),
                 ustalik = new { puan = benimUstalik, seviye = benimSeviye, sonraki = Ustalik.Sonraki(benimUstalik), onceki = Ustalik.Esikler[benimSeviye - 1], unvan = Ustalik.Unvan(o.Meslek, benimSeviye), minioyun = MiniOyunlar.Turler.GetValueOrDefault(o.Meslek) },
             },
             cagrilar,

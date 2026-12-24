@@ -26,6 +26,7 @@ public static class OdaUclari
         // yönetici hesabı oyuna katılamaz: yalnızca site yönetimi içindir
         var yoneticiOyuna = Results.Json(new { hata = "Yönetici hesabı oyuna katılamaz; yalnızca site yönetimi içindir." }, statusCode: 403);
         g.MapPost("/oda", async (OdaKurIstegi i, HttpContext h, OdaKurallari o, YoneticiListesi yl) => yl.Mi(h.User.Identity?.Name) ? yoneticiOyuna : Cevap(await o.KurAsync(Kim(h), i.Ad)));
+        g.MapPost("/oda/meslek-evrim", async (MeslegimIstegi i, HttpContext h, OdaKurallari o) => Cevap(await o.MeslekEvrimiAsync(Kim(h), i.Meslek)));
         g.MapPost("/oda/meslek", async (MeslegimIstegi i, HttpContext h, OdaKurallari o) => Cevap(await o.MesleginiSecAsync(Kim(h), i.Meslek)));
         g.MapPost("/oda/katil", async (KodIstegi i, HttpContext h, OdaKurallari o, YoneticiListesi yl) => yl.Mi(h.User.Identity?.Name) ? yoneticiOyuna : Cevap(await o.KatilAsync(Kim(h), i.Kod)));
         g.MapPost("/oda/ayril", async (HttpContext h, OdaKurallari o, SohbetBaglantilari t, ISesYonetimi ses, DunyaDb db) =>

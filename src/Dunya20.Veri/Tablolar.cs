@@ -135,6 +135,22 @@ public static class Meslekler
         new("fabrikaci", "Fabrika işçisi", 7), new("makinist", "Makinist", 7), new("muhendis", "Mühendis", 7), new("banker", "Banker", 7), new("gazeteci", "Gazeteci", 7),
         new("ekonomist", "Ekonomist", 8), new("bankaci", "Bankacı", 8), new("borsaci", "Borsa uzmanı", 8), new("girisimci", "Girişimci", 8), new("muhasebeci", "Muhasebeci", 8), new("yazilimci", "Yazılımcı", 8), new("doktor", "Doktor", 8), new("ogretmen", "Öğretmen", 8), new("vergiuzmani", "Vergi uzmanı", 8),
     ];
+    /// <summary>Meslek evrimi: çağ ilerledikçe bir meslek sonraki çağların mesleğine dönüşebilir (ustalık korunur). Örn. toplayıcı → çiftçi → çiftlik yöneticisi.</summary>
+    public static readonly Dictionary<string, string[]> Evrim = new()
+    {
+        ["toplayici"] = ["ciftci"], ["ciftci"] = ["ciftlikci"], ["ciftlikci"] = ["ekonomist"],
+        ["avci"] = ["denizci", "ciftlikci"], ["oduncu"] = ["denizci"],
+        ["insaatci"] = ["mimar"], ["mimar"] = ["muhendis"],
+        ["tasusta"] = ["madenci"], ["madenci"] = ["demirci"], ["demirci"] = ["makinist"],
+        ["comlekci"] = ["bronzusta"], ["bronzusta"] = ["zirhci"],
+        ["dokumaci"] = ["tuccar"], ["tuccar"] = ["sarraf"], ["sarraf"] = ["banker"], ["banker"] = ["bankaci", "borsaci"],
+        ["elci"] = ["tuccar", "yargic"], ["izci"] = ["gazeteci"], ["sifaci"] = ["doktor"],
+        ["katip"] = ["vergici", "yargic"], ["vergici"] = ["vergimemuru"], ["vergimemuru"] = ["muhasebeci"],
+        ["asker"] = ["zirhci"], ["zirhci"] = ["sovalye"], ["komutan"] = ["sovalye"],
+    };
+    /// <summary>Bu çağda açık olan evrim seçenekleri.</summary>
+    public static MeslekTanimi[] EvrimSecenekleri(string meslek, string cag) =>
+        Evrim.TryGetValue(meslek, out var l) ? l.Select(k => Katalog.FirstOrDefault(x => x.Kod == k)).Where(x => x is not null && x.Cag <= CagSirasi(cag)).Select(x => x!).ToArray() : [];
     public static string[] Hepsi => Katalog.Select(m => m.Kod).ToArray();
     public static bool Gecerli(string m) => Katalog.Any(x => x.Kod == m);
     /// <summary>"cag2" gibi bir çağ kodunu sıraya çevirir.</summary>
