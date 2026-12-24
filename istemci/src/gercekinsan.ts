@@ -74,7 +74,13 @@ export class GercekInsan {
     if (el) {
       this.grup.updateMatrixWorld(true);
       const ws = new THREE.Vector3(); el.getWorldScale(ws);
-      const al = alet(meslek, e > 1); al.scale.setScalar(1 / ws.x); al.rotation.z = -Math.PI / 2; el.add(al);
+      const al = alet(meslek, e > 1); al.scale.setScalar(1.6 / ws.x); al.rotation.z = -Math.PI / 2; el.add(al);   // aletler ekranda seçilsin diye biraz büyük
+      const sol = m.getObjectByName("mixamorigLeftHand");
+      if ((meslek === "asker" || meslek === "komutan") && sol) {                                   // asker ve komutan sol elinde kalkan taşır
+        const k = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 22), kumas(e === 1 ? 0x6b4a2a : e === 4 ? 0x77736a : 0x8a2c25, 0.7));
+        const bos = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0xc8ccd6, 0.4, 0.6)); bos.position.y = 0.04; k.add(bos);
+        k.castShadow = true; k.scale.setScalar(1 / ws.x); k.position.set(0, 0, 0.05 / ws.x); k.rotation.z = Math.PI / 2; sol.add(k);
+      }
     }
     void seviye;
     this.baslat();
