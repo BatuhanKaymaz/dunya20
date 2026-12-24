@@ -9,6 +9,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { clone as iskeletKopyala } from "three/addons/utils/SkeletonUtils.js";
+export { iskeletKopyala };
 import { Halk, type Uye } from "./halk";
 import { gercekInsanHazirla } from "./gercekinsan";
 
@@ -396,7 +397,7 @@ function dokuUygula(m: THREE.MeshStandardMaterial, ad: string, tekrar: number, r
 /** Otlayan hayvanlar (Fox: CC0 model, CC-BY animasyon; Horse: three.js örneği): köyün dışındaki çayırda dolaşırlar. */
 type Hayvan = { obj: THREE.Object3D; mixer: THREE.AnimationMixer; hedef: THREE.Vector2; hiz: number; bekle: number; yaricap: number };
 const hayvanOnbellek = new Map<string, Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>>();
-function hayvanYukle(ad: string) {
+export function hayvanYukle(ad: string) {
   let p = hayvanOnbellek.get(ad);
   if (!p) { p = yukleyici.loadAsync(`/modeller/hayvan/${ad}.glb`); hayvanOnbellek.set(ad, p); }
   return p;
@@ -518,7 +519,7 @@ export class Koy3D {
     this.kontrol.minDistance = 46; this.kontrol.maxDistance = 210; this.kontrol.zoomSpeed = 0.9;
     this.kontrol.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     this.kontrol.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
-    this.kontrol.addEventListener("change", () => { const t = this.kontrol.target, r = Math.hypot(t.x, t.z), sinir = 50 * this.f; if (r > sinir) { t.x *= sinir / r; t.z *= sinir / r; } });
+    this.kontrol.addEventListener("change", () => { if (this.takip) return; const t = this.kontrol.target, r = Math.hypot(t.x, t.z), sinir = 50 * this.f; if (r > sinir) { t.x *= sinir / r; t.z *= sinir / r; } });
 
     for (let i = 0; i < 4; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite(i % 2 ? "rgba(255,170,60,.55)" : "rgba(255,80,20,.5)"), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.position.set(0, 1.5 + i * 0.55, 0); this.alevler.push(sp); this.sahne.add(sp); }
 
@@ -541,6 +542,12 @@ export class Koy3D {
     this.kamera.updateProjectionMatrix();
   }
 
+  /** Dünya noktasını ekran konumuna çevirir (görev oku için). */
+  ekranaCevir(p: THREE.Vector3): { x: number; y: number; icinde: boolean; w: number; h: number } {
+    const v = p.clone().project(this.kamera), k = this.cizici.domElement.getBoundingClientRect(), arkada = v.z > 1;   // kameranın arkasındaki noktanın izdüşümü ters yansır
+    const vx = arkada ? -v.x : v.x, vy = arkada ? -v.y : v.y;
+    return { x: ((vx + 1) / 2) * k.width, y: ((1 - vy) / 2) * k.height, icinde: !arkada && Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.88, w: k.width, h: k.height };
+  }
   private zeminNoktasi(e: PointerEvent): THREE.Vector3 | null {
     const r = this.cizici.domElement.getBoundingClientRect();
     this.fare.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);

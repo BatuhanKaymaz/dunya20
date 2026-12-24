@@ -301,3 +301,10 @@ button,a,select,input,summary{touch-action:manipulation}
 /* açık panelin rail düğmesi ve kapatma düğmesi: çağ teması yazıyı koyu üstüne koyu yapmasın */
 .oyun .ray-dugme.secili{background:linear-gradient(135deg,var(--och),var(--och2));color:#1c1206}
 .oyun button.kapat:not(.ikincil):not(.ray-dugme){color:var(--ink);background:rgba(255,255,255,.12)}
+
+.saha-ok{position:absolute;left:0;top:0;width:48px;height:48px;display:grid;place-items:center;pointer-events:none;z-index:31}
+.saha-ok-isaret{display:block;font-size:30px;color:#6ee7a0;text-shadow:0 0 10px #000,0 0 18px #6ee7a0}
+.saha-ok small{position:absolute;top:36px;left:50%;transform:translateX(-50%);font:800 12px Nunito,sans-serif;color:#fff;text-shadow:0 1px 4px #000;white-space:nowrap}
+
+.saha-bitir{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);pointer-events:auto}
+@media(max-width:700px){.saha-bitir{bottom:132px}}

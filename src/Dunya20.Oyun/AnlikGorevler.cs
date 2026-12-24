@@ -145,7 +145,7 @@ public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOtur
         if (AnlikGorevler.Siradaki(o.Meslek, o.AnlikAdim) is not { } s || s.Gorev.Kod != g.Kod) return (Sonuc.Hatali(409, "Bu görev şu an sıranda değil; önce sıradaki görevi yap."), null);
         var simdi = saat.GetUtcNow();
         if (Kullanilan(kim, simdi) >= SaattaEnCok) return (Sonuc.Hatali(429, $"Bu saat için anlık görev hakkın doldu (saatte {SaattaEnCok}). Biraz sonra yeniden dene."), null);
-        foreach (var eski in oturumlar.Acik.Where(x => simdi - x.Value.Basla > TimeSpan.FromMinutes(10)).Select(x => x.Key).ToArray()) oturumlar.Acik.TryRemove(eski, out _);
+        foreach (var eski in oturumlar.Acik.Where(x => simdi - x.Value.Basla > TimeSpan.FromHours(24)).Select(x => x.Key).ToArray()) oturumlar.Acik.TryRemove(eski, out _);
         foreach (var eski in oturumlar.Acik.Where(x => x.Value.Kim == kim).Select(x => x.Key).ToArray()) oturumlar.Acik.TryRemove(eski, out _);   // aynı anda tek oturum
         var jeton = Guid.NewGuid();
         oturumlar.Acik[jeton] = (kim, g.Kod, simdi);
