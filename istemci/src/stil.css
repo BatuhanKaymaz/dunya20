@@ -233,3 +233,22 @@ button,a,select,input,summary{touch-action:manipulation}
 /* sade görev paneli */
 .gorev-sade{display:grid;gap:10px}.gorev-sade details>summary{cursor:pointer;font-weight:800;padding:6px 0}.gorev-sade .ustalik{margin:0}
 .yardim-dugmeler{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.yardim .liste li{gap:8px}
+
+/* ===== Çağa göre oyun arayüzü: paneller, pencereler ve düğmeler köyün çağına uyar ===== */
+.oyun{--yar:18px;--parlak:rgba(255,255,255,.05)}
+.oyun[data-cag=cag1]{--och:#e8a848;--och2:#b8662c;--hud:rgba(40,27,16,.86);--line:rgba(222,176,112,.34);--yar:16px;--parlak:rgba(255,210,150,.06)}
+.oyun[data-cag=cag2]{--och:#e6c25a;--och2:#b8742c;--hud:rgba(44,33,17,.84);--line:rgba(226,196,120,.32);--yar:16px;--parlak:rgba(255,230,160,.06)}
+.oyun[data-cag=cag3]{--och:#dd9648;--och2:#a8582a;--hud:rgba(48,30,18,.86);--line:rgba(214,146,76,.38);--yar:10px;--parlak:rgba(255,180,110,.07)}
+.oyun[data-cag=cag4]{--och:#cfd4dc;--och2:#7e8795;--hud:rgba(28,32,38,.88);--line:rgba(176,186,200,.32);--yar:8px;--parlak:rgba(210,220,235,.06)}
+.oyun[data-cag=cag5]{--och:#e2b655;--och2:#9a3a4a;--hud:rgba(52,28,36,.84);--line:rgba(228,182,90,.38);--yar:12px;--parlak:rgba(255,220,170,.06)}
+.oyun[data-cag=cag6]{--och:#c9a54c;--och2:#8a2c25;--hud:rgba(34,25,30,.88);--line:rgba(201,165,76,.36);--yar:6px;--parlak:rgba(230,200,140,.06)}
+.oyun[data-cag=cag7]{--och:#d89c3c;--och2:#8e5428;--hud:rgba(28,29,31,.9);--line:rgba(216,156,60,.32);--yar:6px;--parlak:rgba(235,200,150,.05)}
+.oyun[data-cag=cag8]{--och:#62b4ff;--och2:#3a6fe0;--hud:rgba(14,21,34,.72);--line:rgba(140,190,255,.34);--yar:14px;--parlak:rgba(180,215,255,.07)}
+.oyun .hud-ust,.oyun .hud-gorev,.oyun .hud-bina,.oyun .mini-kutu,.oyun .panel,.oyun .kart-gorev{
+  background:linear-gradient(180deg,var(--parlak),transparent 40%),var(--hud);border:1px solid var(--line);border-radius:var(--yar);
+  box-shadow:inset 0 1px 0 var(--parlak),0 12px 30px -14px #000a}
+.oyun .ray-dugme{border-radius:var(--yar);background:linear-gradient(180deg,var(--parlak),transparent),var(--hud);border:1px solid var(--line)}
+.oyun .etiket3d{border-radius:calc(var(--yar) + 4px)}
+.oyun[data-cag=cag8] .hud-ust,.oyun[data-cag=cag8] .hud-gorev,.oyun[data-cag=cag8] .ray-dugme{backdrop-filter:blur(10px)}
+.oyun button:not(.ikincil):not(.ray-dugme){color:#1c1206}
+.oyun[data-cag=cag4] button:not(.ikincil):not(.ray-dugme),.oyun[data-cag=cag8] button:not(.ikincil):not(.ray-dugme){color:#0c1118}

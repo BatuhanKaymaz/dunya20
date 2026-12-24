@@ -351,6 +351,20 @@ function sprite(renk: string): THREE.Texture {
   return new THREE.CanvasTexture(c);
 }
 
+/** Seçili arsa: sarı düz halka yerine yere çakılmış kazıklar ve gergin ip (çağa göre ahşap, taş ya da metal), altında hafif ezilmiş toprak. */
+function arsaCiti(m: { post: THREE.MeshStandardMaterial; ip: THREE.MeshStandardMaterial }): THREE.Group {
+  const g = new THREE.Group(), R = 3.4;
+  const iz = new THREE.Mesh(new THREE.CircleGeometry(R, 40), new THREE.MeshBasicMaterial({ color: 0x2a1c10, transparent: true, opacity: 0.22, depthWrite: false })); iz.rotation.x = -Math.PI / 2; iz.position.y = 0.05; g.add(iz);
+  const ip = new THREE.Mesh(new THREE.TorusGeometry(R, 0.045, 6, 64), m.ip); ip.rotation.x = Math.PI / 2; ip.position.y = 0.72; ip.castShadow = true; g.add(ip);
+  const alt = new THREE.Mesh(new THREE.TorusGeometry(R, 0.03, 6, 64), m.ip); alt.rotation.x = Math.PI / 2; alt.position.y = 0.38; g.add(alt);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2, k = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.95 + (i % 3) * 0.06, 7), m.post);
+    k.position.set(Math.cos(a) * R, 0.46, Math.sin(a) * R); k.rotation.z = (i % 2 ? 1 : -1) * 0.04; k.castShadow = true; g.add(k);
+  }
+  return g;
+}
+const ARSA_TEMA: Record<number, [number, number]> = { 1: [0x6b4a2a, 0xcdb98a], 2: [0x6b4a2a, 0xcdb98a], 3: [0x8c5a2e, 0xd8c08a], 4: [0x77736a, 0xb9ab8c], 5: [0x8a867c, 0xc9b080], 6: [0x5a4a3a, 0x9a9a9a], 7: [0x555a60, 0xd9a82f], 8: [0x4a5058, 0xe0e4ea] };
+
 /** Zemin dokuları (Poly Haven, CC0): bir kez yüklenir, tekrar eden döşemeyle kullanılır. */
 const dokuOnbellek = new Map<string, THREE.Texture>();
 function dokuAl(ad: string, renk: boolean, tekrar: number): THREE.Texture {
@@ -424,7 +438,8 @@ export class Koy3D {
   private kontrol: OrbitControls;
   private dunya = new THREE.Group();
   private hitler: THREE.Object3D[] = [];
-  private halka = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.7, 48), new THREE.MeshBasicMaterial({ color: 0xffb547, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+  private halkaMat = { post: new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 1 }), ip: new THREE.MeshStandardMaterial({ color: 0xcdb98a, roughness: 1 }) };
+  private halka = arsaCiti(this.halkaMat);
   private hedefHalka = new THREE.Mesh(new THREE.RingGeometry(3.7, 4.1, 48), new THREE.MeshBasicMaterial({ color: 0x6ee7a0, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
   private ates = new THREE.PointLight(0xff8a3c, 160, 46, 2);
   private alevler: THREE.Sprite[] = [];
@@ -471,7 +486,7 @@ export class Koy3D {
     this.sahne.add(this.dunya, this.ates, this.halka, this.hedefHalka, this.halk.grup);
     { const n = 700, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * 170; p[i * 3 + 1] = Math.random() * 60; p[i * 3 + 2] = (Math.random() - 0.5) * 170; }
       this.kar.geometry.setAttribute("position", new THREE.BufferAttribute(p, 3)); this.kar.visible = false; this.kar.frustumCulled = false; this.sahne.add(this.kar); }
-    for (const r of [this.halka, this.hedefHalka]) { r.rotation.x = -Math.PI / 2; r.position.y = 0.08; r.visible = false; }
+    this.hedefHalka.rotation.x = -Math.PI / 2; this.hedefHalka.position.y = 0.08; this.hedefHalka.visible = false; this.halka.visible = false;
     this.kamera.position.set(82, 100, 90);
     this.kontrol = new OrbitControls(this.kamera, this.cizici.domElement);
     this.kontrol.target.set(3, 0, -4);
@@ -512,7 +527,7 @@ export class Koy3D {
 
   private vurgula(tur: string | null) {
     this.halka.visible = !!tur;
-    if (tur) { const [x, z] = this.arsa[tur]!; this.halka.position.set(x, 0.08, z); }
+    if (tur) { const [x, z] = this.arsa[tur]!; this.halka.position.set(x, 0, z); }
   }
 
   /** Gece ve gündüz gerçek saate göre: güneşin gücü ve rengi, gökyüzü ve sis, gün doğumu ve batımında turuncu ışık; geceleri kamp ateşi daha parlak. */
@@ -597,6 +612,7 @@ export class Koy3D {
   private kur(g: THREE.Group, d: KoyDurum, etiketler: CSS2DObject[], hitler: THREE.Object3D[]) {
     const era = Number(d.cag.replace("cag", "")) || 1, k = era >= 2, rnd = tohum(7), f = this.f;
     this.hayvanlar = [];
+    { const [p, i] = ARSA_TEMA[era] ?? ARSA_TEMA[1]!; this.halkaMat.post.color.set(p); this.halkaMat.ip.color.set(i); }
     evCag = era;
     const GOKYUZU = [0x141a3c, 0x8cc8ee, 0xf0c890, 0xa9bcd0, 0x9fd4f0, 0xb4c6d6, 0xa8a49a, 0x8fd0f5], ZEMIN = [0x6a7448, 0x6c9a40, 0x8a9a45, 0x667a48, 0x6fa046, 0x5f8a42, 0x5a6a50, 0x5aa04a];
     const gok0 = era === 1 ? 0x86b6de : GOKYUZU[era - 1] ?? GOKYUZU[1]!, yer0 = ZEMIN[era - 1] ?? ZEMIN[1]!;   // ilk çağ da gündüz gökyüzüyle kurulur; gece/gündüz gerçek saatle ayarlanır
