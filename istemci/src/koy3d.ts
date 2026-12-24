@@ -47,12 +47,13 @@ export function modelYukle(yol: string): Promise<THREE.Group> {
 
 function tohum(n: number) { return () => { n |= 0; n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-type Yer = { m: string; o?: () => THREE.Object3D; x?: number; y?: number; z?: number; r?: number; s?: number };
+type Yer = { m: string; o?: () => THREE.Object3D; x?: number; y?: number; z?: number; r?: number; s?: number; boy?: number };   // boy: modelin yerdeki genişliği (model ölçüsü ne olursa olsun bu boyuta getirilir)
 async function koy(ust: THREE.Object3D, y: Yer) {
   const m = y.o ? y.o() : y.m === "ev" ? ev() : (await modelYukle(y.m)).clone(true);
   m.position.set(y.x ?? 0, y.y ?? 0, y.z ?? 0);
   m.rotation.y = y.r ?? 0;
   m.scale.setScalar((y.s ?? 1) * (y.m === "ev" ? 0.55 : 1));
+  if (y.boy) { const kt = new THREE.Box3().setFromObject(m), en = Math.max(kt.max.x - kt.min.x, kt.max.z - kt.min.z, 1e-6); m.scale.multiplyScalar(y.boy / en); const k2 = new THREE.Box3().setFromObject(m); m.position.y += -k2.min.y; }
   ust.add(m);
 }
 const S = (ad: string) => `survival/${ad}`, N = (ad: string) => `nature/${ad}`;
@@ -285,8 +286,19 @@ function cagSusu(tur: string, s: number, cag: string): Yer[] {
   return out;
 }
 
+/** Bina tipine göre çağa uygun hazır yapı (Quaternius RTS paketi, CC0): 1-3. çağ birinci devir, sonrası ikinci devir; seviye arttıkça yapı büyür. */
+function rtsBina(tur: string, s: number, cag: string): Yer | null {
+  const devir = (Number(cag.replace("cag", "")) || 1) >= 4 ? "SecondAge" : "FirstAge", L = Math.min(3, Math.max(1, s));
+  const tablo: Record<string, [string, number]> = {
+    kisla: [`Barracks_${devir}_Level${L}`, 5.4], av_kulubesi: [`Archery_${devir}_Level${L}`, 5], elcilik: [`Market_${devir}_Level${L}`, 5.6],
+    ambar: [`Houses_${devir}_2_Level${L}`, 4.6], sifaci_cadiri: [`Houses_${devir}_3_Level${L}`, 4.4], tas_atolyesi: ["Mine", 4.8],
+  };
+  const t = tablo[tur]; return t ? { m: `rts/${t[0]}`, boy: t[1] + (L - 1) * 0.6 } : null;
+}
+
 function binaParcalari(tur: string, s: number, cag: string): Yer[] {
-  return [...cagSusu(tur, s, cag), ...binaIc(tur, s, cag)];
+  const rts = rtsBina(tur, s, cag);
+  return rts ? [...cagSusu(tur, s, cag), rts, ...binaIc(tur, 1, cag).slice(1, 3)] : [...cagSusu(tur, s, cag), ...binaIc(tur, s, cag)];
 }
 
 function binaIc(tur: string, s: number, cag: string): Yer[] {
