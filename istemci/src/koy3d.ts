@@ -344,6 +344,24 @@ function sprite(renk: string): THREE.Texture {
   return new THREE.CanvasTexture(c);
 }
 
+/** Zemin dokuları (Poly Haven, CC0): bir kez yüklenir, tekrar eden döşemeyle kullanılır. */
+const dokuOnbellek = new Map<string, THREE.Texture>();
+function dokuAl(ad: string, renk: boolean, tekrar: number): THREE.Texture {
+  const anahtar = ad + (renk ? "_renk" : "_normal") + tekrar;
+  let t = dokuOnbellek.get(anahtar);
+  if (!t) {
+    t = new THREE.TextureLoader().load("/dunya/" + ad + (renk ? "_renk" : "_normal") + ".jpg");
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(tekrar, tekrar); t.anisotropy = 4;
+    if (renk) t.colorSpace = THREE.SRGBColorSpace;
+    dokuOnbellek.set(anahtar, t);
+  }
+  return t;
+}
+function dokuUygula(m: THREE.MeshStandardMaterial, ad: string, tekrar: number, renkli: boolean) {
+  if (renkli) m.map = dokuAl(ad, true, tekrar);
+  m.normalMap = dokuAl(ad, false, tekrar); m.normalScale.set(0.8, 0.8);
+}
+
 export class Koy3D {
   readonly kok = document.createElement("div");
   private sahne = new THREE.Scene();
@@ -535,9 +553,14 @@ export class Koy3D {
     this.gunGuncelle();
 
     // zemin
-    const zemin = new THREE.Mesh(new THREE.CircleGeometry(120 * f, 72), new THREE.MeshStandardMaterial({ color: yer, roughness: 1 }));
+    const kisZemin = mv[1] > 0.7;                                                   // karlı zeminde çim dokusu görünmez, yalnız kabartma kalır
+    const zeminMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(yer).lerp(new THREE.Color(0xffffff), kisZemin ? 0 : 0.5), roughness: 1 });
+    dokuUygula(zeminMat, "cim", 260 * f / 14, !kisZemin);
+    const zemin = new THREE.Mesh(new THREE.CircleGeometry(300 * f, 96), zeminMat);   // zemin sisle birlikte ufka kadar uzanır; keskin kenar görünmez
     zemin.rotation.x = -Math.PI / 2; zemin.receiveShadow = true; g.add(zemin);
-    const meydan = new THREE.Mesh(new THREE.CircleGeometry(36 * f, 64), new THREE.MeshStandardMaterial({ color: k ? 0xb9a173 : 0x8f7552, roughness: 1 }));
+    const meydanMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(k ? 0xc9b890 : 0xa89878).lerp(new THREE.Color(0xffffff), 0.5), roughness: 1 });
+    dokuUygula(meydanMat, "toprak", 72 * f / 12, true);
+    const meydan = new THREE.Mesh(new THREE.CircleGeometry(36 * f, 64), meydanMat);
     meydan.rotation.x = -Math.PI / 2; meydan.position.y = 0.02; meydan.receiveShadow = true; g.add(meydan);
     const ic = new THREE.Mesh(new THREE.CircleGeometry(8, 48), new THREE.MeshStandardMaterial({ color: k ? 0xa38c5e : 0x75604a, roughness: 1 }));
     ic.rotation.x = -Math.PI / 2; ic.position.y = 0.03; ic.receiveShadow = true; g.add(ic);
