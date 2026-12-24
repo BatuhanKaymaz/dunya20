@@ -25,7 +25,7 @@ const ARSA: Record<string, [number, number]> = Object.fromEntries(Object.entries
 /** Köyün büyüme çarpanı: halk, çağ ve bina seviyeleri arttıkça zemin, sur, doğa halkası, evler ve arsalar genişler (küçük köy 1.0'dır, en çok 2.0). */
 export function genislik(d: KoyDurum): number {
   const era = Number(d.cag.replace("cag", "")) || 1, bina = d.binalar.reduce((t, b) => t + b.seviye, 0);
-  return Math.round((1.2 + Math.min(1, Math.max(0, d.halk - 6) * 0.03 + (era - 1) * 0.04 + bina * 0.008)) * 100) / 100;
+  return Math.round((1.8 + Math.min(1, Math.max(0, d.halk - 6) * 0.03 + (era - 1) * 0.04 + bina * 0.008)) * 100) / 100;
 }
 const MESLEK_RENK: Record<string, number> = { avci: 0xb5542e, toplayici: 0x6fae4a, oduncu: 0x8a5a33, insaatci: 0xd6a23a, sifaci: 0x58b0a0, tasusta: 0x8a90a3, izci: 0x9a63c9 };
 
@@ -61,8 +61,8 @@ const C = (ad: string) => `cag/${ad}`;
 const CAG_ANA = ["01_yontma_tas_magara", "02_cilali_tas_kulube", "03_tunc_kerpic_ev", "04_demir_uzun_ev", "05_antik_tapinak", "06_orta_cag_ev", "07_sanayi_fabrika", "08_gunumuz_bina"];
 const CAG_EV = ["01_yontma_tas_av_kulubesi", "02_cilali_tas_kulube", "03_tunc_kerpic_ev", "04_demir_uzun_ev", "03_tunc_kerpic_ev", "06_orta_cag_ev", "06_orta_cag_ev", "08_gunumuz_bina"];
 const CAG_SUR = ["01_yontma_tas", "02_cilali_tas", "03_tunc", "04_demir", "05_antik", "06_orta_cag", "07_sanayi", "08_gunumuz"];
-const ANA_OLCEK = [2.5, 2.7, 3.1, 2.6, 3.0, 3.2, 2.5, 2.0];   // şefin ana yapısı
-const EV_OLCEK = [1.8, 1.55, 1.8, 1.45, 1.8, 1.65, 1.65, 1.0];   // halkın evleri
+const ANA_OLCEK = [3.5, 3.8, 4.3, 3.6, 4.2, 4.5, 3.5, 2.8];   // şefin ana yapısı
+const EV_OLCEK = [2.5, 2.2, 2.5, 2.0, 2.5, 2.3, 2.3, 1.4];   // halkın evleri
 
 /** Sur: çağa özel duvar, kapı ve kule parçaları daire şeklinde dizilir (kapı kameraya bakar); sur seviyesi büyüdükçe duvar yükselir ve kule sıklaşır. */
 async function surDoldur(g: THREE.Group, era: number, seviye: number, f: number) {
@@ -487,7 +487,7 @@ export class Koy3D {
     this.sahne.add(this.dunya, this.ates, this.halka, this.hedefHalka, this.halk.grup);
     { const n = 700, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * 170; p[i * 3 + 1] = Math.random() * 60; p[i * 3 + 2] = (Math.random() - 0.5) * 170; }
       this.kar.geometry.setAttribute("position", new THREE.BufferAttribute(p, 3)); this.kar.visible = false; this.kar.frustumCulled = false; this.sahne.add(this.kar); }
-    this.hedefHalka.rotation.x = -Math.PI / 2; this.hedefHalka.position.y = 0.08; this.hedefHalka.visible = false; this.halka.visible = false;
+    this.halka.scale.setScalar(1.4); this.hedefHalka.scale.setScalar(1.4); this.hedefHalka.rotation.x = -Math.PI / 2; this.hedefHalka.position.y = 0.08; this.hedefHalka.visible = false; this.halka.visible = false;
     this.kamera.position.set(82, 100, 90);
     this.kontrol = new OrbitControls(this.kamera, this.cizici.domElement);
     this.kontrol.target.set(3, 0, -4);
@@ -703,10 +703,10 @@ export class Koy3D {
     for (const b of d.binalar) {
       if (!this.arsa[b.tur]) continue;                                             // sur gibi arsası olmayan yapılar ayrıca çizilir
       const [x, z] = this.arsa[b.tur]!;
-      const grup = new THREE.Group(); grup.position.set(x, 0, z); grup.rotation.y = Math.atan2(-x, -z) + Math.PI; grup.scale.setScalar(1.75); g.add(grup);
+      const grup = new THREE.Group(); grup.position.set(x, 0, z); grup.rotation.y = Math.atan2(-x, -z) + Math.PI; grup.scale.setScalar(2.4); g.add(grup);
       if (b.seviye > 0) for (const p of binaParcalari(b.tur, b.seviye, d.cag)) this.ekle(grup, p);
       // kurulmamış arsada hiçbir şey çizilmez; üzerine gelince halka görünür, kazanan bina kurulunca yapı belirir
-      const hit = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 8, 16), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      const hit = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 11, 16), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
       hit.position.set(x, 3, z); hit.userData.tur = b.tur; g.add(hit); hitler.push(hit);
     }
 

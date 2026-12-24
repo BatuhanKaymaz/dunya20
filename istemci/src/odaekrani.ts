@@ -4,6 +4,7 @@ import { avatar } from "./gorunum";
 import { miniOyun } from "./minioyun";
 import { sikayetEt } from "./yonetim";
 import { gorevDefteri } from "./gorevdefteri";
+import { dunyaHaritasiAc } from "./dunyaharitasi";
 import { geriSayim, gorevPaneli, odulYaz, sure, type Koy, type Takas } from "./gorevler";
 import { h } from "./h";
 import { Koy3D } from "./koy3d";
@@ -50,6 +51,7 @@ export class OdaEkrani {
       if (k === "sef") this.sefYazi = yazi;
       this.rayDugme.set(k, d); return d;
     }));
+    rayEl.append(h("button", { sinif: "ray-dugme", title: "Dünya haritası", "aria-label": "Dünya haritası", onclick: () => void dunyaHaritasiAc(this.kok, this.o?.ad ?? "Köyüm", this.k?.oda.cag ?? "cag1", (id) => void this.kabileDurumu(id)) }, h("span", null, "🧭"), h("small", null, "Harita")));
     this.sohbet.okunmamisDegisti = () => this.noktaYaz();
     this.sohbet.yoneticiMesaji = (m) => { this.bildir(m); void this.yenile(); };   // yönetici bildirimi anında görünür, zil sayısı güncellenir
     const kapat = h("button", { sinif: "kapat", "aria-label": "Paneli kapat", onclick: () => this.ac(null) }, "✕");
