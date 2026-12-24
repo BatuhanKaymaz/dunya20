@@ -174,6 +174,16 @@ KoyUclari.Ekle(app);
 YoneticiUclari.Ekle(app);
 EpostaUclari.Ekle(app);
 app.MapHub<OdaHub>("/hub/oda");
+// tek sayfa uygulaması: bilinmeyen sayfa adresleri (/giris, /oda, yenileme, kısayol) "Not Found" yerine ana sayfayı açar; API ve dosya adresleri 404 kalır
+app.MapFallback(async ctx =>
+{
+    var yol = ctx.Request.Path;
+    if (yol == "/favicon.ico") { ctx.Response.StatusCode = StatusCodes.Status204NoContent; return; }
+    var index = app.Environment.WebRootFileProvider.GetFileInfo("index.html");
+    if (yol.StartsWithSegments("/api") || yol.StartsWithSegments("/hub") || Path.HasExtension(yol) || !index.Exists) { ctx.Response.StatusCode = StatusCodes.Status404NotFound; return; }
+    ctx.Response.ContentType = "text/html; charset=utf-8";
+    await ctx.Response.SendFileAsync(index);
+});
 app.Run();
 
 namespace Dunya20.Web
