@@ -23,6 +23,7 @@ export class Sohbet {
   private genelGirdi = h("input", { name: "metin", maxlength: "500", autocomplete: "off", placeholder: "Herkese yaz…", "aria-label": "Genel sohbet mesajı", required: true });
   private girdi = h("input", { name: "metin", maxlength: "500", autocomplete: "off", placeholder: "Kabileye yaz…", "aria-label": "Mesaj", required: true });
   private baglanti: signalR.HubConnection | null = null;
+  private aktif = false; private baglaniyor = false;
   private kimlik = "";
   private atildi: () => void = () => {};
   private engelliler = new Set<string>();
@@ -39,9 +40,10 @@ export class Sohbet {
       onsubmit: async (e) => {
         e.preventDefault();
         const metin = this.girdi.value.trim();
-        if (!metin || !this.baglanti) return;
+        if (!metin) return;
+        if (!this.bagliMi()) { this.hata.textContent = "Sohbet bağlanıyor, birkaç saniye sonra yeniden dene."; void this.baglan(); return; }
         this.girdi.value = "";
-        try { const kanal = (this.kanalSec as HTMLSelectElement).value; await (kanal === "oda" ? this.baglanti.invoke("Yaz", metin) : this.baglanti.invoke("YazKanal", metin, kanal)); this.hata.textContent = ""; }
+        try { const kanal = (this.kanalSec as HTMLSelectElement).value; await (kanal === "oda" ? this.baglanti!.invoke("Yaz", metin) : this.baglanti!.invoke("YazKanal", metin, kanal)); this.hata.textContent = ""; }
         catch (x) { this.girdi.value = metin; this.hata.textContent = String((x as Error).message).replace(/^.*HubException: /, ""); }
       },
     }, this.kanalSec, this.girdi, h("button", null, "Gönder"));
@@ -50,9 +52,10 @@ export class Sohbet {
       onsubmit: async (e) => {
         e.preventDefault();
         const metin = this.genelGirdi.value.trim();
-        if (!metin || !this.baglanti) return;
+        if (!metin) return;
+        if (!this.bagliMi()) { this.genelHata.textContent = "Sohbet bağlanıyor, birkaç saniye sonra yeniden dene."; void this.baglan(); return; }
         this.genelGirdi.value = "";
-        try { await this.baglanti.invoke("YazKanal", metin, "genel"); this.genelHata.textContent = ""; }
+        try { await this.baglanti!.invoke("YazKanal", metin, "genel"); this.genelHata.textContent = ""; }
         catch (x) { this.genelGirdi.value = metin; this.genelHata.textContent = String((x as Error).message).replace(/^.*HubException: /, ""); }
       },
     }, this.genelGirdi, h("button", null, "Gönder"));
@@ -82,11 +85,11 @@ export class Sohbet {
     if (g.ok) this.genelListe.replaceChildren(...(g.veri as Mesaj[]).map((m) => this.satir(m)).reverse());
   }
 
-  async baslat(kullanici: string, atildi: () => void) {
-    if (this.baglanti) return;
-    this.kimlik = kullanici; this.atildi = atildi;
-    const e = await al<string[]>("/api/engellediklerim"); this.engelliler = new Set(e.ok ? e.veri ?? [] : []);
-    const b = new signalR.HubConnectionBuilder().withUrl("/hub/oda").withAutomaticReconnect().build();
+  private bagliMi() { return this.baglanti?.state === signalR.HubConnectionState.Connected; }
+  private durumYaz(m: string) { this.hata.textContent = m; this.genelHata.textContent = m; }
+
+  private yeniBaglanti(): signalR.HubConnection {
+    const b = new signalR.HubConnectionBuilder().withUrl("/hub/oda").withAutomaticReconnect([0, 2000, 5000, 10000, 20000]).build();
     b.on("Mesaj", (m: Mesaj) => {
       if (this.engelliler.has(m.ad)) return;
       const s = m.kanal === "genel" ? "genel" : "kabile";
@@ -95,11 +98,31 @@ export class Sohbet {
     });
     b.on("YoneticiMesaji", (m: string) => this.yoneticiMesaji(m));
     b.on("Atildin", () => { this.durdur(); this.atildi(); });
-    b.onreconnected(() => this.gecmis());                               // bağlantı koptuysa eksikleri çek
-    this.baglanti = b;
-    await b.start();
-    await this.gecmis();
+    b.onreconnected(() => { this.durumYaz(""); void this.gecmis(); });   // bağlantı koptuysa eksikleri çek
+    b.onreconnecting(() => this.durumYaz("Sohbet bağlantısı koptu, yeniden bağlanıyor…"));
+    b.onclose(() => { if (this.aktif) { this.baglanti = null; this.durumYaz("Sohbet bağlantısı koptu, yeniden bağlanıyor…"); void this.baglan(); } });   // otomatik yeniden bağlanma pes ederse biz sürdürürüz
+    return b;
   }
 
-  async durdur() { const b = this.baglanti; this.baglanti = null; this.liste.replaceChildren(); this.genelListe.replaceChildren(); await b?.stop(); }
+  /** İlk bağlantı kurulamazsa (sunucu uyuyor, ağ kesik...) bırakmaz: artan aralıklarla yeniden dener. Eskiden ilk deneme başarısız olunca sohbet sayfa yenilenene kadar ölü kalıyordu. */
+  private async baglan(): Promise<void> {
+    if (this.baglaniyor || this.bagliMi()) return;
+    this.baglaniyor = true;
+    try {
+      for (let d = 0; this.aktif; d++) {
+        const b = this.yeniBaglanti();
+        try { await b.start(); if (!this.aktif) { await b.stop(); return; } this.baglanti = b; this.durumYaz(""); await this.gecmis(); return; }
+        catch { try { await b.stop(); } catch { /* yoksay */ } this.durumYaz("Sohbet bağlanıyor…"); await new Promise((r) => setTimeout(r, Math.min(15000, 1000 * 2 ** d))); }
+      }
+    } finally { this.baglaniyor = false; }
+  }
+
+  async baslat(kullanici: string, atildi: () => void) {
+    if (this.aktif) { if (!this.bagliMi()) void this.baglan(); return; }
+    this.kimlik = kullanici; this.atildi = atildi; this.aktif = true;
+    const e = await al<string[]>("/api/engellediklerim"); this.engelliler = new Set(e.ok ? e.veri ?? [] : []);
+    await this.baglan();
+  }
+
+  async durdur() { this.aktif = false; const b = this.baglanti; this.baglanti = null; this.liste.replaceChildren(); this.genelListe.replaceChildren(); await b?.stop(); }
 }
