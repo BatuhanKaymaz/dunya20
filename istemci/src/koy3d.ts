@@ -2,6 +2,12 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { Halk, type Uye } from "./halk";
 
 export type BinaD = { tur: string; ad: string; seviye: number; maks: number };
@@ -382,6 +388,7 @@ export class Koy3D {
   private gokGunduz = new THREE.Color(0x8cc8ee); private sonGun = -10; private geceK = 1;
   private kar = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 0.55, transparent: true, opacity: 0.85, depthWrite: false }));   // kış kar yağışı
   private sonT = 0; private kare = 0;
+  private efekt: EffectComposer | null = null;                                     // yalnız bilgisayarda: hafif parlama, vinyet, renk ayarı
   private imza = ""; private nesil = 0;
   private sonDurum: KoyDurum | null = null;
   private iskelet = new THREE.Group();
@@ -395,8 +402,22 @@ export class Koy3D {
     this.tikla = tikla;
     this.kok.className = "koy3d";
     this.cizici.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-    this.cizici.shadowMap.enabled = true; this.cizici.shadowMap.type = THREE.PCFShadowMap;
+    this.cizici.shadowMap.enabled = true; this.cizici.shadowMap.type = THREE.PCFSoftShadowMap;
     this.cizici.toneMapping = THREE.ACESFilmicToneMapping; this.cizici.toneMappingExposure = 1.05;
+    // gerçekçi ışık: gökyüzü HDRI'sı ortam ışığı olur (Poly Haven, CC0)
+    new RGBELoader().load("/dunya/gok.hdr", (hdr) => {
+      const pm = new THREE.PMREMGenerator(this.cizici); this.sahne.environment = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose(); this.gunGuncelle();
+    });
+    if (!matchMedia("(pointer: coarse)").matches && innerWidth > 900) {
+      const c = new EffectComposer(this.cizici); c.addPass(new RenderPass(this.sahne, this.kamera));
+      c.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.12, 0.5, 1.2));
+      c.addPass(new ShaderPass({
+        uniforms: { tDiffuse: { value: null } },
+        vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader: "uniform sampler2D tDiffuse;varying vec2 v;void main(){vec4 c=texture2D(tDiffuse,v);float l=dot(c.rgb,vec3(.299,.587,.114));c.rgb=mix(vec3(l),c.rgb,.88);c.rgb=(c.rgb-.5)*1.08+.5;float d=distance(v,vec2(.5));c.rgb*=smoothstep(.95,.35,d)*.4+.6;gl_FragColor=c;}",
+      }));
+      c.addPass(new OutputPass()); this.efekt = c;
+    }
     this.cizici.domElement.setAttribute("aria-label", "Köyün 3 boyutlu görünümü"); this.cizici.domElement.tabIndex = 0;
     this.etiketler.domElement.className = "etiket-katman";
     this.kok.append(this.cizici.domElement, this.etiketler.domElement);
@@ -427,7 +448,7 @@ export class Koy3D {
   private boyutla() {
     const w = this.kok.clientWidth, h = this.kok.clientHeight;
     if (!w || !h) return;
-    this.cizici.setSize(w, h); this.etiketler.setSize(w, h);
+    this.cizici.setSize(w, h); this.etiketler.setSize(w, h); this.efekt?.setSize(w, h);
     this.kamera.aspect = w / h;
     // dar ekranlarda daha uzaktan bak ki köy sığsın
     this.kamera.fov = w / h < 0.9 ? 44 : 30;
@@ -461,6 +482,7 @@ export class Koy3D {
     if (this.sahne.background instanceof THREE.Color) this.sahne.background.copy(gok);
     if (this.sahne.fog) this.sahne.fog.color.copy(gok);
     this.geceK = 1 + (1 - gun) * 0.9;
+    this.sahne.environmentIntensity = 0.1 + 0.5 * gun;
   }
 
   private dongu(t: number) {
@@ -477,7 +499,7 @@ export class Koy3D {
     if (t - this.sonGun > 2) { this.sonGun = t; this.gunGuncelle(); }
     this.ates.intensity = (this.sonDurum?.cag !== "cag1" ? 60 : 160) * titrek * this.geceK;
     this.alevler.forEach((s, i) => { const w = 1.9 - i * 0.4 + Math.sin(t * (7 + i * 2)) * 0.22; s.scale.set(w, w * 1.35, 1); s.position.x = Math.sin(t * (3 + i)) * 0.12; });
-    this.cizici.render(this.sahne, this.kamera);
+    if (this.efekt) this.efekt.render(dt); else this.cizici.render(this.sahne, this.kamera);
     if ((this.kare++ & 1) === 0) this.etiketler.render(this.sahne, this.kamera);   // etiketler (DOM) iki karede bir
   }
 

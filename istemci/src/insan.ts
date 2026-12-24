@@ -63,43 +63,70 @@ export class Insan {
 
   constructor(ad: string, meslek: string, cag: string, seviye = 1) {
     this.meslek = meslek;
-    const h = ozet(ad), k2 = cag !== "cag1";
-    const ten = mat(TEN[h % TEN.length]!), sac = mat(SAC[(h >>> 5) % SAC.length]!, 0.9);
-    const gomlek = mat(GOMLEK[meslek] ?? (0x707070 + (ozet(meslek) % 0x80) * 0x010203)), pantolon = mat(k2 ? 0x4a3d33 : 0x6b4a2a, 0.95), kemer = mat(0x3a2a1c);
-    const kalca = pivot(0, 0.95, 0), govde = pivot(0, 0.02, 0), bas = pivot(0, 0.72, 0);
-    const d = { kalca, govde, bas, kolS: pivot(-0.3, 0.6, 0), kolSd: pivot(0, -0.34, 0), kolR: pivot(0.3, 0.6, 0), kolRd: pivot(0, -0.34, 0), bacS: pivot(-0.12, 0, 0), bacSd: pivot(0, -0.42, 0), bacR: pivot(0.12, 0, 0), bacRd: pivot(0, -0.42, 0) };
+    const h = ozet(ad), e = Math.min(8, Math.max(1, Number(cag.replace("cag", "")) || 1)), k2 = e > 1;
+    const ten = mat(TEN[h % TEN.length]!, 0.62), sac = mat(SAC[(h >>> 5) % SAC.length]!, 0.9);
+    const ust = GOMLEK[meslek] ?? (0x707070 + (ozet(meslek) % 0x80) * 0x010203);
+    // çağın giyimi: üst giysinin boyu ve genişliği, bacak ve ayakkabı malzemesi
+    const KETEN = 0xd9ccaa, YUN = 0x6e5a42, KURK = 0x6a4a2e, DERI = 0x4a3220;
+    const govdeRenk = [KURK, KETEN, ust, YUN, 0xe8e0cc, ust, ust, ust][e - 1]!;                    // 1 kürk, 2 keten, 3 renkli tunik, 4 yün, 5 krem tunik, 6-8 mesleğin rengi
+    const alt = [0, 0, 0, 0x4b3d30, 0, 0x6a3a3a, 0x3a3a42, 0x3c5078][e - 1]!;                      // pantolon/çorap: 4 yün, 6 çorap, 7 ceket pantolonu, 8 kot
+    const yb = [-0.16, -0.38, -0.26, -0.18, -0.8, -0.3, -0.12, -0.02][e - 1]!;                    // üst giysinin etek ucu
+    const rb = [0.2, 0.25, 0.23, 0.2, 0.33, 0.23, 0.18, 0.17][e - 1]!;                             // etek ucu genişliği
+    const gomlek = mat(govdeRenk, e === 1 ? 1 : 0.9), pantolon = alt ? mat(alt, 0.9) : ten, kemer = mat(0x3a2a1c);
+    const kalca = pivot(0, 0.95, 0), govde = pivot(0, 0.02, 0), bas = pivot(0, 0.7, 0);
+    const d = { kalca, govde, bas, kolS: pivot(-0.235, 0.57, 0), kolSd: pivot(0, -0.33, 0), kolR: pivot(0.235, 0.57, 0), kolRd: pivot(0, -0.33, 0), bacS: pivot(-0.095, 0, 0), bacSd: pivot(0, -0.43, 0), bacR: pivot(0.095, 0, 0), bacRd: pivot(0, -0.43, 0) };
     this.d = d;
     this.grup.add(kalca); kalca.add(govde);
-    // gövde: tunik, kemer, omuzlar
-    const tunik = silindir(0.2, 0.25, k2 ? 0.62 : 0.5, gomlek, 14); tunik.position.y = k2 ? 0.28 : 0.3; govde.add(tunik);
-    const omuz = kapsul(0.16, 0.34, gomlek); omuz.rotation.z = Math.PI / 2; omuz.position.y = 0.58; govde.add(omuz);
-    const kmr = silindir(0.255, 0.255, 0.07, kemer, 14); kmr.position.y = 0.04; govde.add(kmr);
-    if (!k2) { const kurk = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.07, 8, 16), mat(0x5a3d26, 1)); kurk.rotation.x = Math.PI / 2; kurk.position.y = 0.62; govde.add(kurk); }
-    // baş
-    bas.position.set(0, 0.72, 0); govde.add(bas);
-    const kafa = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), ten); kafa.position.y = 0.2; bas.add(kafa);
-    const burun = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), ten); burun.position.set(0, 0.19, 0.18); bas.add(burun);
-    for (const x of [-0.065, 0.065]) { const g = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), mat(0x1c2a2c)); g.position.set(x, 0.23, 0.16); bas.add(g); }
-    const saclar = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), sac); saclar.position.y = 0.21; saclar.rotation.x = -0.25; bas.add(saclar);
-    if ((h >>> 9) % 3 === 0) { const sakal = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), sac); sakal.position.set(0, 0.17, 0.05); bas.add(sakal); }
+    // gövde: göğüsten çağın etek boyuna inen yumuşak koni (yassı: göğüs derinliği genişliğinin üçte ikisi)
+    const gh = 0.62 - yb, tunik = silindir(0.17, rb, gh, e === 1 ? ten : gomlek, 16); tunik.scale.z = 0.66; tunik.position.y = 0.62 - gh / 2; govde.add(tunik);
+    const omuz = kapsul(0.075, 0.28, e === 1 ? ten : gomlek); omuz.rotation.z = Math.PI / 2; omuz.position.y = 0.56; omuz.scale.z = 1.2; govde.add(omuz);
+    const kmr = silindir(0.16, 0.165, 0.05, kemer, 16); kmr.scale.z = 0.7; kmr.position.y = 0.05; if (e !== 8 || meslek !== "doktor") govde.add(kmr);
+    const boyun = silindir(0.045, 0.055, 0.12, ten, 10); boyun.position.y = 0.65; govde.add(boyun);
+    if (e === 1) {                                                                                  // kürk: omuzdan sarılı post, bel kürkü
+      const post = kutu(0.46, 0.5, 0.05, mat(KURK, 1)); post.position.set(0.02, 0.36, 0.13); post.rotation.z = 0.5; govde.add(post);
+      const bel = silindir(0.17, 0.23, 0.26, mat(KURK, 1), 14); bel.scale.z = 0.7; bel.position.y = -0.05; govde.add(bel);
+    }
+    if (e === 3) { const b = new THREE.Mesh(new THREE.TorusGeometry(rb * 0.98, 0.018, 6, 20), mat(0xb87333, 0.4, 0.6)); b.rotation.x = Math.PI / 2; b.scale.set(1, 0.7, 1); b.position.y = yb + 0.02; govde.add(b); }   // tunik kenarında tunç şerit
+    if (e === 4 || e === 6) { const pel = kutu(0.46, 0.7, 0.04, mat(e === 4 ? 0x3d4a3a : 0x5a2a2a, 1)); pel.position.set(0, 0.2, -0.17); pel.rotation.x = 0.06; govde.add(pel); const ik = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), mat(0xc8ccd6, 0.4, 0.6)); ik.position.set(0.2, 0.56, 0.02); govde.add(ik); }   // pelerin + toka
+    if (e === 5) { const seri = kutu(0.1, 0.78, 0.02, mat(0x7a2f45, 0.9)); seri.position.set(-0.06, 0.2, 0.116); seri.rotation.z = -0.35; govde.add(seri); }   // togadaki bordo şerit
+    if (e === 7) { const yelek = kutu(0.3, 0.42, 0.01, mat(0x2a2a30, 0.9)); yelek.position.set(0, 0.36, 0.113); govde.add(yelek); }
+    // baş: gerçekçi oran için küçültülür (yaklaşık 7,5 baş boyu)
+    govde.add(bas); bas.scale.setScalar(0.7);
+    const kafa = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 14), ten); kafa.scale.set(0.88, 1.12, 0.98); kafa.position.y = 0.2; bas.add(kafa);
+    const cene = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), ten); cene.scale.set(1, 0.7, 0.9); cene.position.set(0, 0.07, 0.05); bas.add(cene);
+    const burun = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), ten); burun.scale.set(0.8, 1.2, 1.3); burun.position.set(0, 0.19, 0.18); bas.add(burun);
+    for (const x of [-0.06, 0.06]) {
+      const g = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), mat(0x14181a)); g.position.set(x, 0.235, 0.165); bas.add(g);
+      const kas = kutu(0.065, 0.012, 0.02, sac); kas.position.set(x, 0.265, 0.17); bas.add(kas);
+      const kulak = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), ten); kulak.scale.set(0.4, 1, 0.8); kulak.position.set(x * 2.9, 0.2, 0); bas.add(kulak);
+    }
+    const agiz = kutu(0.07, 0.012, 0.015, mat(0x7a3a30)); agiz.position.set(0, 0.115, 0.17); bas.add(agiz);
+    const saclar = new THREE.Mesh(new THREE.SphereGeometry(0.19, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), sac); saclar.scale.set(0.9, 1.1, 1); saclar.position.y = 0.21; saclar.rotation.x = -0.25; bas.add(saclar);
+    if (e === 1 || e === 6 && h % 2) { const uzun = kapsul(0.12, 0.2, sac); uzun.scale.set(1, 1, 0.55); uzun.position.set(0, 0.03, -0.12); bas.add(uzun); }   // uzun saç
+    if ((h >>> 9) % 3 === 0 || e === 1 && h % 2) { const sakal = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), sac); sakal.scale.set(0.85, 1.1, 0.9); sakal.position.set(0, 0.15, 0.05); bas.add(sakal); }
     this.baslik(bas, meslek, k2);
-    // kollar
+    // kollar: kısa kollu (2-3, 5, 8) ya da uzun kollu (4, 6, 7) giysi; ilk çağda çıplak
+    const ustKol = e >= 2, altKol = e === 4 || e === 6 || e === 7;
     for (const [omuzP, dirsek, sol] of [[d.kolS, d.kolSd, true], [d.kolR, d.kolRd, false]] as const) {
       govde.add(omuzP);
-      const ust = kapsul(0.07, 0.26, k2 ? gomlek : ten); ust.position.y = -0.17; omuzP.add(ust);
-      omuzP.add(dirsek); dirsek.position.y = -0.36;
-      const alt = kapsul(0.06, 0.24, ten); alt.position.y = -0.15; dirsek.add(alt);
-      const el = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), ten); el.position.y = -0.31; dirsek.add(el);
+      const u = kapsul(0.056, 0.26, ustKol ? (e === 7 ? mat(0xe8e2d0, 0.9) : gomlek) : ten); u.position.y = -0.17; omuzP.add(u);
+      omuzP.add(dirsek); dirsek.position.y = -0.34;
+      const a = kapsul(0.048, 0.24, altKol ? (e === 7 ? mat(0xe8e2d0, 0.9) : gomlek) : ten); a.position.y = -0.15; dirsek.add(a);
+      const el = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), ten); el.scale.set(0.8, 1.1, 1.1); el.position.y = -0.3; dirsek.add(el);
+      if (e === 3) { const b = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 6, 12), mat(0xb87333, 0.4, 0.6)); b.rotation.x = Math.PI / 2; b.position.y = -0.2; omuzP.add(b); }
       if (sol && meslek === "asker") { const kalkan = silindir(0.36, 0.36, 0.06, mat(k2 ? 0x8a2c25 : 0x6b4a2a, 0.8), 18); kalkan.rotation.x = Math.PI / 2; kalkan.position.set(-0.08, -0.22, 0.12); dirsek.add(kalkan); const kb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), mat(0xb8bcc6, 0.4, 0.6)); kb.position.set(-0.08, -0.22, 0.17); dirsek.add(kb); }
-      if (!sol) { const a = alet(meslek, k2); a.position.set(0, -0.3, 0); a.rotation.x = Math.PI / 2; dirsek.add(a); }
+      if (!sol) { const al = alet(meslek, k2); al.position.set(0, -0.28, 0); al.rotation.x = Math.PI / 2; dirsek.add(al); }
     }
-    // bacaklar
+    // bacaklar ve ayaklar: ilk çağda çıplak ayak, sonra sarılı kürk, sandalet, bot, ayakkabı
+    const ayakkabi = [0, KURK, 0x5a3d26, DERI, 0x5a3d26, 0x2a1c12, 0x1c1c20, 0xf0f0f0][e - 1]!;
+    const bot = e === 4 || e === 6 || e === 7;
     for (const [kalcaP, diz] of [[d.bacS, d.bacSd], [d.bacR, d.bacRd]] as const) {
       kalca.add(kalcaP);
-      const uyluk = kapsul(0.095, 0.3, pantolon); uyluk.position.y = -0.22; kalcaP.add(uyluk);
-      kalcaP.add(diz); diz.position.y = -0.44;
-      const baldir = kapsul(0.08, 0.3, pantolon); baldir.position.y = -0.22; diz.add(baldir);
-      const ayak = kutu(0.13, 0.08, 0.26, mat(0x3a2a1c)); ayak.position.set(0, -0.44, 0.05); diz.add(ayak);
+      const uyluk = kapsul(0.08, 0.3, pantolon); uyluk.position.y = -0.22; kalcaP.add(uyluk);
+      kalcaP.add(diz); diz.position.y = -0.43;
+      const baldir = kapsul(0.062, 0.3, pantolon); baldir.position.y = -0.22; diz.add(baldir);
+      if (bot || e === 2) { const b = silindir(0.072, 0.066, bot ? 0.3 : 0.14, mat(ayakkabi, 0.8), 10); b.position.y = bot ? -0.3 : -0.4; diz.add(b); }   // bot konçu / sarma
+      const ayak = kutu(0.1, 0.07, 0.25, ayakkabi ? mat(ayakkabi, 0.8) : ten); ayak.position.set(0, -0.44, 0.06); diz.add(ayak);
     }
     this.sirt(govde, meslek, k2);
     this.rozet(govde, bas, seviye);
