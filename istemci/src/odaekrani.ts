@@ -82,7 +82,7 @@ export class OdaEkrani {
     if (this.acik === "sohbet") this.icerik.replaceChildren(this.sohbet.kok);
     else if (this.acik === "genel") this.icerik.replaceChildren(this.sohbet.genelKok);
     else if (this.acik === "ses") this.icerik.replaceChildren(this.ses.kok);
-    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur), (g) => void this.anlik(g), (id) => void this.anlik(null, "istek:" + id)) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
+    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur), (g) => void this.anlik(g), (id) => void this.anlik(null, "istek:" + id), (id) => void this.anlik(null, "sizma:" + id)) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "bina") this.icerik.replaceChildren(k ? this.binalar(k) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "kabile") this.icerik.replaceChildren(...this.kabile(o), this.hata);
     else if (this.acik === "bildirim") this.icerik.replaceChildren(this.bildirimPaneli(), this.hata);
@@ -186,7 +186,7 @@ export class OdaEkrani {
     const o = this.k!.oda, parca: string[] = [];
     const fark = (ad: string, simge: string, y: number, e: number) => { const d = Math.round(y - e); if (d > 0) parca.push(`+${d} ${simge}`); };
     fark("yiyecek", "🍖", o.yiyecek, once.yiyecek); fark("odun", "🪵", o.odun, once.odun); fark("tas", "🪨", o.tas, once.tas); fark("ot", "🌿", o.ot, once.ot); fark("kesif", "✨", o.kesifPuani, once.kesifPuani);
-    fark("moral", "🙂", o.moral, once.moral); fark("ordu", "⚔", o.orduGucu, once.orduGucu); fark("dip", "🕊", o.diplomasi, once.diplomasi);
+    fark("belge", "📜", o.belge, once.belge); fark("moral", "🙂", o.moral, once.moral); fark("ordu", "⚔", o.orduGucu, once.orduGucu); fark("dip", "🕊", o.diplomasi, once.diplomasi);
     const u = this.k!.ben.ustalik;
     if (u.seviye > onceSeviye) parca.push(`🎉 ${u.unvan}!`);
     if (!parca.length) return;
@@ -247,7 +247,7 @@ export class OdaEkrani {
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/sustur", { hedef: u.ad, sustur: !u.susturuldu }) }, u.susturuldu ? "Sesini aç" : "Sustur"),
           !u.sef && h("button", { sinif: "kucuk ikincil", onclick: () => this.islem("/api/sef/cikar", { hedef: u.ad }) }, "Çıkar")));
     };
-    return [h("h2", null, `Kabile (${o.uyeler.length}/${o.sinir})`), ...(o.benSef ? [] : [this.meslegimKutusu()]), h("ul", { sinif: "liste" }, ...o.uyeler.map(uye)), this.secimKutusu(), this.siralamaKutusu(),
+    return [h("h2", null, `Kabile (${o.uyeler.length}/${o.sinir})`), ...(o.benSef && (this.k?.oda.belge ?? 0) > 0 ? [this.belgeKutusu()] : []), ...(o.benSef ? [] : [this.meslegimKutusu()]), h("ul", { sinif: "liste" }, ...o.uyeler.map(uye)), this.secimKutusu(), this.siralamaKutusu(),
       h("h2", null, "Kronik"), h("ul", { sinif: "liste" }, ...o.kronik.map((kr) => h("li", null, kr.metin)))];
   }
 
@@ -393,6 +393,15 @@ export class OdaEkrani {
     return d;
   }
 
+  /// <summary>Şef: casusların ele geçirdiği belgeleri harcar.</summary>
+  private belgeKutusu(): HTMLElement {
+    const n = this.k?.oda.belge ?? 0;
+    const sec = (tur: string, ad: string, bedel: number) => h("button", { sinif: "kucuk ikincil", disabled: n < bedel, onclick: () => void this.islem("/api/sef/belge", { tur }) }, `${ad} (${bedel} 📜)`);
+    return h("details", { open: true }, h("summary", null, `📜 Ele geçirilen belgeler: ${n}`),
+      h("p", { sinif: "not" }, "Casusların bulduğu belgelerle köyü büyütebilir, yeni imkânlar açabilirsin."),
+      h("div", { sinif: "yardim-dugmeler" }, sec("barinak", "Köy planı: barınak +3", 2), sec("kesif", "Keşif notları +15", 1), sec("gelisim", "Yol haritası: gelişim +30", 3), sec("ordu", "Savaş planı: ordu +15", 2)));
+  }
+
   /// <summary>Üye kendi mesleğini seçer; mesleği varsa 3 çağda bir değiştirebilir (şef istediği zaman değiştirebilir).</summary>
   private meslegimKutusu(): HTMLElement {
     const k = this.k, ben = k?.ben.meslek ?? "cirak";
@@ -518,7 +527,7 @@ export class OdaEkrani {
       kd && h("div", { sinif: "gelisim", title: `Gelişim ${kd.gelisim}/${kd.gelisimHedef}` }, h("div", { sinif: "cubuk" }, h("i", { style: `width:${Math.min(100, (kd.gelisim / kd.gelisimHedef) * 100)}%` })), h("small", null, `Gelişim ${kd.gelisim}/${kd.gelisimHedef}`)),
       kd && k && k.cagrilar.length > 0 && h("div", { sinif: "cagri", title: k.cagrilar.map((c) => c.mesaj).join(" ") }, "⚡ " + k.cagrilar[0]!.mesaj.split("!")[0] + "!"),
       kd && h("div", { sinif: "ambarlar" }, cip("🍖", "yiyecek", Math.floor(kd.yiyecek), kd.yiyecek < kd.halk * 25), cip("🪵", "odun", Math.floor(kd.odun), kd.odun < kd.halk * 8), cip("🪨", "taş", Math.floor(kd.tas)), cip("🌿", "ot", Math.floor(kd.ot)),
-        cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.asker} asker`), cip("🗡", "silah", Math.floor(kd.silah)), cip("🕊", "diplomasi", Math.floor(kd.diplomasi)), kd.cag !== "cag1" && kd.cag !== "cag2" ? cip("💰", "hazine", Math.floor(kd.hazine)) : false, cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35)),
+        cip("✨", "keşif", Math.floor(kd.kesifPuani)), cip("🛖", "barınak", `${kd.halk}/${kd.barinak}`, kd.halk > kd.barinak), cip("⚔", "ordu", `${Math.floor(kd.orduGucu)} · ${kd.asker} asker`), cip("🗡", "silah", Math.floor(kd.silah)), kd.belge > 0 ? cip("📜", "belge", kd.belge) : false, cip("🕊", "diplomasi", Math.floor(kd.diplomasi)), kd.cag !== "cag1" && kd.cag !== "cag2" ? cip("💰", "hazine", Math.floor(kd.hazine)) : false, cip("🙂", "moral", Math.round(kd.moral), kd.moral < 35)),
       h("button", { sinif: "ikincil kucuk zil", "aria-label": `Bildirimler${k?.bildirimSayisi ? `, ${k.bildirimSayisi} okunmamış` : ""}`, onclick: () => this.ac(this.acik === "bildirim" ? null : "bildirim") }, k?.bildirimSayisi ? `🔔 ${k.bildirimSayisi}` : "🔔"),
       h("button", { sinif: "ikincil kucuk ust-toggle", "aria-label": this.ustKapali ? "Üst çubuğu aç" : "Üst çubuğu küçült", title: this.ustKapali ? "Kaynakları göster" : "Küçült: köyü daha geniş gör", onclick: () => { this.ustKapali = !this.ustKapali; this.ust.classList.toggle("kapali", this.ustKapali); this.guncelleUstDugme(); } }, this.ustKapali ? "▾" : "▴"),
       h("button", { sinif: "ikincil kucuk cikis", onclick: () => this.cikis() }, "Çıkış")].filter((x): x is HTMLDivElement => !!x));

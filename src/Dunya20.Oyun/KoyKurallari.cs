@@ -34,6 +34,9 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
     void Yaz(int odaId, string metin) => db.Kronikler.Add(new Kronik { OdaId = odaId, Metin = metin, Zaman = saat.GetUtcNow() });
     static string Ad(string tur) => tur switch { "yiyecek" => "Yiyecek", "odun" => "Odun", "tas" => "Taş", "ot" => "Şifalı ot", "hazine" => "Hazine", "silah" => "Silah", _ => tur };
 
+    /// <summary>Casus, kendisi dışında herkese çırak görünür.</summary>
+    public static string Gorunen(string meslek, bool kendisi) => meslek == Meslekler.Casus && !kendisi ? Meslekler.Cirak : meslek;
+
     static decimal Mevcut(Oda o, string tur) => tur switch { "yiyecek" => o.Yiyecek, "odun" => o.Odun, "tas" => o.Tas, "ot" => o.Ot, "hazine" => o.Hazine, "silah" => o.Silah, _ => 0 };
     static void Dus(Oda o, string tur, decimal m) { switch (tur) { case "yiyecek": o.Yiyecek -= m; break; case "odun": o.Odun -= m; break; case "tas": o.Tas -= m; break; case "ot": o.Ot -= m; break; case "hazine": o.Hazine -= m; break; case "silah": o.Silah -= m; break; } }
 
@@ -517,7 +520,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 yil = oda.Yil, sezon = oda.Sezon, yilBitis = oda.YilBaslangic + YilSuresi, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = SonrakiCag(oda)?.Esik ?? oda.GelisimPuani, cagAdi = Caglar.First(c => c.Kod == oda.Cag).Ad, hazine = oda.Hazine,
                 yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
                 barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
-                orduGucu = oda.OrduGucu, asker = oda.Asker, silah = oda.Silah, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
+                orduGucu = oda.OrduGucu, asker = oda.Asker, silah = oda.Silah, belge = oda.Belge, diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
             secim = await secim.DurumAsync(odaId, kim),
@@ -528,6 +531,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             diplomasi = oda.SefId == kim ? await diplomasi.DurumAsync(oda) : DiplomasiKurallari.Bos(),
             anlik = AnlikGorevler.Durum(o.Meslek, o.AnlikAdim),
             istekler = yardim.Liste(odaId, kim, o.Meslek),
+            casusHedefler = o.Meslek == Meslekler.Casus ? await db.Odalar.AsNoTracking().Where(x => x.Id != odaId).OrderByDescending(x => x.Id).Take(30).Select(x => new { id = x.Id, ad = x.Ad, cag = x.Cag }).ToListAsync<object>() : new List<object>(),
             ben = new
             {
                 meslek = o.Meslek, durum = o.Durum,
@@ -535,9 +539,9 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             },
             cagrilar,
             katki = katki.Select(x => new { ad = uyeler.FirstOrDefault(u => u.Id == x.Id)?.Ad, sayi = x.Sayi }).Where(x => x.ad is not null),
-            uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek, durum = u.Durum, seviye = Ustalik.Seviye(u.Ustalik), unvan = Ustalik.Unvan(u.Meslek, Ustalik.Seviye(u.Ustalik)) }),
+            uyeler = uyeler.Select(u => { var m = Gorunen(u.Meslek, u.Id == kim); return new { ad = u.Ad, meslek = m, durum = u.Durum, seviye = Ustalik.Seviye(u.Ustalik), unvan = Ustalik.Unvan(m, Ustalik.Seviye(u.Ustalik)) }; }),
             meslekler = Meslekler.Katalog.Where(m => m.Cag <= Meslekler.CagSirasi(oda.Cag)).Select(m => new { kod = m.Kod, ad = m.Ad, cag = m.Cag }),
-            ekipSecenekleri = oda.SefId != kim ? [] : uyeler.Where(u => u.Meslek != Meslekler.Sef).GroupBy(u => u.Meslek).Select(gr => new
+            ekipSecenekleri = oda.SefId != kim ? [] : uyeler.Where(u => u.Meslek != Meslekler.Sef && u.Meslek != Meslekler.Casus).GroupBy(u => u.Meslek).Select(gr => new
             {
                 meslek = gr.Key, kisi = gr.Count(),
                 gorevler = GorevTanimlari.Mesleginki(gr.Key).Select(g => new
@@ -558,7 +562,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
             }),
             acikGorev = benim is null ? null : new { benim.Kod, ad = GorevTanimlari.Bul(benim.Kod)!.Ad, bitis = benim.Bitis, hazir = simdi >= benim.Bitis, bonus = benim.Bonus, miniOynandi = benim.MiniOynandi, sefVerdi = benim.SefVerdi },
             kalanHak = Math.Max(0, GunlukHak - kullanilan),
-            calisanlar = acik.Select(a => new { ad = a.Ad, gorev = GorevTanimlari.Bul(a.Kod)!.Ad, a.Bitis, meslek = GorevTanimlari.Bul(a.Kod)!.Meslek }),
+            calisanlar = acik.Select(a => { var gizli = GorevTanimlari.Bul(a.Kod)!.Meslek == Meslekler.Casus; return new { ad = a.Ad, gorev = gizli ? "Dolaşıyor" : GorevTanimlari.Bul(a.Kod)!.Ad, a.Bitis, meslek = gizli ? Meslekler.Cirak : GorevTanimlari.Bul(a.Kod)!.Meslek }; }),
             sunucuSaati = simdi,
         };
     }

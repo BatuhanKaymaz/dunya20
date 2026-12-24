@@ -137,7 +137,7 @@ public sealed class OdaKurallari(DunyaDb db)
         {
             id = oda.Id, ad = oda.Ad, sef = uyeler.FirstOrDefault(u => u.Id == oda.SefId)?.Ad, sefsiz = !uyeler.Any(u => u.Id == oda.SefId), benSef = sef,
             davetKodu = sef ? oda.DavetKodu : null, sinir = Sinir,
-            uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = u.Meslek, tercih = u.Tercih, susturuldu = u.Susturuldu, durum = u.Durum, sef = u.Id == oda.SefId }),
+            uyeler = uyeler.Select(u => new { ad = u.Ad, meslek = KoyKurallari.Gorunen(u.Meslek, u.Id == kim), tercih = u.Tercih == Meslekler.Casus ? null : u.Tercih, susturuldu = u.Susturuldu, durum = u.Durum, sef = u.Id == oda.SefId }),
             kronik,
         };
     }
@@ -208,6 +208,18 @@ public sealed class OdaKurallari(DunyaDb db)
         await tx.CommitAsync();
         return Sonuc.Ok;
     }
+
+    /// <summary>Şef, casusların ele geçirdiği belgeleri harcar: köy planı (barınak), keşif notları, yol haritası (gelişim) ya da savaş planı (ordu).</summary>
+    public Task<Sonuc> BelgeKullanAsync(Guid kim, string? tur) => SefIslemi(kim, null, (oda, _, _) =>
+    {
+        var (bedel, ad) = tur switch { "barinak" => (2, "köy planı: barınak +3"), "kesif" => (1, "keşif notları: +15 keşif puanı"), "gelisim" => (3, "gizli yol haritası: +30 gelişim puanı"), "ordu" => (2, "savaş planı: +15 ordu gücü"), _ => (0, "") };
+        if (bedel == 0) return Task.FromResult(Sonuc.Hatali(400, "Geçersiz seçim."));
+        if (oda.Belge < bedel) return Task.FromResult(Sonuc.Hatali(409, $"Belge yetmiyor ({bedel} belge gerekir)."));
+        oda.Belge -= bedel;
+        switch (tur) { case "barinak": oda.Barinak += 3; break; case "kesif": oda.KesifPuani += 15; break; case "gelisim": oda.GelisimPuani += 30; break; case "ordu": oda.OrduGucu += 15; break; }
+        Yaz(oda.Id, $"Şef ele geçirilen belgeleri değerlendirdi: {ad}.");
+        return Task.FromResult(Sonuc.Ok);
+    }, hedefGerekli: false);
 
     public Task<Sonuc> DavetYenileAsync(Guid kim) => SefIslemi(kim, null, async (oda, _, _) =>
     {

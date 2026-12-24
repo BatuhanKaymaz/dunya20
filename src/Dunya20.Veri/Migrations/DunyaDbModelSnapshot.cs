@@ -472,6 +472,9 @@ namespace Dunya20.Veri.Migrations
                     b.Property<int>("Asker")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Belge")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("Silah")
                         .HasColumnType("numeric");
 

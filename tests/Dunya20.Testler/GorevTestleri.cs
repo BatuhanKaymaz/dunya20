@@ -979,6 +979,65 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Casus_baskalarina_cirak_gorunur_kendine_casus_sefin_ekip_listesinde_yoktur()
+    {
+        var (casus, cAd, _, sef) = await Koy("casus");
+        var (x, _) = await OdayaKatil(sef, "avci");
+        string Meslegi(JsonElement uyeler, string ad) => uyeler.EnumerateArray().Single(u => u.GetProperty("ad").GetString() == ad).GetProperty("meslek").GetString()!;
+        Assert.Equal("casus", Meslegi((await (await casus.GetAsync("/api/oda")).Json()).GetProperty("uyeler"), cAd));                 // kendisi bilir
+        Assert.Equal("cirak", Meslegi((await (await x.GetAsync("/api/oda")).Json()).GetProperty("uyeler"), cAd));                     // diğer üyeler çırak görür
+        Assert.Equal("cirak", Meslegi((await (await sef.GetAsync("/api/oda")).Json()).GetProperty("uyeler"), cAd));                   // şef bile
+        Assert.Equal("cirak", Meslegi((await (await x.GetAsync("/api/koy")).Json()).GetProperty("uyeler"), cAd));                     // köy ekranında da
+        var ekip = (await (await sef.GetAsync("/api/koy")).Json()).GetProperty("ekipSecenekleri").EnumerateArray().Select(e => e.GetProperty("meslek").GetString()).ToArray();
+        Assert.DoesNotContain("casus", ekip);                                                                                          // şefin ekip listesinde casus görünmez
+    }
+
+    [Fact]
+    public async Task Casus_baska_kabileye_sizar_yagma_yapar_belge_bulur_hedef_yalniz_kaybi_gorur_bekleme_vardir()
+    {
+        var (casus, cAd, odaA, sefA) = await Koy("casus");
+        var (x, _) = await OdayaKatil(sefA, "avci");
+        var (_, _, odaB, sefB) = await Koy("avci");
+        await Duzenle(odaB, o => { o.Yiyecek = 200; o.Odun = 200; o.Tas = 200; });
+        var hedefler = (await (await casus.GetAsync("/api/koy")).Json()).GetProperty("casusHedefler").EnumerateArray().Select(h => h.GetProperty("id").GetInt32()).ToArray();
+        Assert.Contains(odaB, hedefler);
+        Assert.Equal(HttpStatusCode.Forbidden, (await x.Gonder("/api/anlik/basla", new { kod = "sizma:" + odaB })).StatusCode);       // casus olmayan sızamaz
+        Assert.Equal(HttpStatusCode.BadRequest, (await casus.Gonder("/api/anlik/basla", new { kod = "sizma:" + odaA })).StatusCode);  // kendi kabilesine sızılmaz
+        var once = await Koyum(casus); var yiyecekOnce = Say(once, "yiyecek");
+        uyg.Zar.Deger = 0.01;                                                                                                          // belge çıksın
+        try
+        {
+            var b = await casus.Gonder("/api/anlik/basla", new { kod = "sizma:" + odaB }); Assert.Equal(HttpStatusCode.OK, b.StatusCode);
+            uyg.Saat.Advance(TimeSpan.FromSeconds(40));
+            var bit = await casus.Gonder("/api/anlik/bitir", new { token = (await b.Json()).GetProperty("token").GetGuid(), skor = 100 });
+            Assert.Equal(HttpStatusCode.OK, bit.StatusCode);
+            var sonuc = await bit.Json(); Assert.True(sonuc.GetProperty("basari").GetBoolean()); Assert.Equal(1, sonuc.GetProperty("belge").GetInt32());
+        }
+        finally { uyg.Zar.Deger = 0.9; }
+        var sonra = await Koyum(casus);
+        Assert.True(Say(sonra, "yiyecek") > yiyecekOnce); Assert.Equal(1, sonra.GetProperty("belge").GetInt32());                    // yağma kendi ambarına girdi, belge bulundu
+        Assert.True(Say(await Koyum(sefB), "yiyecek") < 200);                                                                          // hedefin ambarı azaldı
+        var kronik = (await (await sefB.GetAsync("/api/oda")).Json()).GetProperty("kronik").EnumerateArray().Select(k => k.GetProperty("metin").GetString()!).ToArray();
+        Assert.Contains(kronik, m => m.Contains("gizemli"));                                                                           // hedef yalnızca kaybı görür
+        Assert.DoesNotContain(kronik, m => m.Contains(cAd));                                                                           // kim yaptığı belli değil
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await casus.Gonder("/api/anlik/basla", new { kod = "sizma:" + odaB })).StatusCode);   // aynı kabileye art arda sızılmaz
+    }
+
+    [Fact]
+    public async Task Sef_belgeleri_harcar_barinak_kesif_gelisim_ordu()
+    {
+        var (c, _, odaId, sef) = await Koy("avci");
+        await Duzenle(odaId, o => { o.Belge = 3; o.Barinak = 1; });
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.Gonder("/api/sef/belge", new { tur = "barinak" })).StatusCode);                // yalnız şef
+        Assert.Equal(HttpStatusCode.BadRequest, (await sef.Gonder("/api/sef/belge", new { tur = "elmas" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/belge", new { tur = "barinak" })).StatusCode);                     // 2 belge
+        var o1 = await Koyum(sef); Assert.Equal(1, o1.GetProperty("belge").GetInt32()); Assert.Equal(4, o1.GetProperty("barinak").GetInt32());
+        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/sef/belge", new { tur = "barinak" })).StatusCode);               // 1 belge kaldı, yetmez
+        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/belge", new { tur = "kesif" })).StatusCode);                       // 1 belge
+        Assert.Equal(0, (await Koyum(sef)).GetProperty("belge").GetInt32());
+    }
+
+    [Fact]
     public async Task Sef_binayi_oylamasiz_dogrudan_onaylar_ve_emir_olur()
     {
         var (insaatci, _, _, sef) = await Koy("insaatci");

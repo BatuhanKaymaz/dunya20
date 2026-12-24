@@ -6,13 +6,14 @@ export type Gorev = { kod: string; ad: string; saat: number; odul: string; mikta
 export type Takas = { id: number; oda: number; ad: string; verTur: string; verMiktar: number; isteTur: string; isteMiktar: number };
 export type Acik = { kod: string; ad: string; bitis: string; hazir: boolean; bonus: number; miniOynandi: boolean; sefVerdi: boolean } | null;
 export type Koy = {
-  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; hazine: number; cagAdi: string; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; asker: number; silah: number; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null; ekipEmriHazir: boolean; ekipEmriBitis: string | null; yilBitis: string | null };
+  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; hazine: number; cagAdi: string; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; asker: number; silah: number; belge: number; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null; ekipEmriHazir: boolean; ekipEmriBitis: string | null; yilBitis: string | null };
   binalar: { tur: string; ad: string; seviye: number; maks: number }[];
   ekipSecenekleri: { meslek: string; kisi: number; gorevler: { kod: string; ad: string; saat: number; seviye: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null }[] }[];
   ben: { meslek: string; durum: string; ustalik: { puan: number; seviye: number; sonraki: number | null; onceki: number; unvan: string; minioyun: string | null } };
   bildirimSayisi: number;
   secim: { id: number; tip: "guven" | "secim"; acik: boolean; kapanis: string; sonuc: string | null; benimOyum: string | null; adayim: boolean; secenekler: { id: string; ad: string; oy: number | null }[] } | null;
   sonRapor: { yil: number } | null;
+  casusHedefler?: { id: number; ad: string; cag: string }[];
   istekler?: { id: number; isteyen: string; tur: string; miktar: number; karsilanan: number; benim: boolean; yardimEdebilir: boolean }[];
   anlik?: { adim: number; toplam: number; tur: number; sonraki: string | null; siradakiler?: string[]; gorev: AnlikGorev } | null;
   cagHedefi: { sonraki: { kod: string; ad: string } | null; hazir: boolean; gelisim?: { mevcut: number; hedef: number }; kesifler?: { kod: string; ad: string; yapildi: boolean }[]; uretim?: { mevcut: number; hedef: number };
@@ -38,7 +39,7 @@ export type Koy = {
   binaOylamasi: { id: number; acik: boolean; kapanis: string; sonuc: string | null; benimOyum: string | null; secenekler: { tur: string; ad: string; seviye: number; oy: number | null }[] } | null;
 };
 
-const ODUL: Record<string, string> = { silah: "🗡 silah", asker: "🪖 asker", yiyecek: "🍖 yiyecek", odun: "🪵 odun", tas: "🪨 taş", ot: "🌿 şifalı ot", kesif: "✨ keşif puanı", barinak: "🛖 barınak", moral: "🙂 moral", bina: "🏗 bina seviyesi", ipucu: "👁 ipucu", sefer: "🧭 keşif ve yiyecek", ordu: "⚔ ordu gücü", devriye: "⚔ ordu gücü ve moral", diplomasi: "🕊 diplomasi puanı", hazine: "💰 hazine" };
+const ODUL: Record<string, string> = { yagma: "🕵️ yağma", silah: "🗡 silah", asker: "🪖 asker", yiyecek: "🍖 yiyecek", odun: "🪵 odun", tas: "🪨 taş", ot: "🌿 şifalı ot", kesif: "✨ keşif puanı", barinak: "🛖 barınak", moral: "🙂 moral", bina: "🏗 bina seviyesi", ipucu: "👁 ipucu", sefer: "🧭 keşif ve yiyecek", ordu: "⚔ ordu gücü", devriye: "⚔ ordu gücü ve moral", diplomasi: "🕊 diplomasi puanı", hazine: "💰 hazine" };
 const BEDEL: Record<string, string> = { silah: "silah", odun: "odun", tas: "taş", yiyecek: "yiyecek", ot: "ot", hazine: "hazine" };
 /** "34 🍖 yiyecek" gibi okunur ödül ve bedel metni. */
 export const odulYaz = (g: { odul: string; miktar: number; bedel: string | null; bedelMiktar: number }) =>
@@ -66,7 +67,7 @@ export function cagHedefiKutusu(k: Koy, acikBaslat = true): HTMLElement | null {
     h("p", { sinif: "not" }, "Koşulların hepsi sağlandığı anda çağ kendiliğinden atlanır; belirli bir gün ya da saat yoktur."));
 }
 
-export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void, yardimAc?: (id: number) => void): HTMLElement {
+export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void, yardimAc?: (id: number) => void, sizmaAc?: (odaId: number) => void): HTMLElement {
   const fark = new Date(k.sunucuSaati).getTime() - Date.now();          // sunucu saati ile bu cihazın farkı
   const git = (yol: string, govde?: unknown) => async () => { const r = await gonder(yol, govde); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yenile(); };
   if (k.oda.benSef) {
@@ -114,6 +115,13 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
     istekler.length ? h("ul", { sinif: "liste" }, ...istekler.map((x) => h("li", null,
       h("span", { sinif: "kim" }, x.tur === "sure" ? `@${x.isteyen}: görev süresine yardım (${Math.floor(x.karsilanan)}/${x.miktar})` : `@${x.isteyen}: ${TUR[x.tur] ?? x.tur} · ${Math.floor(x.karsilanan)}/${x.miktar}`),
       x.benim ? h("small", { sinif: "not" }, "senin isteğin") : x.yardimEdebilir && yardimAc ? h("button", { sinif: "kucuk", onclick: () => yardimAc(x.id) }, "Yardım et ▶") : null))) : null);
+  let gizli: HTMLElement | null = null;
+  if (k.ben.meslek === "casus" && sizmaAc) {
+    const sec = h("select", { "aria-label": "Hedef kabile" }, ...(k.casusHedefler ?? []).map((x) => h("option", { value: String(x.id) }, x.ad)));
+    gizli = h("details", { sinif: "gizli", open: true }, h("summary", null, "🕵️ Gizli operasyon"),
+      h("p", { sinif: "not" }, "Başka bir kabileye gizlice sız: ambarından eşya al, belge bul. Kimliğin herkese çırak görünür; hedef kabile yalnızca eşyanın kaybolduğunu görür."),
+      (k.casusHedefler ?? []).length ? h("div", { sinif: "yardim-dugmeler" }, sec, h("button", { sinif: "kucuk", onclick: () => sizmaAc(Number((sec as HTMLSelectElement).value)) }, "🕵️ Sız ▶")) : h("p", { sinif: "not" }, "Henüz sızılacak başka kabile yok."));
+  }
   const sureliAcik = !al || (!!k.oda.yukseltHedefi && k.ben.meslek === "insaatci");           // bina emri inşaatçıya süreli görevden yapılır; anlık görevi olmayan mesleklerde liste açık gelir
   const sureli = h("details", { sinif: "sureli", open: sureliAcik },
     h("summary", null, "⏳ Süreli görevler (isteğe bağlı)"),
@@ -121,7 +129,7 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
   const bilgi = katkiEl || tehlike ? h("details", null, h("summary", null, "📊 Köy bilgisi"), katkiEl, tehlike) : null;
   return h("section", { sinif: "panel gorev-sade" }, h("h2", null, "Görevler"), durum,
     ...k.cagrilar.map((c) => h("div", { sinif: "cagri", role: "status" }, "⚡ " + c.mesaj)),
-    acik ? ust : null, anlikKutu, yardim, ustalik, sureli, cagHedefiKutusu(k, false), bilgi);
+    acik ? ust : null, anlikKutu, gizli, yardim, ustalik, sureli, cagHedefiKutusu(k, false), bilgi);
 }
 
 /** Geri sayımlar her saniye yalnızca metni günceller; ekran yeniden çizilmez. */

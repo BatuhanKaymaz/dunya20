@@ -10,6 +10,7 @@ public record KodIstegi(string? Kod);
 public record HedefIstegi(string? Hedef);
 public record MeslekIstegi(string? Hedef, string? Meslek);
 public record MeslegimIstegi(string? Meslek);
+public record BelgeIstegi(string? Tur);
 public record SusturIstegi(string? Hedef, bool Sustur);
 public record MesajSilIstegi(long Id);
 
@@ -56,6 +57,7 @@ public static class OdaUclari
         });
 
         var sef = g.MapGroup("/sef");
+        sef.MapPost("/belge", async (BelgeIstegi i, HttpContext h, OdaKurallari o) => Cevap(await o.BelgeKullanAsync(Kim(h), i.Tur)));
         sef.MapPost("/meslek", async (MeslekIstegi i, HttpContext h, OdaKurallari o) => Cevap(await o.MeslekVerAsync(Kim(h), i.Hedef, i.Meslek)));
         sef.MapPost("/davet", async (HttpContext h, OdaKurallari o) => Cevap(await o.DavetYenileAsync(Kim(h))));
         sef.MapPost("/sustur", async (SusturIstegi i, HttpContext h, OdaKurallari o, ISesYonetimi ses) =>

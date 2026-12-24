@@ -74,6 +74,9 @@ public static class AnlikGorevler
         ["komutan"] = Z("komutan", "talim", "ordu", 1.5m,
             new("Birlik yoklaması", "🎯", "kes"), new("Gönüllüleri topla", "🪖", "topla", "🪖,🛡️"), new("Silah sayımı", "🗡️", "topla"), new("Strateji haberi", "📜", "ulastir"),
             new("Saha keşfi", "🚩", "kesif"), new("Kışla talimi", "🎯", "kes"), new("Askerleri toplama", "🪖", "topla", "🪖,🛡️"), new("Büyük tatbikat", "🎯", "kes")),
+        ["casus"] = Z("casus", "gizli", "kesif", 1,
+            new("Pazarda kulak kabart", "❓", "kesif"), new("Gizli mesaj taşı", "📜", "ulastir", null, "diplomasi"), new("Evrak topla", "📜", "topla", "📜,📃", "diplomasi"), new("Geceyi gözle", "❓", "kesif"),
+            new("İz sür", "❓", "kesif"), new("Sınır ötesi haber", "📜", "ulastir", null, "diplomasi"), new("Gizli yolları bul", "❓", "kesif"), new("Büyük keşif", "❓", "kesif")),
         ["cirak"] = Z("cirak", "yardim", "odun", 2,
             new("Köye odun topla", "🪵", "topla", null, "odun"), new("Meyve topla", "🍎", "topla", "🍎,🍐", "yiyecek"), new("Taş topla", "🪨", "topla", null, "tas"), new("Şifalı ot topla", "🌿", "topla", "🌿,🍃", "ot"),
             new("Ağaç kes", "🌳", "kes", null, "odun"), new("Tavşan avla", "🐇", "av", null, "yiyecek"), new("Çevreyi keşfet", "❓", "kesif", null, "kesif"), new("Haber taşı", "📜", "ulastir", null, "diplomasi")),
@@ -111,9 +114,11 @@ public sealed class AnlikOturumlari
 {
     public readonly ConcurrentDictionary<Guid, (Guid Kim, string Kod, DateTimeOffset Basla)> Acik = new();
     public readonly ConcurrentDictionary<Guid, List<DateTimeOffset>> Bitenler = new();
+    /// <summary>Casusun aynı kabileye art arda sızmasını önler: (casus, hedef kabile) → son sızma.</summary>
+    public readonly ConcurrentDictionary<(Guid, int), DateTimeOffset> SonSizma = new();
 }
 
-public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOturumlari oturumlar, IstekDeposu depo)
+public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOturumlari oturumlar, IstekDeposu depo, IRastgele zar)
 {
     /// <summary>Saatte en çok bu kadar anlık görev oynanabilir; ödüller küçük olduğu için bu sınır dengeyi korur.</summary>
     public const int SaattaEnCok = 30;
@@ -133,6 +138,7 @@ public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOtur
         if (o.OdaId is null) return (Sonuc.Hatali(404, "Bir odada değilsin."), null);
         if (o.Durum is "ata" or "hasta") return (Sonuc.Hatali(403, o.Durum == "ata" ? "Ata ruhları görev yapamaz." : "Hastayken görev yapamazsın."), null);
         if (kod is not null && kod.StartsWith("istek:")) return IstekBaslat(o, kod);
+        if (kod is not null && kod.StartsWith("sizma:")) return await SizmaBaslatAsync(o, kod);
         var g = AnlikGorevler.Bul(kod);
         if (g is null) return (Sonuc.Hatali(400, "Böyle bir anlık görev yok."), null);
         if (g.Meslek != o.Meslek) return (Sonuc.Hatali(403, "Bu görev mesleğine uygun değil."), null);
@@ -144,6 +150,57 @@ public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOtur
         var jeton = Guid.NewGuid();
         oturumlar.Acik[jeton] = (kim, g.Kod, simdi);
         return (Sonuc.Ok, new { token = jeton, sure = g.Sure });
+    }
+
+    const int SizmaSuresi = 30;
+    static readonly TimeSpan SizmaBekleme = TimeSpan.FromMinutes(15);
+
+    /// <summary>Casusun gizli operasyonu: başka bir kabileye sız (sandıklara ulaş), ambarından yağma yap, belge bul.</summary>
+    async Task<(Sonuc, object?)> SizmaBaslatAsync(Oyuncu o, string kod)
+    {
+        if (o.Meslek != Meslekler.Casus) return (Sonuc.Hatali(403, "Gizli operasyonları yalnızca casuslar yapabilir."), null);
+        if (!int.TryParse(kod["sizma:".Length..], out var hedef)) return (Sonuc.Hatali(400, "Geçersiz hedef."), null);
+        if (hedef == o.OdaId) return (Sonuc.Hatali(400, "Kendi kabilene sızılmaz."), null);
+        var h = await db.Odalar.AsNoTracking().Where(x => x.Id == hedef).Select(x => new { x.Ad }).SingleOrDefaultAsync();
+        if (h is null) return (Sonuc.Hatali(404, "Böyle bir kabile yok."), null);
+        var simdi = saat.GetUtcNow();
+        if (oturumlar.SonSizma.TryGetValue((o.Id, hedef), out var son) && simdi - son < SizmaBekleme) return (Sonuc.Hatali(429, $"Bu kabileye az önce sızdın; {Math.Ceiling((SizmaBekleme - (simdi - son)).TotalMinutes)} dakika sonra yeniden dene."), null);
+        if (Kullanilan(o.Id, simdi) >= SaattaEnCok) return (Sonuc.Hatali(429, $"Bu saat için görev hakkın doldu (saatte {SaattaEnCok})."), null);
+        foreach (var eski in oturumlar.Acik.Where(x => x.Value.Kim == o.Id).Select(x => x.Key).ToArray()) oturumlar.Acik.TryRemove(eski, out _);
+        var jeton = Guid.NewGuid(); oturumlar.Acik[jeton] = (o.Id, kod, simdi);
+        return (Sonuc.Ok, new { token = jeton, sure = SizmaSuresi, gorev = new { kod, ad = $"Sızma: {h.Ad}", mod = "kesif", simge = "📦", simgeler = (string?)null, odulTuru = "yagma", odul = 0m, sure = SizmaSuresi, hedef = 5, aciklama = "Gizlice içeri sız: soru işaretli sandıklara ulaş. Kimse seni görmedi!" } });
+    }
+
+    async Task<(Sonuc, object?)> SizmaBitirAsync(Guid kim, (Guid Kim, string Kod, DateTimeOffset Basla) s, int skor)
+    {
+        var simdi = saat.GetUtcNow();
+        if ((simdi - s.Basla).TotalSeconds < SizmaSuresi * 0.3) return (Sonuc.Hatali(400, "Görev bu kadar çabuk bitmez."), null);
+        skor = Math.Clamp(skor, 0, 100);
+        if (!int.TryParse(s.Kod["sizma:".Length..], out var hedefId)) return (Sonuc.Hatali(400, "Geçersiz hedef."), null);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var o = await db.Oyuncular.SingleAsync(x => x.Id == kim);
+        if (o.OdaId is not { } odaId || o.Meslek != Meslekler.Casus || hedefId == odaId) return (Sonuc.Hatali(409, "Artık bu operasyonu yapamazsın."), null);
+        foreach (var id in new[] { odaId, hedefId }.OrderBy(x => x)) await KilitleOda(id);                  // iki odayı hep aynı sırayla kilitle (kilitlenme olmasın)
+        var kendi = await db.Odalar.SingleAsync(x => x.Id == odaId);
+        var hedef = await db.Odalar.SingleOrDefaultAsync(x => x.Id == hedefId);
+        if (hedef is null) return (Sonuc.Hatali(404, "Hedef kabile artık yok."), null);
+        var basari = skor >= AnlikGorevler.BasariSkoru; decimal yiyecek = 0, odun = 0, tas = 0; var belge = 0;
+        if (basari)
+        {
+            decimal Al(decimal stok) => Math.Max(0m, Math.Min(stok, Math.Min(Math.Round(stok * 0.10m * skor / 100m, 1), 30m * skor / 100m)));   // ambarın %10'u, en çok 30
+            yiyecek = Al(hedef.Yiyecek); odun = Al(hedef.Odun); tas = Al(hedef.Tas);
+            hedef.Yiyecek -= yiyecek; hedef.Odun -= odun; hedef.Tas -= tas;
+            kendi.Yiyecek += yiyecek; kendi.Odun += odun; kendi.Tas += tas; kendi.YilUretimi += yiyecek + odun + tas;
+            if (zar.Sonraki() < 0.15 + 0.35 * skor / 100.0) { kendi.Belge++; belge = 1; }
+            if (yiyecek + odun + tas > 0) db.Kronikler.Add(new Kronik { OdaId = hedef.Id, Metin = "Ambardan gizemli şekilde eşya kayboldu; kabile çevresinde yabancı biri dolaşmış olabilir.", Zaman = simdi });   // kimin yaptığı belli değil
+            o.YilGorev++;
+        }
+        oturumlar.SonSizma[(kim, hedefId)] = simdi;
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        var l = oturumlar.Bitenler.GetOrAdd(kim, _ => []);
+        lock (l) l.Add(simdi);
+        return (Sonuc.Ok, new { skor, odulTuru = "yagma", miktar = yiyecek + odun + tas, basari, yiyecek, odun, tas, belge, sonraki = (string?)null, turTamam = false, yardim = false });
     }
 
     const int IstekSuresi = 25;
@@ -218,6 +275,7 @@ public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOtur
     {
         if (!oturumlar.Acik.TryRemove(jeton, out var s) || s.Kim != kim) return (Sonuc.Hatali(400, "Anlık görev oturumu geçersiz ya da süresi dolmuş."), null);
         if (s.Kod.StartsWith("istek:")) return await IstekBitirAsync(kim, s, skor);
+        if (s.Kod.StartsWith("sizma:")) return await SizmaBitirAsync(kim, s, skor);
         var g = AnlikGorevler.Bul(s.Kod)!;
         var simdi = saat.GetUtcNow(); var gecen = (simdi - s.Basla).TotalSeconds;
         if (gecen < g.Sure * 0.3) return (Sonuc.Hatali(400, "Görev bu kadar çabuk bitmez."), null);

@@ -148,6 +148,9 @@ public static class GorevTanimlari
         new("komuta_talimi", "komutan", "Birlik talimi", 4, "ordu", 4, "yiyecek", 3, Bina: "kisla", Aciklama: "Askerleri talim ettir; ordu gücü artar.", Seviye: 2),
         new("toplu_asker_bas", "komutan", "Toplu asker bas", 8, "asker", 10, "silah", 10, Bina: "kisla", Aciklama: "Büyük bir toplanma: çok sayıda asker basılır.", Seviye: 3),
         new("seferberlik", "komutan", "Seferberlik ilan et", 12, "asker", 25, "silah", 25, Bina: "kisla", Aciklama: "Kabile seferber olur: en çok asker basan görev.", Seviye: 4),
+        new("pazar_dinle", "casus", "Pazarda dinle", 3, "kesif", 4, Aciklama: "Kalabalıkta kulak kabart; duyduklarını kabileye aktar."),
+        new("haber_topla", "casus", "Haber topla", 4, "diplomasi", 2.5m, Aciklama: "Gizli kaynaklardan haber topla."),
+        new("yol_gozle", "casus", "Yolları gözle", 6, "ipucu", 1, Aciklama: "Yolları izle; kabileyi tehlikelere karşı uyar."),
         new("silah_yap", "asker", "Silah yap", 4, "ordu", 2, "odun", 3, Bina: "kisla", Aciklama: "Sopa, mızrak ve kalkan hazırla; ordu güçlenir."),
         new("savunma_hendegi", "asker", "Savunma hendeği kaz", 8, "ordu", 5, "odun", 6, Bina: "kisla", Aciklama: "Köyün çevresine hendek ve çit; savunma gücü artar.", Seviye: 3),
         new("sulama", "ciftci", "Tarlayı sula", 2, "yiyecek", 8, Aciklama: "Dereden su taşı; verimi artır."),
@@ -195,7 +198,7 @@ public static class MiniOyunlar
 {
     /// <summary>Meslek → oyun motoru: nisan (çıkan hedefe tıkla), ritim (doğru anda vur), toplama (düşeni yakala). Simgeler istemcide mesleğe göre değişir.</summary>
     public static readonly Dictionary<string, string> Turler = Kur(
-        ("nisan", "avci izci asker komutan sovalye elci katip yargic filozof gazeteci doktor ogretmen"),
+        ("nisan", "avci izci asker komutan casus sovalye elci katip yargic filozof gazeteci doktor ogretmen"),
         ("ritim", "oduncu insaatci tasusta comlekci madenci bronzusta demirci zirhci mimar darphaneci loncaci fabrikaci makinist muhendis yazilimci"),
         ("toplama", "toplayici sifaci ciftci dokumaci tuccar denizci ciftlikci vergici vergimemuru vergiuzmani sarraf banker bankaci borsaci ekonomist girisimci muhasebeci"));
 
