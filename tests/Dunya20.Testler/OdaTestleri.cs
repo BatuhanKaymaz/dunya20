@@ -88,7 +88,7 @@ public class OdaTestleri(Uygulama uyg)
     }
 
     [Fact]
-    public async Task Sef_meslek_verir_haftada_bir_degistirir_ve_kronige_yazilir()
+    public async Task Sef_meslek_verir_art_arda_hemen_degistiremez_ve_kronige_yazilir()
     {
         var (sef, _, _) = await Yardim.Uye(uyg); var kod = await OdaKur(sef);
         var (_, ad) = await UyeKatil(kod);

@@ -100,6 +100,7 @@ export class OdaEkrani {
     const once = this.k?.oda, onceSeviye = this.k?.ben.ustalik.seviye;
     const r = await gonder(yol, govde);
     this.hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı.";
+    if (!r.ok) this.bildir("⚠ " + (r.veri?.hata ?? "Yapılamadı."));                    // hata listenin altında kalıp gözden kaçmasın: ekranda kısa bir uyarı da çıkar
     await this.yenile();
     if (r.ok && yol === "/api/gorev/topla" && once && this.k) this.odulBildir(once, onceSeviye ?? 1);
   }

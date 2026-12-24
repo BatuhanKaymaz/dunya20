@@ -20,7 +20,7 @@ public sealed class OdaKurallari(DunyaDb db)
 
     /// <summary>Kayıtta seçilen meslek (tercih) geçerli ve bu çağda açıksa odaya o meslekle girilir; değilse çırak.</summary>
     static string BaslangicMesleki(Oyuncu o, string cag) => o.Tercih is { } t && t != Meslekler.Sef && Meslekler.Gecerli(t) && Meslekler.Acik(t, cag) ? t : Meslekler.Cirak;
-    public static readonly TimeSpan MeslekBekleme = TimeSpan.FromDays(7);
+    public static readonly TimeSpan MeslekBekleme = TimeSpan.FromMinutes(5);   // şefin aynı oyuncuya art arda meslek vermesi (yanlış tıklama) için kısa bekleme
     const string Harf = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     static string YeniKod() => new(Enumerable.Range(0, 8).Select(_ => Harf[RandomNumberGenerator.GetInt32(Harf.Length)]).ToArray());
@@ -180,7 +180,7 @@ public sealed class OdaKurallari(DunyaDb db)
         if (h!.Id == oda.SefId) return Task.FromResult(Sonuc.Hatali(409, "Şef üretim mesleği edinemez: şef ve elçiler diplomasiyle ilgilenir."));
         if (!Meslekler.Acik(meslek, oda.Cag)) return Task.FromResult(Sonuc.Hatali(409, "Bu meslek bu çağda henüz açılmadı."));
         if (h!.MeslekDegisimi is { } son && DateTimeOffset.UtcNow - son < MeslekBekleme)
-            return Task.FromResult(Sonuc.Hatali(409, "Bir oyuncunun mesleği haftada bir değiştirilebilir."));
+            return Task.FromResult(Sonuc.Hatali(409, "Bu oyuncunun mesleği az önce değiştirildi; birkaç dakika sonra yeniden deneyebilirsin."));
         h.Meslek = meslek; h.MeslekDegisimi = DateTimeOffset.UtcNow; h.MeslekCagi = Meslekler.CagSirasi(oda.Cag); h.Ustalik = 0; h.AnlikAdim = 0;
         Yaz(oda.Id, $"{ad} artık {meslek}.");
         return Task.FromResult(Sonuc.Ok);
