@@ -544,7 +544,7 @@ export class Koy3D {
     this.ekle(g, { m: S("tree-log-small"), x: 2.8, z: 11.1, r: 1.2, s: 1.8 }); this.ekle(g, { m: S("tree-log-small"), x: -2.6, z: 11.7, r: -0.6, s: 1.8 }); this.ekle(g, { m: S("tree-log-small"), x: -2.9, z: 7.5, r: 0.3, s: 1.8 });
     // mağara evleri: halk büyüdükçe mağara sayısı artar, gelişim arttıkça mağaralar donanır; Cilalı Taş'ta yanlarına evler eklenir
     // ortada şefin mağarası (büyük, bayraklı); iki yanında halkın mağaraları
-    const halkMagarasi = era >= 3 ? 0 : Math.min(4, Math.max(0, Math.ceil(d.halk / 4) - 1)), mSev = k || d.gelisim >= 200 ? 3 : d.gelisim >= 100 ? 2 : 1;
+    const halkMagarasi = 0, mSev = k || d.gelisim >= 200 ? 3 : d.gelisim >= 100 ? 2 : 1;
     const magaralar: { fi: number; sef: boolean }[] = [{ fi: Math.PI * 1.5, sef: true }];
     for (let j = 0; j < halkMagarasi; j++) magaralar.push({ fi: Math.PI * 1.5 + (j % 2 ? 1 : -1) * Math.PI * 0.19 * (Math.floor(j / 2) + 1), sef: false });
     for (const mg of magaralar) {
@@ -553,11 +553,12 @@ export class Koy3D {
       const on = new THREE.Group(), oturma = mg.sef ? 8.5 : 9.5; on.position.set(mg.sef ? 0 : x * (1 - oturma / R), 0, mg.sef ? z + oturma : z * (1 - oturma / R)); on.rotation.y = yon; g.add(on);
       for (const y of magaraOnu(mSev, k, mg.sef)) this.ekle(on, y);
     }
-    const n = k ? Math.min(Math.round(14 * f), Math.max(1, d.barinak)) : Math.max(0, Math.min(10, d.barinak - (halkMagarasi + 1) * 4));   // 3. çağdan itibaren mağara yok, yalnızca evler
-    const evler = [C(CAG_EV[era - 1]!)];
+    const n = Math.min(Math.round(14 * f), Math.max(1, d.barinak));   // her barınak bir ev: köy büyüdükçe meydan evlerle dolar
+    // ilk çağda halk küçük mağaralarda ve av kulübelerinde yaşar; sonraki çağlarda çağın evi
+    const evler = era === 1 ? [{ m: C(CAG_ANA[0]!), s: 1.0 }, { m: C(CAG_EV[0]!), s: EV_OLCEK[0]! }] : [{ m: C(CAG_EV[era - 1]!), s: EV_OLCEK[era - 1]! }];
     for (let i = 0; i < n; i++) {
       const a = (i / Math.max(n, 7)) * Math.PI * 2 + 0.4, r = (33 + (i % 2) * 1.8) * f;
-      this.ekle(g, { m: evler[i % evler.length]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: -a - Math.PI / 2, s: EV_OLCEK[era - 1]! });
+      const ev = evler[i % evler.length]!; this.ekle(g, { m: ev.m, x: Math.cos(a) * r, z: Math.sin(a) * r, r: -a - Math.PI / 2, s: ev.s });
     }
 
     // binalar ve arsalar

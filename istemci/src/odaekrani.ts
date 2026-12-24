@@ -548,9 +548,11 @@ export class OdaEkrani {
         h("small", { sinif: "not", hidden: k.oda.ekipEmriHazir }, "Sonraki ekip emri: ", h("b", { "data-bitis": k.oda.ekipEmriBitis ?? "", "data-fark": String(fark) }, "")));
     } else if (k) {
       const fark = new Date(k.sunucuSaati).getTime() - Date.now(), a = k.acikGorev;
-      this.kart.replaceChildren(h("b", null, "Görevim"), h("small", { sinif: "not" }, " ", "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))),
+      const al = k.anlik;
+      this.kart.replaceChildren(h("b", null, "Görevim"), h("small", { sinif: "not" }, " ", al ? `⚡ ${al.adim}/${al.toplam}` : "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))),
         a ? h("div", { sinif: "kart-gorev" }, h("span", null, a.sefVerdi ? "📣 " : "", a.ad, " · ", h("b", { "data-bitis": a.bitis, "data-fark": String(fark) }, "")), h("button", { sinif: "kucuk", disabled: !a.hazir, onclick: () => this.islem("/api/gorev/topla") }, "Topla"))
-          : h("button", { sinif: "kucuk", onclick: () => this.ac("gorev") }, k.kalanHak ? "Görev seç" : "Bugünlük hakkın bitti"));
+          : al ? h("button", { onclick: () => void this.anlik(al.gorev) }, `${al.gorev.simge} ${al.gorev.ad}`)         // tek dokunuşla sıradaki anlık görev
+            : h("button", { sinif: "kucuk", onclick: () => this.ac("gorev") }, k.kalanHak ? "Görev seç" : "Bugünlük hakkın bitti"));
     } else this.kart.replaceChildren();
     if (k) {
       void this.sahne.guncelle({ cag: k.oda.cag, barinak: k.oda.barinak, halk: k.oda.halk, binalar: k.binalar, yukseltHedefi: k.oda.yukseltHedefi, moral: k.oda.moral, gelisim: k.oda.gelisim, mevsim: k.oda.mevsim, calisanlar: k.calisanlar.map((c) => ({ ad: c.ad, gorev: c.gorev, meslek: c.meslek })), uyeler: k.uyeler });
