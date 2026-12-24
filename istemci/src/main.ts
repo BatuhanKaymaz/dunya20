@@ -116,9 +116,13 @@ function girisSayfasi() {
       }, alan("Kayıtlı e-posta adresin", "eposta", "email", { autocomplete: "email", maxlength: "120" }), h("button", null, "Sıfırlama bağlantısı gönder")), mesaj,
       h("h2", null, "Kurtarma koduyla sıfırla"));
   })();
-  sayfa(h("section", { sinif: "panel dar" }, h("h1", null, "Kabileye katıl"), oturumNotu ? h("p", { sinif: "bilgi", role: "status" }, oturumNotu) : null,
+  const hero = h("div", { sinif: "hero" },
+    h("h1", null, "Kabileni kur, ", h("b", null, "çağları aş")),
+    h("p", null, "Taş Çağı'nda bir mağarada başla; arkadaşlarınla avlan, topla, köyünü büyüt, komşu kabilelerle ticaret yap ya da savaş. Her çağda köyün, giysilerin ve işlerin değişir."),
+    h("ul", { sinif: "hero-liste" }, h("li", null, "🏹 Ormanda avlan, ağaç kes, kaynak topla"), h("li", null, "🏗 Köyünü surlarla çevir, çağ atla"), h("li", null, "🤝 Diplomasi, ittifak ve savaş"), h("li", null, "🌍 Gerçek zamanlı ortak dünya")));
+  sayfa(h("div", { sinif: "karsilama" }, hero, h("section", { sinif: "panel dar" }, h("h1", null, "Kabileye katıl"), oturumNotu ? h("p", { sinif: "bilgi", role: "status" }, oturumNotu) : null,
     h("div", { sinif: "sekmeler", role: "tablist" }, ad("giris", "Giriş"), ad("kayit", "Kayıt"), ad("sifirla", "Şifremi unuttum")), epostaIste, form,
-    sekme === "sifirla" && h("p", { sinif: "not" }, "Eski hesaplarda e-posta yoksa: kayıtta gösterilen kurtarma kodunu yaz.")));
+    sekme === "sifirla" && h("p", { sinif: "not" }, "Eski hesaplarda e-posta yoksa: kayıtta gösterilen kurtarma kodunu yaz."))));
 }
 
 function kurtarmaSayfasi() {

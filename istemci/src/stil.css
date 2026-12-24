@@ -319,3 +319,26 @@ button,a,select,input,summary{touch-action:manipulation}
 
 .ortak-gorev{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--och);border-radius:calc(var(--yar) - 2px);background:rgba(0,0,0,.2)}
 .ortak-gorev .cubuk{height:10px}
+
+/* ===== Oyun öncesi sayfalar (giriş, oda seçimi, ana sayfa, yönetim): oyunla aynı sıcak taş/ahşap teması ===== */
+body:not(.oyunda){--bg:#17110c;--ink:#f6ead2;--mute:#cdb892;--och:#e6b25a;--och2:#b8662c;--line:rgba(222,176,112,.28);--cam:rgba(40,27,16,.72);--cam2:rgba(60,42,26,.78);
+  background:linear-gradient(180deg,rgba(14,9,5,.74),rgba(14,9,5,.9)),url(/gorsel/kapak.jpg) center/cover fixed,#17110c}
+body:not(.oyunda) header{background:rgba(23,17,12,.78);border-bottom:1px solid var(--line)}
+body:not(.oyunda) .marka{letter-spacing:.04em}
+body:not(.oyunda) .panel{background:linear-gradient(180deg,rgba(255,220,160,.06),transparent 40%),var(--cam);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px -20px #000,inset 0 1px 0 rgba(255,220,160,.08)}
+body:not(.oyunda) input,body:not(.oyunda) select,body:not(.oyunda) textarea{background:rgba(20,13,8,.6);border:1px solid var(--line);border-radius:10px}
+body:not(.oyunda) input:focus,body:not(.oyunda) select:focus{border-color:var(--och);box-shadow:0 0 0 4px rgba(230,178,90,.2)}
+body:not(.oyunda) button:not(.ikincil){background:linear-gradient(135deg,var(--och),var(--och2));color:#1c1206;border-radius:10px;box-shadow:0 8px 22px -10px var(--och2)}
+body:not(.oyunda) .ikincil{background:rgba(60,42,26,.8);color:var(--ink);border-radius:10px}
+body:not(.oyunda) .sekmeler{background:rgba(20,13,8,.55);border-radius:12px}
+body:not(.oyunda) h1,body:not(.oyunda) h2{letter-spacing:.01em}
+.karsilama{display:grid;grid-template-columns:1.1fr 440px;gap:40px;align-items:center;max-width:1080px;margin:0 auto;min-height:calc(100vh - 160px)}
+.hero h1{font-size:clamp(34px,5vw,58px);line-height:1.05;margin:0 0 14px}
+.hero h1 b{background:linear-gradient(90deg,var(--och),var(--och2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:18px;color:var(--mute);max-width:540px}
+.hero-liste{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:8px;font-weight:700}
+.hero-liste li{padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:rgba(40,27,16,.55);width:fit-content}
+@media(max-width:900px){.karsilama{grid-template-columns:1fr;gap:18px;min-height:0}.hero p{font-size:16px}.hero-liste{display:none}.karsilama .panel.dar{margin:0 auto}}
+body:not(.oyunda) .sekmeler button:not([aria-selected=true]){background:transparent;color:var(--ink);box-shadow:none}
+body:not(.oyunda) .sekmeler button[aria-selected=true]{background:linear-gradient(135deg,var(--och),var(--och2));color:#1c1206}
+body:not(.oyunda) a{color:var(--och)}
