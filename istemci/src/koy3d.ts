@@ -21,7 +21,7 @@ export type KoyDurum = { olaylar?: string[]; mevsim?: string; cag: string; barin
 const ARSA_TEMEL: Record<string, [number, number]> = {
   ambar: [-6, 15.5], av_kulubesi: [-11.5, -5], odunluk: [11.5, -5], sifaci_cadiri: [-10, 7.5], tas_atolyesi: [10.5, 8], gozcu_kulesi: [2.5, 14], kisla: [14.5, 3.5], elcilik: [-15, 2],
 };
-const BUYUME = 2.15;   // köy yarıçapı çarpanı
+const BUYUME = 2.4;   // köy yarıçapı çarpanı
 const ARSA: Record<string, [number, number]> = Object.fromEntries(Object.entries(ARSA_TEMEL).map(([t, [x, z]]) => [t, [x * BUYUME, z * BUYUME]]));
 /** Köyün büyüme çarpanı: halk, çağ ve bina seviyeleri arttıkça zemin, sur, doğa halkası, evler ve arsalar genişler (küçük köy 1.0'dır, en çok 2.0). */
 export function genislik(d: KoyDurum): number {
@@ -291,14 +291,34 @@ function rtsBina(tur: string, s: number, cag: string): Yer | null {
   const devir = (Number(cag.replace("cag", "")) || 1) >= 4 ? "SecondAge" : "FirstAge", L = Math.min(3, Math.max(1, s));
   const tablo: Record<string, [string, number]> = {
     kisla: [`Barracks_${devir}_Level${L}`, 5.4], av_kulubesi: [`Archery_${devir}_Level${L}`, 5], elcilik: [`Market_${devir}_Level${L}`, 5.6],
-    ambar: [`Houses_${devir}_2_Level${L}`, 4.6], sifaci_cadiri: [`Houses_${devir}_3_Level${L}`, 4.4], tas_atolyesi: ["Mine", 4.8],
+    ambar: [`Houses_${devir}_2_Level${L}`, 4.6], sifaci_cadiri: [`Houses_${devir}_3_Level${L}`, 4.4], tas_atolyesi: ["Mine", 4.8], odunluk: [`Houses_${devir}_1_Level${L}`, 4.4],
   };
-  const t = tablo[tur]; return t ? { m: `rts/${t[0]}`, boy: t[1] + (L - 1) * 0.6 } : null;
+  const t = tablo[tur]; return t ? { m: `rts/${t[0]}`, boy: t[1] * 1.12 + (L - 1) * 0.9 } : null;
+}
+
+const BAYRAK_RENK = [0xb04a2a, 0xb04a2a, 0xc0642a, 0xb87333, 0x8a8a92, 0x7a2f45, 0x8a2c25, 0xd89c3c, 0x3a6fe0];
+const yildizDoku = (() => { let t: THREE.CanvasTexture | null = null; return () => t ??= (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d")!; x.font = "104px 'Segoe UI Symbol','Noto Sans Symbols2',sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#ffcf40"; x.strokeStyle = "#7a4a10"; x.lineWidth = 6; x.strokeText("★", 64, 70); x.fillText("★", 64, 70); return new THREE.CanvasTexture(c); })(); })();
+
+/** Seviye süsleri: seviye arttıkça bina güzelleşir. 1: yıldız · 2: meşaleler, bayrak, varil · 3: taş kenar, iki bayrak, altın tepelik, kapı önü çiçekleri. */
+function seviyeSusu(tur: string, s: number, cag: string, boy: number): Yer[] {
+  const L = Math.min(3, Math.max(1, s)), e = Number(cag.replace("cag", "")) || 1, out: Yer[] = [];
+  const bayrak = (x: number, z: number) => out.push({ m: "", o: () => { const g = new THREE.Group(); g.add(silM(0.07, 0.09, 4.2, 0x5a4630, 0, 2.1, 0, 8)); const bez = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0), new THREE.MeshStandardMaterial({ color: BAYRAK_RENK[e] ?? 0xb04a2a, side: THREE.DoubleSide, roughness: 0.9 })); bez.position.set(0.85, 3.6, 0); bez.castShadow = true; g.add(bez); return g; }, x, z });
+  const mesale = (x: number, z: number) => out.push({ m: "", o: () => { const g = new THREE.Group(); g.add(silM(0.06, 0.08, 1.8, 0x4a3a2a, 0, 0.9, 0, 8)); const alev = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffa040 })); alev.position.y = 2; g.add(alev); const isik = new THREE.PointLight(0xffa860, 6, 9, 2); isik.position.y = 2.2; g.add(isik); return g; }, x, z });
+  if (L >= 2) { bayrak(-boy * 0.62, boy * 0.35); mesale(-boy * 0.34, boy * 0.62); mesale(boy * 0.34, boy * 0.62); out.push({ m: S("barrel"), x: boy * 0.62, z: boy * 0.4, s: 1.5 }, { m: S("box"), x: boy * 0.62, z: boy * 0.4 - 1.4, s: 1.4 }); }
+  if (L >= 3) {
+    bayrak(boy * 0.62, boy * 0.35);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; if (Math.sin(a) > 0.75) continue; out.push({ m: N(i % 2 ? "rock_smallA" : "rock_smallB"), x: Math.cos(a) * boy * 0.95, z: Math.sin(a) * boy * 0.95, r: i, s: 1.7 }); }
+    out.push({ m: N("flower_yellowA"), x: -1.4, z: boy * 0.75, s: 2.6 }, { m: N("flower_redA"), x: 1.4, z: boy * 0.75, s: 2.6 }, { m: N("plant_bush"), x: 3, z: boy * 0.7, s: 2 });
+    out.push({ m: "", o: () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), new THREE.MeshStandardMaterial({ color: 0xe8b84a, metalness: 0.85, roughness: 0.25, emissive: 0x4a3000 })); m.position.y = boy * 0.95 + 0.6; m.castShadow = true; return m; }, x: 0, z: 0 });
+  }
+  out.push({ m: "", o: () => { const g = new THREE.Group(); for (let i = 0; i < L; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: yildizDoku(), depthTest: false, transparent: true })); sp.scale.set(1.9, 1.9, 1); sp.position.set((i - (L - 1) / 2) * 1.8, boy * 0.95 + 3.4, 0); sp.renderOrder = 8; g.add(sp); } return g; }, x: 0, z: 0 });
+  return out;
 }
 
 function binaParcalari(tur: string, s: number, cag: string): Yer[] {
-  const rts = rtsBina(tur, s, cag);
-  return rts ? [...cagSusu(tur, s, cag), rts, ...binaIc(tur, 1, cag).slice(1, 3)] : [...cagSusu(tur, s, cag), ...binaIc(tur, s, cag)];
+  const rts = rtsBina(tur, s, cag), boy = rts?.boy ?? 5;
+  const ana = rts ? [...cagSusu(tur, s, cag), rts, ...binaIc(tur, 1, cag).slice(1, 3)] : [...cagSusu(tur, s, cag), ...binaIc(tur, s, cag)];
+  return tur === "sur" ? ana : [...ana, ...seviyeSusu(tur, s, cag, boy)];
 }
 
 function binaIc(tur: string, s: number, cag: string): Yer[] {
