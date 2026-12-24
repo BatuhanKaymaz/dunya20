@@ -53,7 +53,7 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
     const hedefEkle = (simge: string, x: number, z: number, boy = 5, ek: Partial<Hedef> = {}) => {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: simgeDokusu(simge), transparent: true, depthWrite: false })); sp.scale.set(boy, boy, 1); sp.position.y = boy * 0.55;
       const halka = new THREE.Mesh(new THREE.RingGeometry(boy * 0.45, boy * 0.55, 28), new THREE.MeshBasicMaterial({ color: 0x6ee7a0, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); halka.rotation.x = -Math.PI / 2; halka.position.y = 0.1;
-      const isin = new THREE.Mesh(new THREE.CylinderGeometry(boy * 0.12, boy * 0.12, 16, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x6ee7a0, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })); isin.position.y = 8;   // uzaktan görünen yeşil ışık sütunu
+      const isin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 14, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x6ee7a0, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); isin.position.y = 8;   // uzaktan görünen yeşil ışık sütunu
       const grup = new THREE.Group(); grup.position.set(x, 0, z); grup.add(sp, halka, isin); kok.add(grup);
       const n: Hedef = { obj: grup, sprite: sp, x, z, vx: 0, vz: 0, ilerleme: 0, faz: rast(0, 6), halka, ...ek }; hedefler.push(n); return n;
     };
