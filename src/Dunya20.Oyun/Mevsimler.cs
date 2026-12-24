@@ -33,16 +33,16 @@ public static class Mevsimler
     /// <summary>Mevsime göre avlanılan hayvanlar ve toplanan bitkiler (simge havuzu).</summary>
     public static string? Simgeler(string mevsim, string tur, string mod)
     {
-        if (mod == "av") return mevsim switch { "ilkbahar" => "🐇,🦆", "yaz" => "🦌,🐇", "sonbahar" => "🐗,🦌", _ => "🐺,🐻" };
+        if (mod == "av") return mevsim switch { "ilkbahar" => "🦆,🦌", "yaz" => "🦌,🦬", "sonbahar" => "🦌,🦬", _ => "🐺,🦌" };
         if (mod == "topla" && tur is "ot" or "yiyecek") return mevsim switch { "ilkbahar" => "🌸,🌼,🌿", "yaz" => "🍓,🍒,🌿", "sonbahar" => "🍄,🍂,🌰", _ => "🌰,🥜" };
         return null;
     }
 
     public static string Ipucu(string mevsim) => mevsim switch
     {
-        "ilkbahar" => "İlkbahar: otlar ve çiçekler bol (şifalı ot ×1,3); avda tavşan ve kuşlar.",
-        "yaz" => "Yaz: meyve ve kökler bol (toplanan yiyecek ×1,2); avda geyik ve tavşan.",
-        "sonbahar" => "Sonbahar: hasat ve av zamanı (toplama ×1,4, av ×1,2); avda yaban domuzu ve geyik.",
-        _ => "Kış: toplama ve av zor (×0,6–0,8), odun kıymetli (×1,2); avda kurt ve ayı.",
+        "ilkbahar" => "İlkbahar: otlar ve çiçekler bol (şifalı ot ×1,3); avda kuşlar ve geyik.",
+        "yaz" => "Yaz: meyve ve kökler bol (toplanan yiyecek ×1,2); avda geyik ve boğa.",
+        "sonbahar" => "Sonbahar: hasat ve av zamanı (toplama ×1,4, av ×1,2); avda geyik ve boğa.",
+        _ => "Kış: toplama ve av zor (×0,6–0,8), odun kıymetli (×1,2); avda kurtlar var.",
     };
 }

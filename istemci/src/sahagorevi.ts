@@ -10,7 +10,7 @@ import { hayvanYukle, iskeletKopyala, modelYukle } from "./koy3d";
 const AYAR: Record<AnlikGorev["mod"], { hedef: number; yonerge: string }> = {
   topla: { hedef: 12, yonerge: "Gideceğin yere tıkla; parlayan nesnelerin üstünden geçerek topla." },
   av: { hedef: 5, yonerge: "Hayvanlara yaklaş: kaçarlar. Köşeye sıkıştırıp yakala!" },
-  kes: { hedef: 5, yonerge: "Bir hedefin yanına git ve kısa süre bekleyerek işi bitir; sonra sıradakine geç." },
+  kes: { hedef: 5, yonerge: "Bir hedefin yanına git, yanında dur: işi yapman birkaç saniye sürer; ilerleme çubuğu dolunca devrilir." },
   kesif: { hedef: 5, yonerge: "Soru işaretli yerlere yürü: ne saklı, gör!" },
   ulastir: { hedef: 3, yonerge: "Haberi karşı bayrağa ulaştır; kurtlardan uzak dur!" },
 };
@@ -80,6 +80,7 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
         const k = await hayvanYukle(a.model!), obj = iskeletKopyala(k.scene);
         obj.traverse((o2) => { if ((o2 as THREE.Mesh).isMesh) { o2.castShadow = true; o2.frustumCulled = false; } });
         const kt = (obj.updateMatrixWorld(true), new THREE.Box3().setFromObject(obj, true)), boy = Math.max(kt.max.x - kt.min.x, kt.max.z - kt.min.z, 0.001); obj.scale.setScalar(a.boy / boy);
+        if (!isFinite(boy) || boy < 1e-6) return;                                             // ölçü okunamadıysa simge görünür kalır
         const sar = new THREE.Group(); obj.position.y = a.yuk ?? 0; sar.add(obj); n.obj.add(sar); n.model = sar; n.sprite.visible = false;
         n.mixer = new THREE.AnimationMixer(obj);
         const bul = (ad: string) => k.animations.find((x) => x.name.endsWith(ad));
@@ -89,7 +90,7 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
       } catch { /* model yüklenemezse simge görünür */ }
     };
     /** Toplanacak eşya: bilinen simgeler gerçek 3B modelle (odun, taş, bitki, mantar, ürün) gösterilir. */
-    const ESYA: [RegExp, string, number][] = [[/🪵|🪓|🪚|🏗/, "survival/resource-wood", 2.6], [/🪨|⛰|🗿|🧱/, "survival/resource-stone", 2.6], [/🍄/, "nature/mushroom_redGroup", 3], [/🌿|🍃|🌱|🪴|🧵|🌾/, "nature/grass_large", 3], [/🌼|🌸|🌺/, "nature/flower_yellowA", 3.2], [/🍎|🍐|🍏|🫐|🍓|🍇|🥔|🌰|🥜|🍯|🥕|🌽|🎃|🫒|🥚/, "nature/plant_bush", 2.6]];
+    const ESYA: [RegExp, string, number][] = [[/🪵|🪓|🪚|🏗/, "survival/resource-wood", 2.6], [/🪨|⛰|🗿|🧱/, "survival/resource-stone", 2.6], [/🍄/, "nature/mushroom_redGroup", 3], [/🌿|🍃|🌱|🪴|🧵|🌾/, "nature/grass_large", 3], [/🌼|🌸|🌺/, "nature/flower_yellowA", 3.2], [/📦|🧺/, "survival/box", 2.6], [/🍎|🍐|🍏|🫐|🍓|🍇|🥔|🌰|🥜|🍯|🥕|🌽|🎃|🫒|🥚/, "nature/plant_bush", 2.6]];
     const esyaModel = async (n: Hedef, simge: string) => {
       const e2 = ESYA.find(([re]) => re.test(simge)); if (!e2) return;
       try { const m = (await modelYukle(e2[1])).clone(true); m.scale.setScalar(e2[2]); n.model = m; n.obj.add(m); n.sprite.scale.setScalar(2.4); n.sprite.position.y = 4.2; } catch { /* simge kalır */ }
@@ -98,8 +99,8 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
     /** Kesilecek ağaç ya da taş: köydeki gerçek modellerle, ilerleme çubuğuyla. */
     const kesilecek = async (n: Hedef, simge: string) => {
       try {
-        const kaya = /🪨|⛏|💎/.test(simge), m = (await modelYukle(kaya ? "cag/ortak_kaya" : Math.random() < 0.5 ? "cag/ortak_cam" : "cag/ortak_mese")).clone(true);
-        m.scale.setScalar(kaya ? 1.6 : 1.5); n.model = m; n.obj.add(m); n.sprite.visible = false;
+        const kaya = /🪨|⛏|💎|⛰|🗿/.test(simge), hedefTahta = /🎯|🪖|🗡/.test(simge), m = (await modelYukle(hedefTahta ? "nature/stump_old" : kaya ? "cag/ortak_kaya" : Math.random() < 0.5 ? "cag/ortak_cam" : "cag/ortak_mese")).clone(true);
+        m.scale.setScalar(hedefTahta ? 3.2 : kaya ? 1.6 : 1.5); n.model = m; n.obj.add(m); n.sprite.visible = false;
         const cubuk = (renk: number) => { const x = new THREE.Sprite(new THREE.SpriteMaterial({ color: renk, depthTest: false, transparent: true })); x.center.set(0, 0.5); x.renderOrder = 10; return x; };
         n.bar2 = cubuk(0x1a1208); n.bar2.scale.set(4.4, 0.55, 1); n.bar2.position.set(-2.2, 9.5, 0); n.bar = cubuk(0x6ee7a0); n.bar.scale.set(0.001, 0.4, 1); n.bar.position.set(-2.2, 9.5, 0);
         n.bar.visible = n.bar2.visible = false; n.obj.add(n.bar2, n.bar);

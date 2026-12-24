@@ -947,6 +947,15 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public void Her_meslegin_anlik_gorev_zinciri_vardir_ve_gorev_kodlari_benzersizdir()
+    {
+        foreach (var m in Dunya20.Veri.Meslekler.Katalog) { var z = Dunya20.Oyun.AnlikGorevler.Zincir(m.Kod); Assert.True(z is { Length: >= 8 }, m.Kod + " için anlık görev zinciri yok"); }
+        var kodlar = Dunya20.Oyun.AnlikGorevler.Zincirler.Values.SelectMany(z => z).Select(g => g.Kod).ToList();
+        Assert.Equal(kodlar.Count, kodlar.Distinct().Count());
+        Assert.All(Dunya20.Oyun.AnlikGorevler.Zincirler.Values.SelectMany(z => z), g => Assert.False(string.IsNullOrWhiteSpace(g.Ad)));
+    }
+
+    [Fact]
     public async Task Meslek_cag_ilerleyince_evrimlesir_ustalik_korunur_cagi_acilmamis_meslege_evrimlesemez()
     {
         var (c, _, odaId, _) = await Koy("toplayici");
