@@ -6,6 +6,8 @@ export type Mod = "bekle" | "yuru" | "calis" | "talim";
 const TEN = [0xe3b78e, 0xd4a07a, 0xc48e66, 0xb37a52, 0x9c6540, 0x7a4e32];
 const SAC = [0x2b1a12, 0x3b2a20, 0x4a3a2a, 0x7a2e1a, 0xc2562e, 0xd8d2c8, 0x111111];
 const GOMLEK: Record<string, number> = { avci: 0x8a5a33, toplayici: 0x6f8f3f, oduncu: 0x9a4a2e, insaatci: 0xc79a3a, sifaci: 0x3f8f86, tasusta: 0x6e7480, izci: 0x6a4a8f, asker: 0x7a2c25, komutan: 0x5a1f1a, cirak: 0x8a7a63, ciftci: 0x5f8a3a, comlekci: 0xa8583a, dokumaci: 0x8a6fb0, sef: 0x7a3f1d, elci: 0x2f5f9a };
+/** Şapka, miğfer ve taçlar kapalı; açmak için true. */
+const SAPKALAR = false;
 const ozet = (s: string) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const mat = (c: number, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const golge = <T extends THREE.Object3D>(o: T): T => { o.traverse((x) => { if ((x as THREE.Mesh).isMesh) x.castShadow = true; }); return o; };
@@ -134,6 +136,7 @@ export class Insan {
   }
 
   private baslik(bas: THREE.Group, meslek: string, k2: boolean) {
+    if (!SAPKALAR) return;                                                          // şapka ve miğferler kapalı: saç ve yüz görünsün
     if (meslek === "asker") {
       const kask = new THREE.Mesh(new THREE.SphereGeometry(0.205, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), k2 ? mat(0xb8bcc6, 0.4, 0.65) : mat(0x6b4a2a, 0.9)); kask.position.y = 0.22; bas.add(kask);
       if (k2) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.28, 6), mat(0xc0362c)); t.position.set(0, 0.5, -0.02); bas.add(t); }
