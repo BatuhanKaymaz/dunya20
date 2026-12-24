@@ -13,7 +13,7 @@ export type Koy = {
   bildirimSayisi: number;
   secim: { id: number; tip: "guven" | "secim"; acik: boolean; kapanis: string; sonuc: string | null; benimOyum: string | null; adayim: boolean; secenekler: { id: string; ad: string; oy: number | null }[] } | null;
   sonRapor: { yil: number } | null;
-  anlik?: { adim: number; toplam: number; tur: number; sonraki: string | null; gorev: AnlikGorev } | null;
+  anlik?: { adim: number; toplam: number; tur: number; sonraki: string | null; siradakiler?: string[]; gorev: AnlikGorev } | null;
   cagHedefi: { sonraki: { kod: string; ad: string } | null; hazir: boolean; gelisim?: { mevcut: number; hedef: number }; kesifler?: { kod: string; ad: string; yapildi: boolean }[]; uretim?: { mevcut: number; hedef: number };
     katilim?: { mevcut: number; hedef: number; kisiBasiGorev: number }; gelisimEylemi?: { mevcut: number; hedef: number }; ticaret?: { mevcut: number; hedef: number; gerekli: boolean };
     ittifak?: { var: boolean; gerekli: boolean }; savasOrdu?: { savas: number; ordu: number; orduHedef: number; gerekli: boolean }
@@ -45,11 +45,11 @@ export const odulYaz = (g: { odul: string; miktar: number; bedel: string | null;
 export const sure = (sn: number) => { const s = Math.max(0, Math.ceil(sn)); const sa = Math.floor(s / 3600), d = Math.floor((s % 3600) / 60); if (sa >= 24) return `${Math.floor(sa / 24)} gün ${sa % 24} sa`; return sa ? `${sa} sa ${d} dk` : d ? `${d} dk ${s % 60} sn` : `${s} sn`; };
 
 /** Sonraki çağın koşulları: hepsi sağlandığı anda çağ kendiliğinden atlanır. */
-export function cagHedefiKutusu(k: Koy): HTMLElement | null {
+export function cagHedefiKutusu(k: Koy, acikBaslat = true): HTMLElement | null {
   const c = k.cagHedefi;
   if (!c?.sonraki) return null;
   const sat = (tamam: boolean, metin: string) => h("li", { sinif: tamam ? "bulundu" : "" }, h("span", { sinif: "kim" }, (tamam ? "✅ " : "⬜ ") + metin));
-  return h("details", { sinif: "cag-hedef", open: !c.hazir },
+  return h("details", { sinif: "cag-hedef", open: acikBaslat && !c.hazir },
     h("summary", null, c.hazir ? `🏁 ${c.sonraki.ad}: koşullar tamam` : `🏁 Sonraki çağ: ${c.sonraki.ad}`),
     h("ul", { sinif: "liste" },
       sat(c.gelisim!.mevcut >= c.gelisim!.hedef, `Gelişim: ${c.gelisim!.mevcut} / ${c.gelisim!.hedef}`),
@@ -88,7 +88,8 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
   const yuzde = u.sonraki ? Math.min(100, Math.round(((u.puan - u.onceki) / (u.sonraki - u.onceki)) * 100)) : 100;
   const ustalik = h("div", { sinif: "ustalik" }, h("b", null, u.unvan), h("small", { sinif: "not" }, `Ustalık ${u.seviye}. seviye · ödüller +%${(u.seviye - 1) * 5}${u.sonraki ? ` · sonraki seviyeye ${u.sonraki - u.puan} puan` : " · en üst seviye"}`),
     h("div", { sinif: "cubuk" }, h("i", { style: `width:${yuzde}%` })));
-  const liste = h("ul", { sinif: "gorevler" }, ...k.gorevler.map((g) => h("li", { sinif: g.kilit ? "kilitli" : "" },
+  const sirali = k.gorevler.filter((g) => !g.kilit).sort((a, b) => Number(b.kod === "bina_yukselt") - Number(a.kod === "bina_yukselt")).slice(0, 4);   // süreli görevler az: en çok 4 (bina emri varsa önde)
+  const liste = h("ul", { sinif: "gorevler" }, ...sirali.map((g) => h("li", { sinif: g.kilit ? "kilitli" : "" },
     h("div", null, h("b", null, g.ad), h("small", { sinif: "not" }, ` · ${g.saat} saat`), g.cagri && !g.kilit ? h("span", { sinif: "rozet" }, "⚡ çift ödül") : null, h("p", { sinif: "not" }, g.aciklama),
       h("p", { sinif: "odul" }, g.kod === "bina_yukselt" ? `Emir: ${k.binalar.find((b) => b.tur === k.oda.yukseltHedefi)?.ad ?? "halk oylamasıyla belirlenir"} +1 seviye` : `Ödül: ${g.miktar ? g.miktar + " " : ""}${ODUL[g.odul] ?? g.odul}`, g.bedel ? ` · Bedel: ${g.bedelMiktar} ${BEDEL[g.bedel] ?? g.bedel}` : "")),
     g.kilit ? h("small", { sinif: "not" }, "🔒 " + g.kilit) : h("button", { sinif: "kucuk", disabled: !!acik || k.kalanHak === 0, onclick: git("/api/gorev/basla", { kod: g.kod }) }, "Başlat"))));
@@ -97,14 +98,19 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
     h("div", { sinif: "anlik-adimlar", "aria-hidden": "true" }, ...Array.from({ length: al.toplam }, (_, i) => h("i", { sinif: i + 1 < al.adim ? "bitti" : i + 1 === al.adim ? "simdi" : "" }))),
     h("p", { sinif: "not" }, al.gorev.aciklama),
     h("button", { onclick: () => anlikAc(al.gorev) }, `${al.gorev.simge} ${al.gorev.ad} · ${al.gorev.odul} ${ODUL[al.gorev.odulTuru] ?? al.gorev.odulTuru}`),
-    h("small", { sinif: "not" }, `Sonra: ${al.sonraki ?? "—"} · bekleme yok, saatte en çok 12 görev`)) : null;
+    h("small", { sinif: "not" }, `Sıradakiler: ${(al.siradakiler?.length ? al.siradakiler : [al.sonraki ?? "—"]).join(" → ")}`)) : null;
   const durum = k.ben.durum === "ata" ? h("div", { sinif: "cagri", role: "status" }, "👻 Ata ruhusun: görev yapamaz, oy veremezsin ama sohbet edebilirsin. Ertesi yıl yeni doğan olarak döneceksin.")
     : k.ben.durum === "hasta" ? h("div", { sinif: "cagri", role: "status" }, "🤒 Hastasın: bir şifacının tedavisini bekle. Tedavi edilmezsen bir sonraki yıl sonunda ölürsün.") : null;
   const tehlike = k.olasiliklar.length ? h("div", null, h("h3", null, "Yaklaşan tehlikeler"), h("ul", { sinif: "liste" }, ...k.olasiliklar.map((o) => h("li", null, h("span", { sinif: "kim" }, `${o.yil}. yıl · ${o.ad}`), h("small", { sinif: "not" }, `ihtimal %${o.olasilik}`))))) : null;
-  return h("section", { sinif: "panel" }, h("h2", null, "Görevim"), durum, cagHedefiKutusu(k), ustalik,
+  const katkiEl = k.katki.length ? h("div", null, h("h3", null, "Bu haftanın emektarları"), h("ul", { sinif: "liste" }, ...k.katki.map((x, i) => h("li", null, h("span", { sinif: "kim" }, `${["🥇", "🥈", "🥉"][i] ?? "•"} @${x.ad}`), h("small", { sinif: "not" }, `${x.sayi} görev`))))) : null;
+  const sureliAcik = !al || (!!k.oda.yukseltHedefi && k.ben.meslek === "insaatci");           // bina emri inşaatçıya süreli görevden yapılır; anlık görevi olmayan mesleklerde liste açık gelir
+  const sureli = h("details", { sinif: "sureli", open: sureliAcik },
+    h("summary", null, "⏳ Süreli görevler (isteğe bağlı)"),
+    h("p", { sinif: "not" }, "Bekleyerek tamamlanan görevler. Günlük hakkın: ", h("b", null, "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak)))), liste);
+  const bilgi = katkiEl || tehlike ? h("details", null, h("summary", null, "📊 Köy bilgisi"), katkiEl, tehlike) : null;
+  return h("section", { sinif: "panel gorev-sade" }, h("h2", null, "Görevler"), durum,
     ...k.cagrilar.map((c) => h("div", { sinif: "cagri", role: "status" }, "⚡ " + c.mesaj)),
-    h("p", { sinif: "not" }, "Kalan hakkın: ", h("b", null, "●".repeat(k.kalanHak) + "○".repeat(Math.max(0, 2 - k.kalanHak))), " (günde 2 görev)"), ust, anlikKutu, liste,
-    k.katki.length ? h("div", null, h("h3", null, "Bu haftanın emektarları"), h("ul", { sinif: "liste" }, ...k.katki.map((x, i) => h("li", null, h("span", { sinif: "kim" }, `${["🥇", "🥈", "🥉"][i] ?? "•"} @${x.ad}`), h("small", { sinif: "not" }, `${x.sayi} görev`))))) : null, tehlike);
+    acik ? ust : null, anlikKutu, ustalik, sureli, cagHedefiKutusu(k, false), bilgi);
 }
 
 /** Geri sayımlar her saniye yalnızca metni günceller; ekran yeniden çizilmez. */

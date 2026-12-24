@@ -870,7 +870,7 @@ public class GorevTestleri(Uygulama uyg)
     {
         var (c, _, _, _) = await Koy("sifaci");
         var ilk = await Siradaki(c);
-        Assert.Equal("ot_1", ilk.GetProperty("gorev").GetProperty("kod").GetString()); Assert.Equal(1, ilk.GetProperty("adim").GetInt32()); Assert.Equal(5, ilk.GetProperty("toplam").GetInt32());
+        Assert.Equal("ot_1", ilk.GetProperty("gorev").GetProperty("kod").GetString()); Assert.Equal(1, ilk.GetProperty("adim").GetInt32()); Assert.Equal(10, ilk.GetProperty("toplam").GetInt32());
         Assert.Equal(HttpStatusCode.Forbidden, (await c.Gonder("/api/anlik/basla", new { kod = "av_1" })).StatusCode);              // başka mesleğin görevi
         Assert.Equal(HttpStatusCode.Conflict, (await c.Gonder("/api/anlik/basla", new { kod = "ot_3" })).StatusCode);                // sıra atlanamaz
         var once = Say(await Koyum(c), "ot");
@@ -888,14 +888,27 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
+    public async Task Meslegi_olmayan_cirak_da_anlik_gorev_yapar_ve_gorevler_cagi_ilerletmek_icin_sayilir()
+    {
+        var (c, _, _, _) = await Koy("cirak");
+        var s = await Siradaki(c);
+        Assert.Equal("yardim_1", s.GetProperty("gorev").GetProperty("kod").GetString()); Assert.True(s.GetProperty("toplam").GetInt32() >= 8);
+        var once = Say(await Koyum(c), "odun");
+        Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 100)).StatusCode);
+        Assert.True(Say(await Koyum(c), "odun") > once);
+        Assert.Equal("yardim_2", (await Siradaki(c)).GetProperty("gorev").GetProperty("kod").GetString());
+    }
+
+    [Fact]
     public async Task Anlik_gorev_zinciri_bitince_yeni_tur_baslar_odul_artar_ve_saatlik_sinir_vardir()
     {
         var (c, _, _, _) = await Koy("toplayici");
-        for (var i = 0; i < 5; i++) Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 100)).StatusCode);                               // 5 görevlik zincir
+        var uzunluk = (await Siradaki(c)).GetProperty("toplam").GetInt32();
+        for (var i = 0; i < uzunluk; i++) Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 100)).StatusCode);                          // tüm zinciri bitir
         var tur2 = await Siradaki(c);
         Assert.Equal("meyve_1", tur2.GetProperty("gorev").GetProperty("kod").GetString()); Assert.Equal(2, tur2.GetProperty("tur").GetInt32());   // başa döner, 2. tur
         Assert.True(tur2.GetProperty("gorev").GetProperty("odul").GetDecimal() > 3m);                                                    // 2. tur ödülü daha yüksek
-        for (var i = 5; i < Dunya20.Oyun.AnlikGorevKurallari.SaattaEnCok; i++) Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 60)).StatusCode);
+        for (var i = uzunluk; i < Dunya20.Oyun.AnlikGorevKurallari.SaattaEnCok; i++) Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 60)).StatusCode);
         var kod = (await Siradaki(c)).GetProperty("gorev").GetProperty("kod").GetString();
         Assert.Equal(HttpStatusCode.TooManyRequests, (await c.Gonder("/api/anlik/basla", new { kod })).StatusCode);
         uyg.Saat.Advance(TimeSpan.FromHours(1.1));
