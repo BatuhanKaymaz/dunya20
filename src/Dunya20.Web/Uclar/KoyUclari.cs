@@ -19,7 +19,6 @@ public record OyuncuEngelIstegi(string? Hedef, bool Engelle);
 public record KimlikIstegi(int Id);
 public record TakasIstegi(int Hedef, string? VerTur, decimal VerMiktar, string? IsteTur, decimal IsteMiktar);
 public record EkipIstegi(Dictionary<string, string>? Secimler);
-public record OrtakGorevIstegi(string? Tur, int Hedef);
 
 public static class KoyUclari
 {
@@ -122,8 +121,6 @@ public static class KoyUclari
         });
         g.MapPost("/gorev/mini", async (MiniIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.MiniAsync(Kim(h), i.Skor)));
         g.MapPost("/sef/toplanti", async (HttpContext h, KoyKurallari k) => Cevap(await k.ToplantiAsync(Kim(h))));
-        g.MapPost("/sef/ortak-gorev", async (OrtakGorevIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.OrtakGoreviVerAsync(Kim(h), i.Tur, i.Hedef)));
-        g.MapPost("/sef/ortak-gorev/iptal", async (HttpContext h, KoyKurallari k) => Cevap(await k.OrtakGoreviIptalAsync(Kim(h))));
         g.MapPost("/sef/ekip-gorevi", async (EkipIstegi i, HttpContext h, KoyKurallari k) => Cevap(await k.EkipGoreviAsync(Kim(h), i.Secimler)));
         g.MapPost("/diplomasi/ittifak", async (HedefOdaIstegi i, HttpContext h, DiplomasiKurallari d) => Cevap(await d.IttifakTeklifAsync(Kim(h), i.Hedef)));
         g.MapPost("/diplomasi/ittifak-kabul", async (KimlikIstegi i, HttpContext h, DiplomasiKurallari d) => Cevap(await d.IttifakKabulAsync(Kim(h), i.Id)));

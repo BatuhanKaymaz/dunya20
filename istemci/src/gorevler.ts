@@ -74,12 +74,12 @@ export function cagHedefiKutusu(k: Koy, acikBaslat = true): HTMLElement | null {
 export function ortakGorevKutusu(k: Koy): HTMLElement | null {
   const o = k.oda.ortak; if (!o) return null;
   const fark = new Date(k.sunucuSaati).getTime() - Date.now(), yuzde = Math.min(100, Math.round((o.ilerleme / o.hedef) * 100));
-  return h("div", { sinif: "ortak-gorev" }, h("b", null, `📣 Şefin ortak görevi: ${o.hedef} ${o.ad} görevi`),
+  return h("div", { sinif: "ortak-gorev" }, h("b", null, `📣 Kabilenin ortak görevi: ${o.hedef} ${o.ad} görevi`),
     h("div", { sinif: "cubuk" }, h("i", { style: `width:${yuzde}%` })),
     h("small", { sinif: "not" }, `${o.ilerleme} / ${o.hedef} tamamlandı · kalan: `, h("b", { "data-bitis": o.bitis, "data-fark": String(fark) }, ""), " · aynı türde ödül veren anlık görevler sayılır; dolunca kabile ödül alır."));
 }
 
-export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void, yardimAc?: (id: number) => void, sizmaAc?: (odaId: number) => void, defterAc?: () => void, ortakAc?: () => void): HTMLElement {
+export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void, yardimAc?: (id: number) => void, sizmaAc?: (odaId: number) => void, defterAc?: () => void): HTMLElement {
   const fark = new Date(k.sunucuSaati).getTime() - Date.now();          // sunucu saati ile bu cihazın farkı
   const git = (yol: string, govde?: unknown) => async () => { const r = await gonder(yol, govde); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yenile(); };
   if (k.oda.benSef) {
@@ -87,8 +87,6 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
     return h("section", { sinif: "panel gorev-sade sef-gorev" }, h("h2", null, "Şef paneli"), ortakGorevKutusu(k), cagHedefiKutusu(k),
       h("div", { sinif: "sef-kart" }, h("div", null, h("b", null, `🕊 Diplomasi puanı: ${Math.floor(k.oda.diplomasi)}`), h("small", { sinif: "not" }, "Bina oylaması açmak +2, müzakere toplantısı +6 (7 saatte bir) kazandırır.")),
         h("button", { sinif: "kucuk", disabled: !k.oda.toplantiHazir, onclick: git("/api/sef/toplanti") }, k.oda.toplantiHazir ? "🕊 Toplantı yap" : "Toplantı bekleniyor"), toplantiKalan),
-      h("div", { sinif: "sef-kart" }, h("div", null, h("b", null, "🎯 Ortak görev"), h("small", { sinif: "not" }, "Kabileye ortak hedef ver; herkesin görevleri çubuğu doldurur, dolunca ödül gelir.")),
-        ortakAc && h("button", { sinif: "kucuk", onclick: ortakAc }, k.oda.ortak ? "Görevi yönet" : "Ortak görev ver")),
       h("div", { sinif: "sef-kart" }, h("div", null, h("b", null, "📣 Ekibe görev"), h("small", { sinif: "not" }, "Mesleklere özel emir ver (7 saatte bir).")),
         ekipAc && h("button", { sinif: "kucuk ikincil", onclick: ekipAc }, "Ekibe görev ver")));
   }

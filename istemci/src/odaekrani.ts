@@ -86,7 +86,7 @@ export class OdaEkrani {
     if (this.acik === "sohbet") this.icerik.replaceChildren(this.sohbet.kok);
     else if (this.acik === "genel") this.icerik.replaceChildren(this.sohbet.genelKok);
     else if (this.acik === "ses") this.icerik.replaceChildren(this.ses.kok);
-    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur), (g) => void this.anlik(g), (id) => void this.anlik(null, "istek:" + id), (id) => void this.anlik(null, "sizma:" + id), () => this.defterAc(), () => this.ortakGorevDialogu()) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
+    else if (this.acik === "gorev") this.icerik.replaceChildren(k ? gorevPaneli(k, this.hata, this.yenile, () => this.ac("ekip"), (tur) => void this.mini(tur), (g) => void this.anlik(g), (id) => void this.anlik(null, "istek:" + id), (id) => void this.anlik(null, "sizma:" + id), () => this.defterAc()) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "bina") this.icerik.replaceChildren(k ? this.binalar(k) : h("p", { sinif: "not" }, "Köy durumu yüklenemedi."), this.hata);
     else if (this.acik === "kabile") this.icerik.replaceChildren(...this.kabile(o), this.hata);
     else if (this.acik === "bildirim") this.icerik.replaceChildren(this.bildirimPaneli(), this.hata);
@@ -166,23 +166,6 @@ export class OdaEkrani {
   private guncelleUstDugme() { const d = this.ust.querySelector(".ust-toggle"); if (d) { d.textContent = this.ustKapali ? "▾" : "▴"; d.setAttribute("aria-label", this.ustKapali ? "Üst çubuğu aç" : "Üst çubuğu küçült"); } }
 
   /// <summary>Anlık görev: bekleme yok; pencerede karakter oynanır, bitince ödül hemen ambara girer.</summary>
-  /** Şefin ortak görevi: tür ve hedef seçilir; kabile birlikte tamamlarsa ödül alır (48 saat süre). */
-  private ortakGorevDialogu() {
-    const k = this.k; if (!k) return;
-    const TURLER: [string, string][] = [["yiyecek", "🍖 Yiyecek (avcı, toplayıcı, çiftçi)"], ["odun", "🪵 Odun (oduncu, inşaatçı)"], ["tas", "🪨 Taş (taş ustası, madenci)"], ["ot", "🌿 Şifalı ot (şifacı)"], ["kesif", "✨ Keşif (izci)"], ["ordu", "⚔ Ordu (asker)"]];
-    const tur = h("select", { "aria-label": "Görev türü" }, ...TURLER.map(([v, ad]) => h("option", { value: v }, ad)));
-    const hedef = h("select", { "aria-label": "Hedef" }, ...[10, 25, 50, 100].map((n) => h("option", { value: String(n) }, `${n} görev`)));
-    const kapat = () => perde.remove();
-    const kutu = h("div", { sinif: "mini-kutu", role: "dialog", "aria-modal": "true", "aria-label": "Ortak görev" }, h("h2", null, "🎯 Ortak görev ver"),
-      h("p", { sinif: "not" }, "Seçtiğin türde ödül veren anlık görevleri herkes tamamladıkça ortak çubuk dolar. 48 saat içinde dolarsa kabile hedefin iki katı kadar ödül ve moral kazanır."),
-      k.oda.ortak ? h("p", null, `Şu an: ${k.oda.ortak.hedef} ${k.oda.ortak.ad} görevi (${k.oda.ortak.ilerleme} yapıldı)`) : h("div", { style: "display:grid;gap:8px" }, tur, hedef),
-      k.oda.ortak ? h("button", { sinif: "ikincil", onclick: async () => { kapat(); await this.islem("/api/sef/ortak-gorev/iptal"); } }, "Görevi iptal et")
-        : h("button", { onclick: async () => { kapat(); await this.islem("/api/sef/ortak-gorev", { tur: (tur as HTMLSelectElement).value, hedef: Number((hedef as HTMLSelectElement).value) }); } }, "Görevi ver"),
-      h("button", { sinif: "ikincil kucuk", onclick: kapat }, "Kapat"));
-    const perde = h("div", { sinif: "mini-perde", onclick: (e) => { if (e.target === perde) kapat(); } }, kutu);
-    document.body.append(perde);
-  }
-
   /** Büyük görev penceresi (MMO görev defteri). */
   private defterAc(kategori = "anlik") {
     const k = this.k; if (!k) return;
@@ -576,7 +559,6 @@ export class OdaEkrani {
             : h("button", { sinif: "kucuk", disabled: !!k.oda.yukseltHedefi, onclick: () => this.islem("/api/bina-oylama/ac") }, k.oda.yukseltHedefi ? "🗳 Emir bekliyor" : "🗳 Bina anketi aç"),
           h("button", { sinif: "kucuk", disabled: !k.oda.toplantiHazir, onclick: () => this.islem("/api/sef/toplanti") }, k.oda.toplantiHazir ? "🕊 Toplantı yap" : "🕊 Toplantı: bekle"),
           h("button", { sinif: "kucuk", onclick: () => this.ac("ekip") }, "📣 Ekibe görev"),
-          h("button", { sinif: "kucuk", onclick: () => this.ortakGorevDialogu() }, k.oda.ortak ? "🎯 Ortak görev sürüyor" : "🎯 Ortak görev ver"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kesif") }, "✨ Keşif oylaması"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("diplo") }, "🌍 Diplomasi"),
           h("button", { sinif: "kucuk ikincil", onclick: () => this.ac("kabile") }, "👥 Meslek ver")),

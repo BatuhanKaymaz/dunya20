@@ -916,36 +916,34 @@ public class GorevTestleri(Uygulama uyg)
     }
 
     [Fact]
-    public async Task Sef_ortak_gorev_verir_uyenin_ayni_turdeki_gorevleri_ilerletir_hedef_dolunca_kabile_odul_alir()
+    public async Task Ortak_gorevi_oyun_verir_uyelerin_ayni_turdeki_gorevleri_ilerletir_hedef_dolunca_kabile_odul_alir_sonra_yenisi_gelir()
     {
         var (c, _, _, sef) = await Koy("sifaci");
-        Assert.Equal(HttpStatusCode.BadRequest, (await sef.Gonder("/api/sef/ortak-gorev", new { tur = "elmas", hedef = 10 })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await sef.Gonder("/api/sef/ortak-gorev", new { tur = "ot", hedef = 2 })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await c.Gonder("/api/sef/ortak-gorev", new { tur = "ot", hedef = 5 })).StatusCode);          // üye veremez
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ortak-gorev", new { tur = "ot", hedef = 5 })).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/sef/ortak-gorev", new { tur = "odun", hedef = 5 })).StatusCode);      // aynı anda tek ortak görev
-        var ortak = (await Koyum(c)).GetProperty("ortak");
-        Assert.Equal("ot", ortak.GetProperty("tur").GetString()); Assert.Equal(5, ortak.GetProperty("hedef").GetInt32()); Assert.Equal(0, ortak.GetProperty("ilerleme").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, (await sef.Gonder("/api/sef/ortak-gorev", new { tur = "ot", hedef = 5 })).StatusCode);          // şef ortak görev vermez
+        var ortak = (await Koyum(c)).GetProperty("ortak");                                                                                      // oyun kendisi verir
+        Assert.Equal("ot", ortak.GetProperty("tur").GetString()); Assert.Equal(6, ortak.GetProperty("hedef").GetInt32()); Assert.Equal(0, ortak.GetProperty("ilerleme").GetInt32());
         var once = Say(await Koyum(c), "ot");
-        for (var i = 0; i < 4; i++) Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 100)).StatusCode);
-        Assert.Equal(4, (await Koyum(c)).GetProperty("ortak").GetProperty("ilerleme").GetInt32());
-        Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 100)).StatusCode);                                                            // 5. görev: hedef doldu
+        for (var i = 0; i < 5; i++) Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 100)).StatusCode);
+        Assert.Equal(5, (await Koyum(c)).GetProperty("ortak").GetProperty("ilerleme").GetInt32());
+        Assert.Equal(HttpStatusCode.OK, (await AnlikOyna(c, 100)).StatusCode);                                                                  // 6. görev: hedef doldu
         var son = await Koyum(c);
-        Assert.Equal(JsonValueKind.Null, son.GetProperty("ortak").ValueKind);                                                             // görev kapandı
-        Assert.True(Say(son, "ot") >= once + 10);                                                                                           // hedef × 2 ot ödülü ambara girdi
+        Assert.Equal(JsonValueKind.Null, son.GetProperty("ortak").ValueKind);                                                                   // görev kapandı, 6 saat bekleme
+        Assert.True(Say(son, "ot") >= once + 12);                                                                                                 // hedef × 2 ot ödülü ambara girdi
+        uyg.Saat.Advance(TimeSpan.FromHours(5));
+        Assert.Equal(JsonValueKind.Null, (await Koyum(c)).GetProperty("ortak").ValueKind);
+        uyg.Saat.Advance(TimeSpan.FromHours(2));
+        Assert.Equal(0, (await Koyum(c)).GetProperty("ortak").GetProperty("ilerleme").GetInt32());                                            // yeni ortak görev geldi
     }
 
     [Fact]
-    public async Task Sef_ortak_gorevi_iptal_edebilir_ve_surede_dolmazsa_kapanir()
+    public async Task Ortak_gorev_48_saatte_dolmazsa_kapanir_ve_bekleme_sonrasi_yenisi_gelir()
     {
-        var (c, _, _, sef) = await Koy("sifaci");
-        Assert.Equal(HttpStatusCode.Conflict, (await sef.Gonder("/api/sef/ortak-gorev/iptal", new { })).StatusCode);                      // iptal edilecek görev yok
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ortak-gorev", new { tur = "ot", hedef = 5 })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ortak-gorev/iptal", new { })).StatusCode);
-        Assert.Equal(JsonValueKind.Null, (await Koyum(c)).GetProperty("ortak").ValueKind);
-        Assert.Equal(HttpStatusCode.OK, (await sef.Gonder("/api/sef/ortak-gorev", new { tur = "ot", hedef = 5 })).StatusCode);
-        uyg.Saat.Advance(TimeSpan.FromHours(49));                                                                                           // 48 saat doldu
-        Assert.Equal(JsonValueKind.Null, (await Koyum(c)).GetProperty("ortak").ValueKind);
+        var (c, _, _, _) = await Koy("sifaci");
+        Assert.Equal("ot", (await Koyum(c)).GetProperty("ortak").GetProperty("tur").GetString());
+        uyg.Saat.Advance(TimeSpan.FromHours(49));
+        Assert.Equal(JsonValueKind.Null, (await Koyum(c)).GetProperty("ortak").ValueKind);                                                    // süre doldu, bekleme
+        uyg.Saat.Advance(TimeSpan.FromHours(7));
+        Assert.Equal("ot", (await Koyum(c)).GetProperty("ortak").GetProperty("tur").GetString());                                             // yenisi geldi
     }
 
     [Fact]

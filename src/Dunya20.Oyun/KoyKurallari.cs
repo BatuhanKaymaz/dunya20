@@ -485,41 +485,37 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         return Sonuc.Ok;
     }
 
-    // ---------- şefin ortak görevi ----------
-    /// <summary>Ortak görev türleri: aynı türde ödül veren anlık görevler ilerlemeyi doldurur.</summary>
-    public static readonly string[] OrtakTurler = ["yiyecek", "odun", "tas", "ot", "kesif", "ordu"];
-    public const int OrtakSureSaat = 48;
+    // ---------- ortak görev (oyun verir) ----------
+    public const int OrtakSureSaat = 48, OrtakBeklemeSaat = 6;
 
-    /// <summary>Şef kabileye ortak görev verir: herkesin tamamladığı anlık görevler hedefe sayılır; dolunca kabile ödül alır.</summary>
-    public async Task<Sonuc> OrtakGoreviVerAsync(Guid kim, string? tur, int hedef)
+    /// <summary>Kabileye ortak görevi oyun verir (şef vermez): üyelerin mesleklerinden üretilebilen türler arasında ambarda en az olan seçilir; hedef halka göre belirlenir.
+    /// Görev bitince ya da süresi dolunca 6 saat beklenir, sonra yenisi gelir. Köy görünümü yüklenirken tembel çalışır.</summary>
+    async Task OrtakGorevOtomatikAsync(int odaId)
     {
-        if (tur is null || !OrtakTurler.Contains(tur)) return Sonuc.Hatali(400, "Geçersiz ortak görev türü.");
-        if (hedef is < 5 or > 200) return Sonuc.Hatali(400, "Hedef 5 ile 200 görev arasında olmalı.");
-        await using var tx = await db.Database.BeginTransactionAsync();
-        var (hata, oda) = await Sef(kim);
-        if (hata is not null) return hata;
         var simdi = saat.GetUtcNow();
-        if (oda!.OrtakTur is not null && oda.OrtakBitis > simdi) return Sonuc.Hatali(409, "Zaten süren bir ortak görev var; bitmesini bekle ya da iptal et.");
-        oda.OrtakTur = tur; oda.OrtakHedef = hedef; oda.OrtakIlerleme = 0; oda.OrtakBitis = simdi.AddHours(OrtakSureSaat);
-        var ad = OrtakAd(tur);
-        Yaz(oda.Id, $"Şef ortak görev verdi: {hedef} {ad} görevi ({OrtakSureSaat} saat içinde).");
-        await Bildirimler.OdayaAsync(db, oda.Id, "gorev", $"📣 Şef ortak görev verdi: {OrtakSureSaat} saat içinde birlikte {hedef} {ad} görevi tamamlayın!", simdi, kim);
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return Sonuc.Ok;
-    }
-
-    public async Task<Sonuc> OrtakGoreviIptalAsync(Guid kim)
-    {
+        var o = await db.Odalar.AsNoTracking().Where(x => x.Id == odaId).Select(x => new { x.OrtakTur, x.OrtakBitis }).SingleAsync();
+        if (o.OrtakTur is not null ? o.OrtakBitis > simdi : o.OrtakBitis > simdi) return;                  // süren görev ya da bekleme var
         await using var tx = await db.Database.BeginTransactionAsync();
-        var (hata, oda) = await Sef(kim);
-        if (hata is not null) return hata;
-        if (oda!.OrtakTur is null) return Sonuc.Hatali(409, "Süren bir ortak görev yok.");
-        oda.OrtakTur = null; oda.OrtakBitis = null; oda.OrtakHedef = 0; oda.OrtakIlerleme = 0;
-        Yaz(oda.Id, "Şef ortak görevi iptal etti.");
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return Sonuc.Ok;
+        await KilitleOda(odaId);
+        var oda = await db.Odalar.SingleAsync(x => x.Id == odaId);
+        if (oda.OrtakBitis > simdi) return;
+        if (oda.OrtakTur is not null)                                                                         // süresi doldu: kapanır, bekleme başlar
+        {
+            oda.OrtakBitis = oda.OrtakBitis!.Value.AddHours(OrtakBeklemeSaat); oda.OrtakTur = null; oda.OrtakHedef = 0; oda.OrtakIlerleme = 0;
+            await Bildirimler.OdayaAsync(db, odaId, "gorev", "⌛ Ortak görevin süresi doldu; yenisi biraz sonra gelecek.", simdi);
+            await db.SaveChangesAsync(); await tx.CommitAsync();
+            return;
+        }
+        var meslekler = await db.Oyuncular.Where(x => x.OdaId == odaId && x.Durum == "yasiyor").Select(x => x.Meslek).ToListAsync();
+        var adaylar = meslekler.Select(m => AnlikGorevler.Zincir(m)?.FirstOrDefault()?.OdulTuru).Where(t => t is "yiyecek" or "odun" or "tas" or "ot").Select(t => t!).Distinct().ToList();
+        if (adaylar.Count == 0) return;
+        decimal Stok(string t) => t switch { "yiyecek" => oda.Yiyecek, "odun" => oda.Odun, "tas" => oda.Tas, _ => oda.Ot };
+        var tur = adaylar.OrderBy(Stok).First();
+        var hedef = Math.Clamp(meslekler.Count * 3, 6, 60);
+        oda.OrtakTur = tur; oda.OrtakHedef = hedef; oda.OrtakIlerleme = 0; oda.OrtakBitis = simdi.AddHours(OrtakSureSaat);
+        Yaz(odaId, $"Kabileye ortak görev geldi: {hedef} {OrtakAd(tur)} görevi ({OrtakSureSaat} saat içinde).");
+        await Bildirimler.OdayaAsync(db, odaId, "gorev", $"📣 Yeni ortak görev: {OrtakSureSaat} saat içinde birlikte {hedef} {OrtakAd(tur)} görevi tamamlayın!", simdi);
+        await db.SaveChangesAsync(); await tx.CommitAsync();
     }
 
     public static string OrtakAd(string tur) => tur switch { "yiyecek" => "yiyecek", "odun" => "odun", "tas" => "taş", "ot" => "şifalı ot", "kesif" => "keşif", "ordu" => "ordu", _ => tur };
@@ -530,6 +526,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         var o = await db.Oyuncular.AsNoTracking().SingleAsync(x => x.Id == kim);
         if (o.OdaId is not { } odaId) return null;
         await binaOylama.SuresiDolanlariKapatAsync(odaId);
+        await OrtakGorevOtomatikAsync(odaId);
         await YilKapanisiAsync(odaId);
         await secim.SuresiDolanlariKapatAsync(odaId);
         await CagKontrolAsync(odaId);

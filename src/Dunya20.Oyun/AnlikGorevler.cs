@@ -295,7 +295,7 @@ public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOtur
     async Task OrtakIlerlet(Dunya20.Veri.Oda oda, string tur, DateTimeOffset simdi)
     {
         if (oda.OrtakTur is not { } ot || oda.OrtakBitis is not { } bitis) return;
-        if (simdi > bitis) { oda.OrtakTur = null; oda.OrtakBitis = null; oda.OrtakHedef = 0; oda.OrtakIlerleme = 0; return; }
+        if (simdi > bitis) { oda.OrtakTur = null; oda.OrtakBitis = bitis.AddHours(KoyKurallari.OrtakBeklemeSaat); oda.OrtakHedef = 0; oda.OrtakIlerleme = 0; return; }
         if (ot != tur) return;
         oda.OrtakIlerleme++;
         if (oda.OrtakIlerleme < oda.OrtakHedef) return;
@@ -312,7 +312,7 @@ public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOtur
         oda.Moral = Math.Min(100, oda.Moral + 5);
         await Bildirimler.OdayaAsync(db, oda.Id, "gorev", $"🎉 Ortak görev tamamlandı! Kabile ödül kazandı: {(ot is "kesif" ? oda.OrtakHedef : bonus)} {KoyKurallari.OrtakAd(ot)}, moral +5.", simdi);
         db.Kronikler.Add(new Dunya20.Veri.Kronik { OdaId = oda.Id, Metin = $"Ortak görev tamamlandı: {oda.OrtakHedef} {KoyKurallari.OrtakAd(ot)} görevi.", Zaman = simdi });
-        oda.OrtakTur = null; oda.OrtakBitis = null; oda.OrtakHedef = 0; oda.OrtakIlerleme = 0;
+        oda.OrtakTur = null; oda.OrtakBitis = simdi.AddHours(KoyKurallari.OrtakBeklemeSaat); oda.OrtakHedef = 0; oda.OrtakIlerleme = 0;     // bir sonraki ortak görev 6 saat sonra
     }
 
     public async Task<(Sonuc, object?)> BitirAsync(Guid kim, Guid jeton, int skor)
