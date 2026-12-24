@@ -3,13 +3,13 @@ import * as THREE from "three";
 /** Kodla üretilmiş, eklemli 3B insan. Kol ve bacaklar menteşelidir; yürür, çalışır, talim yapar. Kişiye özgü yüz ve saç rengi kullanıcı adından gelir. */
 export type Mod = "bekle" | "yuru" | "calis" | "talim";
 
-const TEN = [0xe3b78e, 0xd4a07a, 0xc48e66, 0xb37a52, 0x9c6540, 0x7a4e32];
-const SAC = [0x2b1a12, 0x3b2a20, 0x4a3a2a, 0x7a2e1a, 0xc2562e, 0xd8d2c8, 0x111111];
-const GOMLEK: Record<string, number> = { avci: 0x8a5a33, toplayici: 0x6f8f3f, oduncu: 0x9a4a2e, insaatci: 0xc79a3a, sifaci: 0x3f8f86, tasusta: 0x6e7480, izci: 0x6a4a8f, asker: 0x7a2c25, komutan: 0x5a1f1a, cirak: 0x8a7a63, ciftci: 0x5f8a3a, comlekci: 0xa8583a, dokumaci: 0x8a6fb0, sef: 0x7a3f1d, elci: 0x2f5f9a };
+export const TEN = [0xe3b78e, 0xd4a07a, 0xc48e66, 0xb37a52, 0x9c6540, 0x7a4e32];
+export const SAC = [0x2b1a12, 0x3b2a20, 0x4a3a2a, 0x7a2e1a, 0xc2562e, 0xd8d2c8, 0x111111];
+export const GOMLEK: Record<string, number> = { avci: 0x8a5a33, toplayici: 0x6f8f3f, oduncu: 0x9a4a2e, insaatci: 0xc79a3a, sifaci: 0x3f8f86, tasusta: 0x6e7480, izci: 0x6a4a8f, asker: 0x7a2c25, komutan: 0x5a1f1a, cirak: 0x8a7a63, ciftci: 0x5f8a3a, comlekci: 0xa8583a, dokumaci: 0x8a6fb0, sef: 0x7a3f1d, elci: 0x2f5f9a };
 /** Şapka, miğfer ve taçlar kapalı; açmak için true. */
 const SAPKALAR = false;
-const ozet = (s: string) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
-const mat = (c: number, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+export const ozet = (s: string) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+export const mat = (c: number, r = 0.85, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const golge = <T extends THREE.Object3D>(o: T): T => { o.traverse((x) => { if ((x as THREE.Mesh).isMesh) x.castShadow = true; }); return o; };
 const kapsul = (r: number, u: number, m: THREE.Material) => new THREE.Mesh(new THREE.CapsuleGeometry(r, u, 4, 10), m);
 const kutu = (w: number, h: number, d: number, m: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
@@ -22,7 +22,7 @@ const ALET_TURU: Record<string, string> = { madenci: "kazma", bronzusta: "cekic"
   ciftlikci: "tirmik", sovalye: "kilic", banker: "cantas", ekonomist: "cantas", bankaci: "cantas", borsaci: "cantas", girisimci: "cantas", doktor: "cantas", vergiuzmani: "cantas",
   yazilimci: "laptop", fabrikaci: "anahtar", makinist: "anahtar" };
 /** Elde taşınan alet: sapı +Y yönünde, el noktasında başlar. */
-function alet(meslek: string, k2: boolean): THREE.Object3D {
+export function alet(meslek: string, k2: boolean): THREE.Object3D {
   const g = new THREE.Group(), ahsap = mat(0x6b4a2a), tas = mat(0x8a90a3, 0.7), metal = mat(k2 ? 0xb8bcc6 : 0x8a90a3, 0.45, k2 ? 0.6 : 0);
   const sap = (u: number) => { const s = silindir(0.03, 0.035, u, ahsap, 8); s.position.y = u / 2 - 0.2; return s; };
   switch (meslek) {

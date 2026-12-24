@@ -10,6 +10,7 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { clone as iskeletKopyala } from "three/addons/utils/SkeletonUtils.js";
 import { Halk, type Uye } from "./halk";
+import { gercekInsanHazirla } from "./gercekinsan";
 
 export type BinaD = { tur: string; ad: string; seviye: number; maks: number };
 export type Isci = { ad: string; gorev: string; meslek: string };
@@ -569,6 +570,7 @@ export class Koy3D {
   async guncelle(d: KoyDurum) {
     this.sonDurum = d;
     this.boyutla();
+    await gercekInsanHazirla().catch((e) => console.warn("Gerçek insan modeli yüklenemedi, kodla üretilen kullanılacak", e));
     this.halk.esitle(d.uyeler, d.calisanlar, d.cag);
     const f = genislik(d);
     const imza = JSON.stringify([d.cag, d.barinak, d.binalar.map((b) => b.seviye), d.calisanlar.map((c) => c.ad + c.gorev), d.yukseltHedefi, f, d.mevsim ?? "yaz", (d.olaylar ?? []).join()]);
