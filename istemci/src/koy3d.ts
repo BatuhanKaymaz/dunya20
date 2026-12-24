@@ -48,6 +48,41 @@ async function koy(ust: THREE.Object3D, y: Yer) {
 }
 const S = (ad: string) => `survival/${ad}`, N = (ad: string) => `nature/${ad}`;
 
+// ---------- çağ modelleri (cag_modelleri.zip): her çağın ana yapısı, evi ve surları; doğa için ortak modeller ----------
+const C = (ad: string) => `cag/${ad}`;
+const CAG_ANA = ["01_yontma_tas_magara", "02_cilali_tas_kulube", "03_tunc_kerpic_ev", "04_demir_uzun_ev", "05_antik_tapinak", "06_orta_cag_ev", "07_sanayi_fabrika", "08_gunumuz_bina"];
+const CAG_EV = ["01_yontma_tas_av_kulubesi", "02_cilali_tas_kulube", "03_tunc_kerpic_ev", "04_demir_uzun_ev", "03_tunc_kerpic_ev", "06_orta_cag_ev", "06_orta_cag_ev", "08_gunumuz_bina"];
+const CAG_SUR = ["01_yontma_tas", "02_cilali_tas", "03_tunc", "04_demir", "05_antik", "06_orta_cag", "07_sanayi", "08_gunumuz"];
+const ANA_OLCEK = [1.9, 2.1, 2.4, 2.0, 2.3, 2.5, 1.9, 1.5];   // şefin ana yapısı
+const EV_OLCEK = [1.5, 1.3, 1.5, 1.2, 1.5, 1.4, 1.4, 0.8];   // halkın evleri
+
+/** Sur: çağa özel duvar, kapı ve kule parçaları daire şeklinde dizilir (kapı kameraya bakar); sur seviyesi büyüdükçe duvar yükselir ve kule sıklaşır. */
+async function surDoldur(g: THREE.Group, era: number, seviye: number, f: number) {
+  const ad = CAG_SUR[Math.min(8, Math.max(1, era)) - 1]!;
+  const [duvar, kapi, kule] = (await Promise.all(["duvar", "kapi", "kule"].map((p) => modelYukle(`cag/surlar/sur_${ad}_${p}`)))) as [THREE.Group, THREE.Group, THREE.Group];
+  const K = 1.6 * (seviye >= 3 ? 1.2 : seviye === 2 ? 1.1 : 1), DW = 4 * K, KW = 6 * K, R0 = 39.5 * f;
+  const n = Math.max(12, Math.round((2 * Math.PI * R0 - KW) / DW));
+  const dizi = [KW, ...Array<number>(n).fill(DW)];
+  const aci = (w: number, R: number) => 2 * Math.asin(Math.min(1, w / 2 / R));
+  let alt = DW * 0.76, ust = 2000;
+  for (let i = 0; i < 60; i++) { const R = (alt + ust) / 2; if (dizi.reduce((t, w) => t + aci(w, R), 0) > Math.PI * 2) alt = R; else ust = R; }
+  const R = alt, aralik = seviye >= 3 ? 3 : seviye === 2 ? 6 : 0;
+  const koyM = (model: THREE.Object3D, teta: number, r: number, golge: boolean) => {
+    const m = model.clone(true); m.scale.setScalar(K); m.position.set(r * Math.cos(teta), 0, r * Math.sin(teta)); m.rotation.y = Math.PI / 2 - teta;
+    m.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = golge; o.receiveShadow = true; } });
+    g.add(m);
+  };
+  let teta = Math.PI / 2 - aci(dizi[0]!, R) / 2;
+  dizi.forEach((w, i) => {
+    const a = aci(w, R);
+    koyM(i === 0 ? kapi : duvar, teta + a / 2, R * Math.cos(a / 2), i === 0);
+    if (i > 0 && aralik > 0 && i % aralik === 0) koyM(kule, teta, R, true);
+    teta += a;
+  });
+  if (seviye >= 2) for (const yon of [-1, 1]) koyM(kule, Math.PI / 2 - yon * (aci(KW, R) / 2 + aci(DW, R) * 0.5), R, true);   // kapının iki yanında kule
+  g.rotation.y = Math.PI / 2 - Math.atan2(70, 64);                                 // kapı kameraya baksın
+}
+
 // ---------- kodla üretilmiş mağara: kaya yığını, koyu giriş, taş çerçeve, içeriden ateş ışığı ----------
 function kayaMagara(buyuk: boolean, k: boolean): THREE.Object3D {
   const g = new THREE.Group(), rnd = tohum(buyuk ? 5 : 11 + Math.floor(Math.random() * 90));
@@ -486,27 +521,26 @@ export class Koy3D {
     ic.rotation.x = -Math.PI / 2; ic.position.y = 0.03; ic.receiveShadow = true; g.add(ic);
 
     // doğa: ağaçlar, kayalar, çalılar (köyün dışı)
-    const agac = [S("tree"), S("tree-tall"), N("tree_default"), N("tree_detailed"), N("tree_fat"), N("tree_cone")];
-    for (let i = 0; i < Math.round(90 * f); i++) { const a = rnd() * Math.PI * 2, r = (40 + rnd() * 50) * f; this.ekle(g, { m: agac[Math.floor(rnd() * agac.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 2.4 + rnd() * 1.8 }); }
-    const tas = [S("rock-a"), S("rock-b"), S("rock-c"), N("rock_largeA"), N("rock_largeB"), N("rock_smallA")];
-    for (let i = 0; i < Math.round(36 * f); i++) { const a = rnd() * Math.PI * 2, r = (31 + rnd() * 50) * f; this.ekle(g, { m: tas[Math.floor(rnd() * tas.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 1.6 + rnd() * 2.4 }); }
-    for (let i = 0; i < Math.round(30 * f); i++) { const a = rnd() * Math.PI * 2, r = (30 + rnd() * 26) * f; this.ekle(g, { m: [N("plant_bush"), N("grass_large"), N("grass_leafs"), k ? N("flower_yellowA") : N("mushroom_redGroup"), k ? N("flower_redA") : N("stump_old")][Math.floor(rnd() * 5)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 1.8 + rnd() }); }
+    const agac = [C("ortak_mese"), C("ortak_cam"), C("ortak_cam")];
+    for (let i = 0; i < Math.round(90 * f); i++) { const a = rnd() * Math.PI * 2, r = (40 + rnd() * 50) * f; this.ekle(g, { m: agac[Math.floor(rnd() * agac.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.9 + rnd() * 0.9 }); }
+    for (let i = 0; i < Math.round(36 * f); i++) { const a = rnd() * Math.PI * 2, r = (31 + rnd() * 50) * f; this.ekle(g, { m: C("ortak_kaya"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.5 + rnd() * 0.8 }); }
+    for (let i = 0; i < Math.round(30 * f); i++) { const a = rnd() * Math.PI * 2, r = (30 + rnd() * 26) * f, cali = rnd() < 0.4; this.ekle(g, { m: C(cali ? "ortak_cali" : "ortak_cimen"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: cali ? 0.8 + rnd() * 0.6 : 1.8 + rnd() }); }
 
     // köyün sınırı: ilk çağda taş çember, Cilalı Taş'ta ahşap çit; sur kurulunca yerini sur alır
     const sur = d.binalar.find((b) => b.tur === "sur")?.seviye ?? 0;
-    if (sur > 0) g.add(surKur(sur, era, f));
+    if (sur > 0) { const surG = new THREE.Group(); g.add(surG); this.bekleyenler.push(surDoldur(surG, era, sur, f)); }
     const cit = Math.round((k ? 52 : 64) * f);
     for (let i = 0; i < (sur > 0 ? 0 : cit); i++) {
       const a = (i / cit) * Math.PI * 2, x = Math.cos(a) * 39 * f, z = Math.sin(a) * 39 * f;
       if (a > Math.PI * 1.18 && a < Math.PI * 1.82) continue;          // mağaraların önü açık
-      this.ekle(g, k ? { m: S("fence"), x, z, r: -a + Math.PI / 2, s: 1.7 } : { m: [S("rock-a"), S("rock-b"), S("rock-c")][i % 3]!, x, z, r: i, s: 1.1 + (i % 4) * 0.12 });
+      this.ekle(g, k ? { m: S("fence"), x, z, r: -a + Math.PI / 2, s: 1.7 } : { m: C("ortak_kaya"), x, z, r: i, s: 0.35 + (i % 4) * 0.08 });
     }
     // ilk çağda mağara, Cilalı Taş'ta tarlalar
     if (k) for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) this.ekle(g, { m: j % 2 ? N("crops_wheatStageB") : N("crops_wheatStageA"), x: -27 * f + i * 3.6, z: 6 * f + j * 2.6, s: 2.6 });
     if (k) for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) this.ekle(g, { m: N("crops_dirtRow"), x: -27 * f + i * 3.6, z: 6 * f + j * 2.6, s: 2.6 });
 
     // meydan: kamp ateşi, oturaklar, kulübeler/evler (barınak sayısı kadar)
-    this.ekle(g, { m: S("campfire-pit"), x: 0, z: 9.5, s: 3.2 });
+    this.ekle(g, { m: C("ortak_ates"), x: 0, z: 9.5, s: 1.9 });
     this.ekle(g, { m: S("tree-log-small"), x: 2.8, z: 11.1, r: 1.2, s: 1.8 }); this.ekle(g, { m: S("tree-log-small"), x: -2.6, z: 11.7, r: -0.6, s: 1.8 }); this.ekle(g, { m: S("tree-log-small"), x: -2.9, z: 7.5, r: 0.3, s: 1.8 });
     // mağara evleri: halk büyüdükçe mağara sayısı artar, gelişim arttıkça mağaralar donanır; Cilalı Taş'ta yanlarına evler eklenir
     // ortada şefin mağarası (büyük, bayraklı); iki yanında halkın mağaraları
@@ -515,15 +549,15 @@ export class Koy3D {
     for (let j = 0; j < halkMagarasi; j++) magaralar.push({ fi: Math.PI * 1.5 + (j % 2 ? 1 : -1) * Math.PI * 0.19 * (Math.floor(j / 2) + 1), sef: false });
     for (const mg of magaralar) {
       const R = 42 * f, x = mg.sef ? 0 : Math.cos(mg.fi) * R, z = mg.sef ? -1 : Math.sin(mg.fi) * R, yon = mg.sef ? 0 : Math.atan2(-x, -z);
-      const govde = mg.sef && era >= 3 ? anaYapi(era) : kayaMagara(mg.sef, k); govde.position.set(x, 0, z); govde.rotation.y = yon; g.add(govde);
-      const on = new THREE.Group(); on.position.set(mg.sef ? 0 : x * (1 - 6.2 / R), 0, mg.sef ? z + 2.6 : z * (1 - 6.2 / R)); on.rotation.y = yon; g.add(on);
+      this.ekle(g, { m: C(CAG_ANA[era - 1]!), x, z, r: yon, s: ANA_OLCEK[era - 1]! * (mg.sef ? 1 : 0.7) });
+      const on = new THREE.Group(), oturma = mg.sef ? 8.5 : 9.5; on.position.set(mg.sef ? 0 : x * (1 - oturma / R), 0, mg.sef ? z + oturma : z * (1 - oturma / R)); on.rotation.y = yon; g.add(on);
       for (const y of magaraOnu(mSev, k, mg.sef)) this.ekle(on, y);
     }
     const n = k ? Math.min(Math.round(14 * f), Math.max(1, d.barinak)) : Math.max(0, Math.min(10, d.barinak - (halkMagarasi + 1) * 4));   // 3. çağdan itibaren mağara yok, yalnızca evler
-    const evler = k ? ["ev", "ev", "ev"] : [S("tent"), N("tent_detailedClosed"), N("tent_smallOpen"), S("tent-canvas")];
+    const evler = [C(CAG_EV[era - 1]!)];
     for (let i = 0; i < n; i++) {
       const a = (i / Math.max(n, 7)) * Math.PI * 2 + 0.4, r = (33 + (i % 2) * 1.8) * f;
-      this.ekle(g, { m: evler[i % evler.length]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: -a - Math.PI / 2, s: k ? 3.4 : 3.5 });
+      this.ekle(g, { m: evler[i % evler.length]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: -a - Math.PI / 2, s: EV_OLCEK[era - 1]! });
     }
 
     // binalar ve arsalar
