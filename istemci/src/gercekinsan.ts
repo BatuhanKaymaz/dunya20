@@ -30,8 +30,20 @@ export function gercekInsanHazirla(): Promise<void> {
 export const gercekInsanVar = () => !!kaynak;
 
 const kumas = (c: number, r = 0.95) => { const m = mat(c, r); m.side = THREE.DoubleSide; return m; };
-const hamur = (r1: number, r2: number, h: number, m: THREE.Material, y: number, zOran = 0.72) => {
-  const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 20, 1, true), m); o.scale.z = zOran; o.position.y = y; o.castShadow = true; return o;
+/** Kapalı, kıvrımlı giysi gövdesi: üst ve alt kapaklı (içi boş görünmez), etek ucunda kumaş kıvrımları. */
+const hamur = (r1: number, r2: number, h: number, m: THREE.Material, y: number, zOran = 0.8, kivrim = 0.05) => {
+  const g = new THREE.CylinderGeometry(r1, r2, h, 28, 6, false), v = g.getAttribute("position");
+  for (let i = 0; i < v.count; i++) {
+    const x = v.getX(i), z = v.getZ(i), yy = v.getY(i), asagi = Math.max(0, (h / 2 - yy) / h);                 // 0 üstte, 1 altta
+    const f = 1 + kivrim * asagi * asagi * Math.sin(Math.atan2(z, x) * 7) + 0.01 * Math.sin(yy * 30);
+    v.setX(i, x * f); v.setZ(i, z * f);
+  }
+  g.computeVertexNormals();
+  const o = new THREE.Mesh(g, m); o.scale.z = zOran; o.position.y = y; o.castShadow = true; return o;
+};
+/** Omuzları örten kısa kol: tunik gövdeye bağlı dursun. */
+const omuzluk = (m: THREE.Material, y = 1.5) => {
+  const o = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.34, 4, 12), m); o.rotation.z = Math.PI / 2; o.scale.z = 1.25; o.position.y = y; o.castShadow = true; return o;
 };
 
 export class GercekInsan {
@@ -91,22 +103,25 @@ export class GercekInsan {
     const g = this.grup, KURK = kumas(0x6a4a2e, 1), kemer = kumas(0x3a2a1c);
     const ekle = (o: THREE.Object3D) => { g.add(o); return o; };
     if (e === 1) {
-      ekle(hamur(0.19, 0.27, 0.36, KURK, 0.86));                                             // bel kürkü
+      ekle(hamur(0.2, 0.3, 0.38, KURK, 0.86, 0.9, 0.08));                                    // bel kürkü
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.5, 0.05), KURK); post.position.set(0.05, 1.3, 0.12); post.rotation.z = 0.55; post.castShadow = true; ekle(post);
     } else if (e === 2) {
-      ekle(hamur(0.19, 0.27, 0.95, kumas(0xd9ccaa), 1.0));                                  // keten tunik (dize kadar)
-      ekle(hamur(0.2, 0.2, 0.06, kemer, 1.02));
+      const keten = kumas(0xd9ccaa); ekle(hamur(0.205, 0.3, 0.98, keten, 1.0, 0.82)); ekle(omuzluk(keten));            // keten tunik (dize kadar) + kısa kol
+      ekle(hamur(0.21, 0.21, 0.07, kemer, 1.03, 0.8, 0));
     } else if (e === 3) {
-      ekle(hamur(0.19, 0.25, 0.72, kumas(ust), 1.12));                                       // renkli kısa tunik
-      const b = hamur(0.25, 0.25, 0.04, kumas(0xb87333, 0.4), 0.78); ekle(b);                // tunç kenar şeridi
-      ekle(hamur(0.2, 0.2, 0.06, kemer, 1.04));
+      const tk = kumas(ust); ekle(hamur(0.205, 0.28, 0.74, tk, 1.13, 0.82)); ekle(omuzluk(tk));                // renkli kısa tunik + kısa kol
+      ekle(hamur(0.285, 0.285, 0.04, kumas(0xb87333, 0.4), 0.78, 0.82, 0));                  // tunç kenar şeridi
+      ekle(hamur(0.21, 0.21, 0.07, kemer, 1.05, 0.8, 0));
     } else if (e === 4 || e === 6) {
-      const pel = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.82, 0.035), kumas(e === 4 ? 0x3d4a3a : 0x5a2a2a, 1)); pel.position.set(0, 1.1, -0.17); pel.castShadow = true; ekle(pel);
+      const pm = kumas(e === 4 ? 0x3d4a3a : 0x5a2a2a, 1);
+      const pel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.05), pm); pel.position.set(0, 1.08, -0.16); pel.rotation.x = 0.05; pel.castShadow = true; ekle(pel);
+      const yaka = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.2), pm); yaka.position.set(0, 1.52, -0.08); yaka.castShadow = true; ekle(yaka);        // omuzlara oturan yaka: pelerin havada durmaz
+      const toka = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), mat(0xc8ccd6, 0.4, 0.6)); toka.position.set(0.17, 1.5, 0.08); ekle(toka);
     } else if (e === 5) {
-      ekle(hamur(0.2, 0.34, 1.38, kumas(0xe8e0cc), 0.82));                                   // toga (bileğe kadar)
+      const tg = kumas(0xe8e0cc); ekle(hamur(0.21, 0.36, 1.4, tg, 0.83, 0.85, 0.06)); ekle(omuzluk(tg, 1.51));   // toga (bileğe kadar) + omuz
       const seri = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.0, 0.02), kumas(0x7a2f45)); seri.position.set(-0.05, 0.95, 0.15); seri.rotation.z = -0.3; ekle(seri);
     } else if (e === 7) {
-      const y = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.02), kumas(0x2a2a30)); y.position.set(0, 1.3, 0.125); ekle(y);
+      ekle(hamur(0.2, 0.19, 0.44, kumas(0x2a2a30), 1.28, 0.7, 0));                          // yelek (gövdeyi saran)
     }
     void h;
   }
