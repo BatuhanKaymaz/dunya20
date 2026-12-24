@@ -21,7 +21,7 @@ public static class AnlikGorevler
         => ogeler.Select((o, i) =>
         {
             var hedef = o.Mod switch { "topla" => 8 + i / 2, "av" => meslek == "avci" ? 50 + 5 * (i / 3) : 4 + i / 3, "kes" => 4 + i / 3, "kesif" => 3 + i / 3, _ => 1 + i / 3 } + (i == ogeler.Length - 1 ? 2 : 0);
-            var odul = Math.Round(baz * (1 + 0.3m * i) * (i == ogeler.Length - 1 ? 1.8m : 1m), baz < 1 ? 2 : 1);
+            var odul = Math.Round(baz * (1 + 0.3m * Math.Min(i, 9) + 0.15m * Math.Max(0, i - 9)) * (i == ogeler.Length - 1 ? 1.8m : 1m), baz < 1 ? 2 : 1);
             var yonerge = o.Mod switch { "topla" => "Dolaş ve topla.", "av" => "Yaklaşınca kaçarlar: köşeye sıkıştırıp yakala.", "kes" => "Yanında bekleyip işi bitir, sonra sıradakine geç.", "kesif" => "Soru işaretli yerlere ulaş.", _ => "Haberi karşı bayrağa ulaştır; kurtlardan kaç." };
             return new AnlikGorev($"{on}_{i + 1}", meslek, o.Ad, o.Mod, o.Simge, o.Tur ?? tur, odul, 25 + i, hedef, yonerge, o.Simgeler);
         }).ToArray();
@@ -31,43 +31,63 @@ public static class AnlikGorevler
         ["sifaci"] = Z("sifaci", "ot", "ot", 3,
             new("Yara sarmak için çayır otları", "🌿", "topla"), new("Ateşli hastalar için nane ve ısırgan", "🍃", "topla", "🍃,🌿"), new("İlaç için dağ çiçekleri", "🌼", "topla", "🌼,🌸,🌺"), new("Nadir şifalı kökleri kaz", "🪴", "kes"),
             new("Merhem için orman mantarları", "🍄", "topla"), new("Yaralar için kaya yosunu kazı", "🌱", "kes"), new("Öksürük şurubu için kozalak", "🌲", "topla", "🌲,🌰"), new("Salgına karşı bataklık otları", "🌾", "topla", "🌾,🍃"),
-            new("Ağrı kesici gece çiçeği", "🌸", "kes"), new("Köyün şifa deposunu doldur", "🌿", "topla", "🌿,🍃,🌼")),
+            new("Ağrı kesici gece çiçeği", "🌸", "kes"), new("Köyün şifa deposunu doldur", "🌿", "topla", "🌿,🍃,🌼"),
+            new("Ateş düşürmek için söğüt kabuğu", "🌳", "kes"), new("Yara kapatmak için sarmaşık", "🌿", "topla"), new("Panzehir için nadir çiçek", "🌸", "topla", "🌸,🌺"), new("Kemik kırığı için kökler", "🪴", "kes"), new("Uyku ilacı için yaban haşhaşı", "🌺", "topla"),
+            new("Soğuk algınlığı için kırmızı mantar", "🍄", "topla"), new("Merhem için çam reçinesi", "🌲", "kes"), new("Salgın için acı otlar", "🌿", "topla", "🌿,🍃"), new("Doğum için nadir kök", "🪴", "kes"), new("Şifa bahçesi: büyük sefer", "🌿", "topla", "🌿,🍃,🌼")),
         ["toplayici"] = Z("toplayici", "meyve", "yiyecek", 3,
             new("Kış için meyve topla", "🍎", "topla", "🍎,🍐"), new("Yemek için mantar ve kök", "🍄", "topla", "🍄,🥔"), new("Kışlık fındık ve ceviz", "🌰", "topla", "🌰,🥜"), new("Bal için yaban arısı kovanı", "🍯", "kes"),
             new("Çocuklar için böğürtlen", "🫐", "topla", "🫐,🍓"), new("Kahvaltı için kuş yumurtası", "🥚", "topla"), new("Çorba için nehir kökleri", "🥔", "topla"), new("Bayram için elma bahçesi", "🍏", "topla", "🍏,🍎"),
-            new("Bal ve mum için kovanlar", "🍯", "kes"), new("Şenlik için büyük hasat", "🍇", "topla", "🍎,🍇,🍐,🍄")),
+            new("Bal ve mum için kovanlar", "🍯", "kes"), new("Şenlik için büyük hasat", "🍇", "topla", "🍎,🍇,🍐,🍄"),
+            new("Kışlık kuru meyve", "🍇", "topla", "🍇,🍎"), new("Pişirmek için yabani sebze", "🥔", "topla"), new("Bayram için ceviz", "🌰", "topla"), new("Ballı kek için bal", "🍯", "kes"), new("Reçel için dut", "🍓", "topla", "🍓,🫐"),
+            new("Çorba için kök sebzeler", "🥕", "topla"), new("Yumurta pazarı", "🥚", "topla"), new("Turşu için meyve", "🍏", "topla"), new("Şenlik sofrası için mantar", "🍄", "topla", "🍄,🥔"), new("Büyük kış hazırlığı", "🍎", "topla", "🍎,🌰,🍯,🥔")),
         ["avci"] = Z("avci", "av", "yiyecek", 3,
             new("Yemek için dişi geyik avı", "🦌", "av", "🦌"), new("Yemek için geyik avı", "🦌", "av", "🦌"), new("Post için kurt avı", "🐺", "av", "🐺"), new("Yemek için dağ keçisi avı", "🐐", "av", "🐐"),
             new("Köyü koru: kurt sürüsü", "🐺", "av", "🐺"), new("Post ve et için yaban öküzü", "🦬", "av", "🦬"), new("Yemek için kuş avı", "🦆", "av", "🦆"), new("Köyü koru: kurt akını", "🐺", "av", "🐺"),
-            new("Post için tilki avı", "🦊", "av", "🦊"), new("Büyük av seferi", "🦬", "av", "🦬,🦌,🐐")),
+            new("Post için tilki avı", "🦊", "av", "🦊"), new("Büyük av seferi", "🦬", "av", "🦬,🦌,🐐"),
+            new("Post için boğa avı", "🦬", "av", "🦬"), new("Köyü koru: gece kurtları", "🐺", "av", "🐺"), new("Yemek için geyik sürüsü", "🦌", "av", "🦌"), new("Kürk için tilki sürüsü", "🦊", "av", "🦊"), new("Bayram ziyafeti için dağ keçisi", "🐐", "av", "🐐"),
+            new("Köyü koru: kurt çetesi", "🐺", "av", "🐺"), new("Yemek için göç kuşları", "🦆", "av", "🦆,🐦"), new("Post için büyük boğa sürüsü", "🦬", "av", "🦬"), new("Büyük av şöleni", "🦬", "av", "🦬,🦌,🐐"), new("Av ustasının sınavı", "🦬", "av", "🦬,🦌,🐺,🦊")),
         ["oduncu"] = Z("oduncu", "agac", "odun", 3,
             new("Yol açmak için çalılık temizliği", "🌳", "kes"), new("Ev yapımı için meşe kes", "🌳", "kes"), new("Yakacak için çam kes", "🌲", "kes"), new("Ateş için kütükleri topla", "🪵", "topla"),
             new("Alet sapı için huş kes", "🌳", "kes"), new("Tutuşturmak için kuru dallar", "🪵", "topla"), new("Mobilya için kayın kes", "🌳", "kes"), new("Kıştan kalan yıkık ağaçlar", "🪵", "topla"),
-            new("Sur direkleri için kalın gövdeler", "🌲", "kes"), new("Kulübe kirişi için dev ağaç", "🌲", "kes", "🌲,🌳")),
+            new("Sur direkleri için kalın gövdeler", "🌲", "kes"), new("Kulübe kirişi için dev ağaç", "🌲", "kes", "🌲,🌳"),
+            new("Yeni kulübe için ağaç kes", "🌳", "kes"), new("Kereste ocağı için çam", "🌲", "kes"), new("Kışlık odun yığını", "🪵", "topla"), new("Sal yapmak için ağaç", "🌳", "kes"), new("Sur kapısı için meşe", "🌳", "kes"),
+            new("Tekne gövdesi için uzun gövdeler", "🌲", "kes"), new("Fırın için kuru odun", "🪵", "topla"), new("Atölye için yıkık ağaçlar", "🪵", "topla"), new("Köprü direkleri için kalın çam", "🌲", "kes"), new("Ormanın bekçisi: dev meşe", "🌳", "kes", "🌳,🌲")),
         ["tasusta"] = Z("tasusta", "tas", "tas", 3,
             new("Ok ucu için çakıl topla", "🪨", "topla"), new("Alet yapmak için küçük kayalar", "🪨", "kes"), new("Temel için büyük kayalar", "⛰️", "kes", "⛰️,🪨"), new("Sur taşı ocağı", "🪨", "kes"),
             new("Öğütme için dere taşları", "🪨", "topla"), new("Harç için kireç taşı", "⛰️", "kes"), new("Yol döşemek için yassı taşlar", "🪨", "topla"), new("Anıt için mermer damarı", "⛰️", "kes"),
-            new("Duvar örmek için taşlar", "🪨", "topla"), new("Köyün anıt taşı", "🗿", "kes", "🗿,⛰️")),
+            new("Duvar örmek için taşlar", "🪨", "topla"), new("Köyün anıt taşı", "🗿", "kes", "🗿,⛰️"),
+            new("Değirmen taşı için yuvarlak kayalar", "🪨", "kes"), new("Su yolu için taş", "🪨", "topla"), new("Kule için kesme taş", "⛰️", "kes"), new("Heykel için kaya", "🗿", "kes"), new("Kuyu duvarı için taş", "🪨", "topla"),
+            new("Köprü ayakları için kaya", "⛰️", "kes"), new("Mezar taşları için yassı taş", "🪨", "topla"), new("Tapınak sütunu için mermer", "⛰️", "kes"), new("Kale temeli için taş", "🪨", "topla"), new("Usta taşçının başyapıtı", "🗿", "kes", "🗿,⛰️")),
         ["insaatci"] = Z("insaatci", "kereste", "odun", 2,
             new("Çatı için dal topla", "🪵", "topla"), new("Duvar için kereste", "🪵", "topla"), new("Bağlamak için halat ve ip", "🧵", "topla", "🧵,🌾"), new("Çit için kazık ve direk", "🪓", "topla", "🪵,🪓"),
             new("Çatı örtüsü için kamış", "🌾", "topla"), new("Sıva için kil topla", "🧱", "topla"), new("Barınak çatısı için dallar", "🪵", "topla"), new("Ev temeli için taş", "🪨", "topla"),
-            new("Tahta için kereste kes", "🪚", "kes", "🪵"), new("Büyük inşaat için malzeme", "🏗️", "topla", "🪵,🧵,🪓,🧱")),
+            new("Tahta için kereste kes", "🪚", "kes", "🪵"), new("Büyük inşaat için malzeme", "🏗️", "topla", "🪵,🧵,🪓,🧱"),
+            new("Kule için taş ve ip", "🧱", "topla", "🧱,🧵"), new("Çatı kirişi için kalas", "🪵", "topla"), new("Ambar kapısı için tahta", "🪚", "kes", "🪵"), new("Duvar sıvası için kil", "🧱", "topla"), new("Çit için uzun kazıklar", "🪓", "topla", "🪵,🪓"),
+            new("Sur onarımı için taş", "🪨", "topla"), new("Köprü için kereste", "🪵", "topla"), new("Kuyu çevresi için taş", "🪨", "topla"), new("Tapınak için kesme taş", "🪨", "topla"), new("Şehir meydanı inşaatı", "🏗️", "topla", "🪵,🧱,🪨,🪓")),
         ["izci"] = Z("izci", "kesif", "kesif", 1,
             new("Barınak için yakın mağaralar", "❓", "kesif"), new("Yeni av alanı: vadi", "❓", "kesif"), new("Ticaret yolu: dağ geçidi", "❓", "kesif"), new("Odun için uzak ormanlar", "❓", "kesif"),
             new("Temiz su: nehir kaynağı", "❓", "kesif"), new("Kayıp avcının patikası", "❓", "kesif"), new("Şifalı otlar için bataklık", "❓", "kesif"), new("Gözcü yeri: yüksek tepe", "❓", "kesif"),
-            new("Terk edilmiş kamp: ganimet", "❓", "kesif"), new("Efsanevi mağara", "❓", "kesif")),
+            new("Terk edilmiş kamp: ganimet", "❓", "kesif"), new("Efsanevi mağara", "❓", "kesif"),
+            new("Düşman izi: orman patikası", "❓", "kesif"), new("Av alanı: uzak vadi", "❓", "kesif"), new("Su kaynağı: gizli pınar", "❓", "kesif"), new("Maden yatağı: dağ yarığı", "❓", "kesif"), new("Ticaret yolu: nehir geçidi", "❓", "kesif"),
+            new("Tehlike: kurt yuvası", "❓", "kesif"), new("Barınak: yamaç mağarası", "❓", "kesif"), new("Yeni yurt: verimli ova", "❓", "kesif"), new("Gözcü hattı: tepe sırası", "❓", "kesif"), new("Kayıp uygarlık: eski kalıntılar", "❓", "kesif")),
         ["elci"] = Z("elci", "haber", "diplomasi", 0.4m,
             new("Yakın köye dostluk mesajı", "📜", "ulastir"), new("Komşu vadiye ticaret teklifi", "📜", "ulastir"), new("Pazar yerine takas haberi", "📜", "ulastir"), new("Uzak boya ittifak teklifi", "📜", "ulastir"),
             new("Dağ kabilesine hediye götür", "📜", "ulastir"), new("Nehir boyuna barış mesajı", "📜", "ulastir"), new("Orman halkına davet", "📜", "ulastir"), new("Kervana güvenli geçiş sözü", "📜", "ulastir"),
-            new("Barış mesajı", "🕊️", "ulastir"), new("Büyük elçilik", "📜", "ulastir")),
+            new("Barış mesajı", "🕊️", "ulastir"), new("Büyük elçilik", "📜", "ulastir"),
+            new("Savaş sonrası barış elçisi", "📜", "ulastir"), new("Ortak av için çağrı", "📜", "ulastir"), new("Kervan yolu için anlaşma", "📜", "ulastir"), new("Düğün davetiyesi", "📜", "ulastir"), new("Sınır anlaşması", "📜", "ulastir"),
+            new("Kıtlık yardımı haberi", "📜", "ulastir"), new("Ortak savunma çağrısı", "📜", "ulastir"), new("Hediye kervanı", "📜", "ulastir"), new("Büyük ittifak teklifi", "📜", "ulastir"), new("Dünya barış zirvesi", "📜", "ulastir")),
         ["ciftci"] = Z("ciftci", "hasat", "yiyecek", 3,
             new("Ekmek için arpa hasadı", "🌾", "topla"), new("Çorba için sebze bahçesi", "🥕", "topla", "🥕,🌽"), new("Un için buğday hasadı", "🌾", "topla"), new("Kuru üzüm için bağ", "🍇", "topla"),
             new("Mısır tarlası", "🌽", "topla"), new("Havuç sökümü", "🥕", "topla"), new("Zeytin toplama", "🫒", "topla"), new("Bal kabağı", "🎃", "topla"),
-            new("Meyve bahçesi", "🍎", "topla", "🍎,🍐"), new("Büyük hasat bayramı", "🌽", "topla", "🌾,🌽,🥕,🍇")),
+            new("Meyve bahçesi", "🍎", "topla", "🍎,🍐"), new("Büyük hasat bayramı", "🌽", "topla", "🌾,🌽,🥕,🍇"),
+            new("Un için çavdar hasadı", "🌾", "topla"), new("Sofra için domates", "🍅", "topla", "🍅,🥕"), new("Yağ için ayçiçeği", "🌻", "topla"), new("Şarap için üzüm hasadı", "🍇", "topla"), new("Hayvan yemi için yonca", "🌿", "topla"),
+            new("Turşu için salatalık", "🥒", "topla"), new("Çorba için soğan", "🧅", "topla"), new("Pekmez için incir", "🍎", "topla", "🍎,🍐"), new("Bahçe pazarı", "🥕", "topla", "🥕,🌽,🍅"), new("Hasat şenliği: büyük sepet", "🌽", "topla", "🌾,🌽,🥕,🍇")),
         ["madenci"] = Z("madenci", "maden", "tas", 4,
             new("Alet için cevher kırıntıları", "⛏️", "topla"), new("Tunç için bakır damarı", "⛏️", "kes"), new("Tunç için kalay damarı", "⛏️", "kes"), new("Derin galeri", "⛏️", "kes"),
             new("Demirhane için kömür", "⛏️", "kes"), new("Kılıç için demir cevheri", "⛏️", "kes"), new("Para basmak için gümüş damarı", "⛏️", "kes"), new("Kristal mağara", "💎", "kes", "💎,⛏️"),
-            new("Eski maden", "⛏️", "topla"), new("Zengin cevher yatağı", "💎", "kes", "💎,⛏️")),
+            new("Eski maden", "⛏️", "topla"), new("Zengin cevher yatağı", "💎", "kes", "💎,⛏️"),
+            new("Kılıç için demir damarı", "⛏️", "kes"), new("Kalay ocağı", "⛏️", "kes"), new("Altın kum", "⛏️", "topla"), new("Derin tünel", "⛏️", "kes"), new("Kristal mağarası", "💎", "kes", "💎,⛏️"),
+            new("Tuz madeni", "⛏️", "kes"), new("Mermer ocağı", "⛏️", "kes"), new("Gümüş cevheri", "💎", "topla"), new("Eski galeri", "⛏️", "kes"), new("Büyük maden seferi", "💎", "kes", "💎,⛏️")),
         ["asker"] = Z("asker", "devriye", "ordu", 1,
             new("Köy devriyesi", "🚩", "kesif"), new("Talim hedefleri", "🎯", "kes"), new("Sınır nöbeti", "🚩", "ulastir"), new("Köyü koru: kurt avı", "🐺", "av"),
             new("Gözcü kulesi", "👁️", "kesif"), new("Silah talimi", "🎯", "kes"), new("Gece devriyesi", "🚩", "kesif"), new("Büyük tatbikat", "🎯", "kes")),
@@ -271,6 +291,30 @@ public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOtur
         return (Sonuc.Ok, new { skor, odulTuru = i.Tur, miktar, basari, sonraki = (string?)null, turTamam = false, yardim = true, kapandi });
     }
 
+    /// <summary>Şefin ortak görevi varsa aynı türdeki başarılı görev ilerlemeyi bir artırır; hedef dolunca kabile ödül alır, süre dolduysa görev kapanır.</summary>
+    async Task OrtakIlerlet(Dunya20.Veri.Oda oda, string tur, DateTimeOffset simdi)
+    {
+        if (oda.OrtakTur is not { } ot || oda.OrtakBitis is not { } bitis) return;
+        if (simdi > bitis) { oda.OrtakTur = null; oda.OrtakBitis = null; oda.OrtakHedef = 0; oda.OrtakIlerleme = 0; return; }
+        if (ot != tur) return;
+        oda.OrtakIlerleme++;
+        if (oda.OrtakIlerleme < oda.OrtakHedef) return;
+        var bonus = oda.OrtakHedef * 2m;
+        switch (ot)
+        {
+            case "yiyecek": oda.Yiyecek += bonus; break;
+            case "odun": oda.Odun += bonus; break;
+            case "tas": oda.Tas += bonus; break;
+            case "ot": oda.Ot += bonus; break;
+            case "kesif": oda.KesifPuani += oda.OrtakHedef; break;
+            case "ordu": oda.OrduGucu += oda.OrtakHedef * 0.5m; break;
+        }
+        oda.Moral = Math.Min(100, oda.Moral + 5);
+        await Bildirimler.OdayaAsync(db, oda.Id, "gorev", $"🎉 Ortak görev tamamlandı! Kabile ödül kazandı: {(ot is "kesif" ? oda.OrtakHedef : bonus)} {KoyKurallari.OrtakAd(ot)}, moral +5.", simdi);
+        db.Kronikler.Add(new Dunya20.Veri.Kronik { OdaId = oda.Id, Metin = $"Ortak görev tamamlandı: {oda.OrtakHedef} {KoyKurallari.OrtakAd(ot)} görevi.", Zaman = simdi });
+        oda.OrtakTur = null; oda.OrtakBitis = null; oda.OrtakHedef = 0; oda.OrtakIlerleme = 0;
+    }
+
     public async Task<(Sonuc, object?)> BitirAsync(Guid kim, Guid jeton, int skor)
     {
         if (!oturumlar.Acik.TryRemove(jeton, out var s) || s.Kim != kim) return (Sonuc.Hatali(400, "Anlık görev oturumu geçersiz ya da süresi dolmuş."), null);
@@ -304,6 +348,7 @@ public sealed class AnlikGorevKurallari(DunyaDb db, TimeProvider saat, AnlikOtur
             o.AnlikAdim++;                                                         // sıradaki (farklı) görev açılır
             o.YilGorev++;                                                           // çağ koşullarındaki "görev katılımı" ve "üretim" anlık görevlerle de dolar
             if (g.OdulTuru is "yiyecek" or "odun" or "tas" or "ot") oda.YilUretimi += miktar;
+            await OrtakIlerlet(oda, g.OdulTuru, simdi);
         }                                                  // başarılı: sıradaki (farklı) görev açılır; başarısızsa aynı görev tekrarlanır
         await db.SaveChangesAsync();
         await tx.CommitAsync();

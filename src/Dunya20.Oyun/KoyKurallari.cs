@@ -485,6 +485,45 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
         return Sonuc.Ok;
     }
 
+    // ---------- şefin ortak görevi ----------
+    /// <summary>Ortak görev türleri: aynı türde ödül veren anlık görevler ilerlemeyi doldurur.</summary>
+    public static readonly string[] OrtakTurler = ["yiyecek", "odun", "tas", "ot", "kesif", "ordu"];
+    public const int OrtakSureSaat = 48;
+
+    /// <summary>Şef kabileye ortak görev verir: herkesin tamamladığı anlık görevler hedefe sayılır; dolunca kabile ödül alır.</summary>
+    public async Task<Sonuc> OrtakGoreviVerAsync(Guid kim, string? tur, int hedef)
+    {
+        if (tur is null || !OrtakTurler.Contains(tur)) return Sonuc.Hatali(400, "Geçersiz ortak görev türü.");
+        if (hedef is < 5 or > 200) return Sonuc.Hatali(400, "Hedef 5 ile 200 görev arasında olmalı.");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var (hata, oda) = await Sef(kim);
+        if (hata is not null) return hata;
+        var simdi = saat.GetUtcNow();
+        if (oda!.OrtakTur is not null && oda.OrtakBitis > simdi) return Sonuc.Hatali(409, "Zaten süren bir ortak görev var; bitmesini bekle ya da iptal et.");
+        oda.OrtakTur = tur; oda.OrtakHedef = hedef; oda.OrtakIlerleme = 0; oda.OrtakBitis = simdi.AddHours(OrtakSureSaat);
+        var ad = OrtakAd(tur);
+        Yaz(oda.Id, $"Şef ortak görev verdi: {hedef} {ad} görevi ({OrtakSureSaat} saat içinde).");
+        await Bildirimler.OdayaAsync(db, oda.Id, "gorev", $"📣 Şef ortak görev verdi: {OrtakSureSaat} saat içinde birlikte {hedef} {ad} görevi tamamlayın!", simdi, kim);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    public async Task<Sonuc> OrtakGoreviIptalAsync(Guid kim)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var (hata, oda) = await Sef(kim);
+        if (hata is not null) return hata;
+        if (oda!.OrtakTur is null) return Sonuc.Hatali(409, "Süren bir ortak görev yok.");
+        oda.OrtakTur = null; oda.OrtakBitis = null; oda.OrtakHedef = 0; oda.OrtakIlerleme = 0;
+        Yaz(oda.Id, "Şef ortak görevi iptal etti.");
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Sonuc.Ok;
+    }
+
+    public static string OrtakAd(string tur) => tur switch { "yiyecek" => "yiyecek", "odun" => "odun", "tas" => "taş", "ot" => "şifalı ot", "kesif" => "keşif", "ordu" => "ordu", _ => tur };
+
     // ---------- köy görünümü ----------
     public async Task<object?> KoyAsync(Guid kim)
     {
@@ -520,7 +559,7 @@ public sealed class KoyKurallari(DunyaDb db, TimeProvider saat, IRastgele zar, B
                 yil = oda.Yil, sezon = oda.Sezon, yilBitis = oda.YilBaslangic + YilSuresi, cag = oda.Cag, gelisim = oda.GelisimPuani, gelisimHedef = SonrakiCag(oda)?.Esik ?? oda.GelisimPuani, cagAdi = Caglar.First(c => c.Kod == oda.Cag).Ad, hazine = oda.Hazine,
                 yiyecek = oda.Yiyecek, odun = oda.Odun, tas = oda.Tas, ot = oda.Ot, kesifPuani = oda.KesifPuani,
                 barinak = oda.Barinak, halk = uyeler.Count, moral = oda.Moral, suru = oda.Suru, ipucu = oda.Ipucu,
-                orduGucu = oda.OrduGucu, asker = oda.Asker, silah = oda.Silah, belge = oda.Belge, olaylar = OlayTablosu.Where(x => OlayVar(oda, x.Kod)).Select(x => x.Kod).ToArray(), mevsim = Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi), mevsimAd = Mevsimler.Ad(Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi)), mevsimSimge = Mevsimler.Simge(Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi)), mevsimIpucu = Mevsimler.Ipucu(Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi)), diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
+                orduGucu = oda.OrduGucu, asker = oda.Asker, silah = oda.Silah, belge = oda.Belge, ortak = oda.OrtakTur is { } ortakTuru && oda.OrtakBitis > saat.GetUtcNow() ? (object)new { tur = ortakTuru, ad = OrtakAd(ortakTuru), hedef = oda.OrtakHedef, ilerleme = oda.OrtakIlerleme, bitis = oda.OrtakBitis } : null, olaylar = OlayTablosu.Where(x => OlayVar(oda, x.Kod)).Select(x => x.Kod).ToArray(), mevsim = Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi), mevsimAd = Mevsimler.Ad(Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi)), mevsimSimge = Mevsimler.Simge(Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi)), mevsimIpucu = Mevsimler.Ipucu(Mevsimler.Bul(oda.YilBaslangic, simdi, YilSuresi)), diplomasi = oda.DiplomasiPuani, toplantiHazir = oda.SonToplanti is null || simdi - oda.SonToplanti >= ToplantiBekleme, toplantiBitis = oda.SonToplanti + ToplantiBekleme, ekipEmriHazir = oda.SonEkipEmri is null || simdi - oda.SonEkipEmri >= EkipEmriBekleme, ekipEmriBitis = oda.SonEkipEmri + EkipEmriBekleme, askerSayisi = uyeler.Count(u => u.Meslek == "asker"),
                 yukseltHedefi = oda.YukseltHedefi, benSef = oda.SefId == kim, kesifler = oda.Kesifler,
             },
             secim = await secim.DurumAsync(odaId, kim),

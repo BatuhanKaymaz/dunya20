@@ -312,3 +312,10 @@ button,a,select,input,summary{touch-action:manipulation}
 .saha-okmod{position:absolute;left:50%;bottom:18px;transform:translateX(calc(-50% + 120px));pointer-events:auto}
 .saha-okmod.acik{background:linear-gradient(135deg,var(--och),var(--och2));color:#1c1206}
 @media(max-width:700px){.saha-okmod{bottom:84px;transform:translateX(calc(-50% + 100px))}}
+
+.saha-alt{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:min(640px,calc(100vw - 24px));pointer-events:auto}
+.saha-alt .saha-vazgec,.saha-alt .saha-bitir,.saha-alt .saha-okmod{position:static;transform:none}
+@media(max-width:700px){.saha-alt{bottom:84px}}
+
+.ortak-gorev{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--och);border-radius:calc(var(--yar) - 2px);background:rgba(0,0,0,.2)}
+.ortak-gorev .cubuk{height:10px}

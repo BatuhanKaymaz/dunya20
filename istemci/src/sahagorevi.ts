@@ -69,7 +69,11 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
       "🐄": [{ model: "q_cow", boy: 6, simge: "🐄" }], "🫏": [{ model: "q_donkey", boy: 5.5, simge: "🫏" }], "🐟": [{ simge: "🐟", boy: 2.4 }],
     };
     const korunma = /koru/i.test(g.ad), amac = /post/i.test(g.ad) ? "🧥 Post için" : korunma ? "🛡 Köyü korumak için" : "🍖 Yemek için";
-    const avHavuzu: Av[] = (g.simgeler ? g.simgeler.split(",") : [g.simge]).flatMap((e2) => TABLO[e2] ?? [{ simge: e2, boy: 4 }]);
+    const HEPSI: Record<string, string[]> = { yemek: ["🦌", "🦬", "🐐", "🦆", "🐄"], post: ["🐺", "🦊", "🦬", "🦌"], koru: ["🐺"] };
+    const amacKodu = /post/i.test(g.ad) ? "post" : korunma ? "koru" : "yemek";
+    // yemek için geyik, boğa, dağ keçisi, kuşlar; post için kurt, tilki, boğa, geyik; korunmada kurtlar. Yalnız gerçek modeli olan hayvanlar çıkar.
+    const avHavuzu: Av[] = HEPSI[amacKodu]!.flatMap((e2) => TABLO[e2] ?? []).filter((a) => !!a.model);
+    if (!avHavuzu.length) avHavuzu.push(...TABLO["🦌"]!);
     const hayvan3d = async (n: Hedef, a: Av) => {
       try {
         const k = await hayvanYukle(a.model!), obj = iskeletKopyala(k.scene);
@@ -109,7 +113,7 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
     if (g.mod === "kesif") for (let i = 0; i < hedefSayi; i++) { const [x, z] = yeri(0.35); hedefEkle("❓", x, z, 5.5); }
     if (g.mod === "ulastir") {
       bayrak = hedefEkle("🚩", merkez.x + 20, merkez.z - 14, 6);
-      for (let i = 0; i < 3; i++) { const [x, z] = yeri(0.3, 0.8); hedefEkle("🐺", x, z, 4.5, { vx: rast(-6, 6), vz: rast(-6, 6) }); }
+      for (let i = 0; i < 3; i++) { const [x, z] = yeri(0.3, 0.8); const kurt = hedefEkle("🐺", x, z, 4.5, { vx: rast(-6, 6), vz: rast(-6, 6) }); void hayvan3d(kurt, TABLO["🐺"]![0]!); }
     }
 
     // arayüz
@@ -120,22 +124,26 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
     const ok = h("div", { sinif: "saha-ok" }, h("span", { sinif: "saha-ok-isaret" }, "➤"), h("small", null, "")); ok.hidden = true;
     const bitirDugme = h("button", { sinif: "kucuk saha-bitir", onclick: () => bitir() }, "✅ Şimdi bitir (ödülü al)"); bitirDugme.hidden = true;
     let okModu = false;
-    const okDugme = h("button", { sinif: "kucuk ikincil saha-okmod", onclick: () => { okModu = !okModu; okDugme.classList.toggle("acik", okModu); okDugme.textContent = okModu ? "🏹 Ok modu açık: dokun ve at" : "🏹 Ok modu"; } }, "🏹 Ok modu"); okDugme.hidden = g.mod !== "av";
-    const arayuz = h("div", { sinif: "saha-katman" }, kart, vazgec, bitirDugme, okDugme, ok); koy.kok.append(arayuz);
+    const okDugme = h("button", { sinif: "kucuk ikincil saha-okmod", onclick: () => { okModu = !okModu; okDugme.classList.toggle("acik", okModu); okDugme.textContent = okModu ? "🏹 Ok modu açık (kapat)" : "🏹 Ok modu"; } }, "🏹 Ok modu"); okDugme.hidden = g.mod !== "av";
+    const alt = h("div", { sinif: "saha-alt" }, vazgec, okDugme, bitirDugme);
+    const arayuz = h("div", { sinif: "saha-katman" }, kart, alt, ok); koy.kok.append(arayuz);
 
     // kontrol: fareyle/dokunarak yürü; WASD/ok tuşları kameraya göre yürütür
     /** Ok atışı: sağ tık (telefonda ok modu) ile tıklanan noktaya ok gider; yoluna çıkan hayvan vurulur. */
+    const MENZIL = 42, OK_HIZ = 60;                                              // oklar sonsuza gitmez: en çok ~42 birim
+    const menzilHalka = new THREE.Mesh(new THREE.RingGeometry(MENZIL - 0.35, MENZIL, 64), new THREE.MeshBasicMaterial({ color: 0xffb547, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+    menzilHalka.rotation.x = -Math.PI / 2; menzilHalka.position.y = 0.15; menzilHalka.visible = false; kok.add(menzilHalka);
     const oklar: { m: THREE.Group; yon: THREE.Vector3; omur: number }[] = [];
     let atisBekle = 0, atisAnim = 0;
     const okAt = (p: THREE.Vector3) => {
-      if (bitti || g.mod !== "av" || atisBekle > 0) return;
+      if (bitti || g.mod !== "av" || !okModu || atisBekle > 0) return;   // ok yalnız ok modu açıkken atılır
       const yon = new THREE.Vector3(p.x - o.x, 0, p.z - o.z); if (yon.lengthSq() < 1) return; yon.normalize();
       const m = new THREE.Group();
       const saft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x8a6a3a })); saft.rotation.x = Math.PI / 2;
       const uc = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0xc8ccd6, metalness: 0.6, roughness: 0.4 })); uc.rotation.x = Math.PI / 2; uc.position.z = 1.35;
       const tuy = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.5), new THREE.MeshStandardMaterial({ color: 0xc0362c })); tuy.position.z = -1; m.add(saft, uc, tuy);
       m.position.set(o.x + yon.x * 1.5, 3.4, o.z + yon.z * 1.5); m.rotation.y = Math.atan2(yon.x, yon.z); kok.add(m);
-      oklar.push({ m, yon, omur: 1.3 }); atisBekle = 0.55; atisAnim = 0.5; bakis = Math.atan2(yon.x, yon.z); yuruyor = false; yol = []; isaret.visible = false;
+      oklar.push({ m, yon, omur: MENZIL / OK_HIZ }); atisBekle = 0.55; atisAnim = 0.5; bakis = Math.atan2(yon.x, yon.z); yuruyor = false; yol = []; isaret.visible = false;
     };
     koy.sagTik = okAt;
     koy.zeminTikla = (p) => {
@@ -186,6 +194,8 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
       const kesilen = g.mod === "kes" && !hareketli ? hedefler.find((n) => !n.dusuyor && Math.hypot(n.x - o.x, n.z - o.z) < 6.5) : undefined, yakinKes = !!kesilen;
       if (kesilen) bakis = Math.atan2(kesilen.x - o.x, kesilen.z - o.z);
       atisBekle = Math.max(0, atisBekle - dt); atisAnim = Math.max(0, atisAnim - dt);
+      const yayAcik = g.mod === "av" && (okModu || atisAnim > 0); (insan as { yayGoster?: (b: boolean) => void }).yayGoster?.(yayAcik);
+      menzilHalka.visible = g.mod === "av" && okModu; menzilHalka.position.set(o.x, 0.15, o.z);
       const mod: Mod = atisAnim > 0 ? "calis" : hareketli ? "yuru" : yakinKes || (g.mod === "topla" && false) ? "calis" : "bekle";
       insan.guncelle(t, mod, 1.4);
       koy.takip = o;
@@ -206,7 +216,7 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
       }
       if (isaret.visible) { isaret.scale.setScalar(Math.max(0.7, isaret.scale.x - dt * 2)); }
       for (const ok2 of [...oklar]) {
-        ok2.m.position.addScaledVector(ok2.yon, 60 * dt); ok2.omur -= dt;
+        ok2.m.position.addScaledVector(ok2.yon, OK_HIZ * dt); ok2.omur -= dt;
         const vurulan = bitti ? undefined : hedefler.find((n) => g.mod === "av" && Math.hypot(n.x - ok2.m.position.x, n.z - ok2.m.position.z) < 2.4);
         if (vurulan) { sil(vurulan); puanla(); yeniHayvan(Math.floor(rast(0, 9))); ok2.omur = 0; }
         if (ok2.omur <= 0) { kok.remove(ok2.m); oklar.splice(oklar.indexOf(ok2), 1); }
@@ -240,6 +250,8 @@ export function sahaGorevi(koy: Koy3D, g: AnlikGorev, ad: string, meslek: string
           if (!n.acildi && m < 3.5) { n.acildi = true; n.sprite.material.map = simgeDokusu(Math.random() < 0.6 ? "💎" : "🕳️"); n.sprite.material.needsUpdate = true; puanla(); if (hedefler.filter((x2) => !x2.acildi).length < 3) { const [x2, z2] = yeri(0.5, 1); hedefEkle("❓", x2, z2, 5.5); } }
         } else if (g.mod === "ulastir") {
           if (n === bayrak) { if (m < 3.5) { puanla(); const [x, z] = yeri(0.5, 0.95); n.x = merkez.x + (n.x > merkez.x ? -20 : 20) + rast(-3, 3); n.z = merkez.z + rast(-16, 16); void x; void z; n.obj.position.set(n.x, 0, n.z); } continue; }
+          if (n.aks && n.durum !== 1) { n.aks.forEach((a2, i2) => a2.setEffectiveWeight(i2 === 1 ? 1 : 0)); n.durum = 1; }
+          if (n.model) n.model.rotation.y = Math.atan2(n.vx, n.vz);
           n.x += n.vx * dt; n.z += n.vz * dt; { const bx = n.x - merkez.x, bz = n.z - merkez.z, rr = Math.hypot(bx, bz); if (rr > ZR) { n.vx = -n.vx; n.vz = -n.vz; n.x = merkez.x + (bx * ZR) / rr; n.z = merkez.z + (bz * ZR) / rr; } }
           n.obj.position.set(n.x, 0, n.z);
           if (m < 2.8) { vurus++; o.copy(kapi).multiplyScalar(1.15); yol = []; yuruyor = false; isaret.visible = false; }

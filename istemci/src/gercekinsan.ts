@@ -54,6 +54,7 @@ export class GercekInsan {
   private suan: Klip | null = null;
   private sonT = 0;
   private parcalar: [THREE.Object3D, string][] = [];
+  private yay: THREE.Group | null = null; private elAlet: THREE.Object3D | null = null; private solEl: THREE.Object3D | null = null; private elOlcek = 1;
 
   constructor(ad: string, meslek: string, cag: string, seviye = 1) {
     this.meslek = meslek;
@@ -91,6 +92,7 @@ export class GercekInsan {
       const ws = new THREE.Vector3(); el.getWorldScale(ws);
       const al = alet(meslek, e > 1); al.scale.setScalar(1.6 / ws.x); al.rotation.z = -Math.PI / 2; el.add(al);   // aletler ekranda seçilsin diye biraz büyük
       const sol = m.getObjectByName("mixamorigLeftHand");
+      this.elAlet = al; this.solEl = sol ?? null; this.elOlcek = 1 / ws.x;
       if ((meslek === "asker" || meslek === "komutan") && sol) {                                   // asker ve komutan sol elinde kalkan taşır
         const k = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 22), kumas(e === 1 ? 0x6b4a2a : e === 4 ? 0x77736a : 0x8a2c25, 0.7));
         const bos = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0xc8ccd6, 0.4, 0.6)); bos.position.y = 0.04; k.add(bos);
@@ -129,6 +131,19 @@ export class GercekInsan {
       ekle(hamur(0.2, 0.19, 0.44, kumas(0x2a2a30), 1.28, 0.7, 0), "Spine2");                          // yelek (gövdeyi saran)
     }
     void h;
+  }
+
+  /** Ok modunda elde yay görünür (sağ eldeki alet gizlenir); kapanınca alet geri gelir. */
+  yayGoster(ac: boolean) {
+    if (!this.solEl) return;
+    if (ac && !this.yay) {
+      const g = new THREE.Group(), ahsap = mat(0x6b4a2a, 0.8), ip = mat(0xe8dcc0, 0.9);
+      const gov = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.05, 6, 24, Math.PI), ahsap); gov.rotation.z = -Math.PI / 2; gov.castShadow = true;
+      const kiris = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.8, 4), ip);
+      g.add(gov, kiris); g.scale.setScalar(this.elOlcek * 0.85); g.rotation.z = -Math.PI / 2; this.solEl.add(g); this.yay = g;
+    }
+    if (this.yay) this.yay.visible = ac;
+    if (this.elAlet) this.elAlet.visible = !ac;
   }
 
   private baslat() { this.oynat("bekle", 0.7, 0); }

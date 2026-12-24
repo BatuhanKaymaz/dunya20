@@ -475,6 +475,18 @@ namespace Dunya20.Veri.Migrations
                     b.Property<int>("Belge")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("OrtakBitis")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OrtakHedef")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OrtakIlerleme")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OrtakTur")
+                        .HasColumnType("text");
+
                     b.Property<decimal>("Silah")
                         .HasColumnType("numeric");
 

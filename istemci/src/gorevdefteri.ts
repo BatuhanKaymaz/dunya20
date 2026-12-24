@@ -1,7 +1,7 @@
 import { gonder } from "./api";
 import type { AnlikGorev } from "./alanoyunu";
 import { h } from "./h";
-import { cagHedefiKutusu, odulYaz, type Koy } from "./gorevler";
+import { cagHedefiKutusu, odulYaz, ortakGorevKutusu, type Koy } from "./gorevler";
 
 /** Büyük görev penceresi (MMO görev defteri gibi): solda kategoriler, sağda ayrıntı. Panelde yalnızca bina, elçilik ve özel süreli görevler kalır; gerisi burada. */
 export type DefterIslev = {
@@ -70,6 +70,7 @@ export function gorevDefteri(k: Koy, hata: HTMLElement, i: DefterIslev, kapat: (
     k.olasiliklar.length ? h("div", null, h("h4", null, "Yaklaşan tehlikeler"), h("ul", { sinif: "liste" }, ...k.olasiliklar.map((o) => h("li", null, h("span", { sinif: "kim" }, `${o.yil}. yıl · ${o.ad}`), h("small", { sinif: "not" }, `ihtimal %${o.olasilik}`))))) : null);
 
   const kategoriler: { id: string; simge: string; ad: string; sayi?: number; goster: () => HTMLElement }[] = [
+    ...(k.oda.ortak ? [{ id: "ortak", simge: "📣", ad: "Ortak görev", sayi: 1, goster: () => bolum("📣 Şefin ortak görevi", ortakGorevKutusu(k)) }] : []),
     { id: "anlik", simge: "⚡", ad: "Anlık görevler", sayi: al ? 1 : 0, goster: anlikSayfa },
     { id: "sureli", simge: "⏳", ad: "Süreli görevler", sayi: k.gorevler.filter((g) => !g.kilit).length, goster: sureliSayfa },
     { id: "yardim", simge: "🙋", ad: "Yardımlaşma", sayi: istekler.length, goster: yardimSayfa },

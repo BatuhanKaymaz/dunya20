@@ -6,7 +6,7 @@ export type Gorev = { kod: string; ad: string; saat: number; odul: string; mikta
 export type Takas = { id: number; oda: number; ad: string; verTur: string; verMiktar: number; isteTur: string; isteMiktar: number };
 export type Acik = { kod: string; ad: string; bitis: string; hazir: boolean; bonus: number; miniOynandi: boolean; sefVerdi: boolean } | null;
 export type Koy = {
-  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; hazine: number; cagAdi: string; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; asker: number; silah: number; belge: number; olaylar: string[]; mevsim: string; mevsimAd: string; mevsimSimge: string; mevsimIpucu: string; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null; ekipEmriHazir: boolean; ekipEmriBitis: string | null; yilBitis: string | null };
+  oda: { yil: number; cag: string; gelisim: number; gelisimHedef: number; yiyecek: number; odun: number; tas: number; ot: number; kesifPuani: number; barinak: number; hazine: number; cagAdi: string; halk: number; moral: number; suru: number; ipucu: string | null; yukseltHedefi: string | null; benSef: boolean; kesifler: string[]; orduGucu: number; askerSayisi: number; asker: number; silah: number; belge: number; olaylar: string[]; ortak?: { tur: string; ad: string; hedef: number; ilerleme: number; bitis: string } | null; mevsim: string; mevsimAd: string; mevsimSimge: string; mevsimIpucu: string; diplomasi: number; toplantiHazir: boolean; toplantiBitis: string | null; ekipEmriHazir: boolean; ekipEmriBitis: string | null; yilBitis: string | null };
   binalar: { tur: string; ad: string; seviye: number; maks: number }[];
   ekipSecenekleri: { meslek: string; kisi: number; gorevler: { kod: string; ad: string; saat: number; seviye: number; odul: string; miktar: number; bedel: string | null; bedelMiktar: number; aciklama: string; kilit: string | null }[] }[];
   ben: { meslek: string; durum: string; ustalik: { puan: number; seviye: number; sonraki: number | null; onceki: number; unvan: string; minioyun: string | null } };
@@ -67,11 +67,20 @@ export function cagHedefiKutusu(k: Koy, acikBaslat = true): HTMLElement | null {
     h("p", { sinif: "not" }, "Koşulların hepsi sağlandığı anda çağ kendiliğinden atlanır; belirli bir gün ya da saat yoktur."));
 }
 
+/** Şefin ortak görevi: herkesin aynı türdeki anlık görevleri ortak çubuğu doldurur. */
+export function ortakGorevKutusu(k: Koy): HTMLElement | null {
+  const o = k.oda.ortak; if (!o) return null;
+  const fark = new Date(k.sunucuSaati).getTime() - Date.now(), yuzde = Math.min(100, Math.round((o.ilerleme / o.hedef) * 100));
+  return h("div", { sinif: "ortak-gorev" }, h("b", null, `📣 Şefin ortak görevi: ${o.hedef} ${o.ad} görevi`),
+    h("div", { sinif: "cubuk" }, h("i", { style: `width:${yuzde}%` })),
+    h("small", { sinif: "not" }, `${o.ilerleme} / ${o.hedef} tamamlandı · kalan: `, h("b", { "data-bitis": o.bitis, "data-fark": String(fark) }, ""), " · aynı türde ödül veren anlık görevler sayılır; dolunca kabile ödül alır."));
+}
+
 export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<void>, ekipAc?: () => void, miniAc?: (tur: string) => void, anlikAc?: (g: AnlikGorev) => void, yardimAc?: (id: number) => void, sizmaAc?: (odaId: number) => void, defterAc?: () => void): HTMLElement {
   const fark = new Date(k.sunucuSaati).getTime() - Date.now();          // sunucu saati ile bu cihazın farkı
   const git = (yol: string, govde?: unknown) => async () => { const r = await gonder(yol, govde); hata.textContent = r.ok ? "" : r.veri?.hata ?? "Yapılamadı."; await yenile(); };
   if (k.oda.benSef) {
-    return h("section", { sinif: "panel" }, h("h2", null, "Şefin işi: diplomasi"), cagHedefiKutusu(k),
+    return h("section", { sinif: "panel" }, h("h2", null, "Şefin işi: diplomasi"), ortakGorevKutusu(k), cagHedefiKutusu(k),
       h("p", { sinif: "not" }, "Şefin görev çubuğu yoktur. Diplomasi puanı iki yoldan kendiliğinden işlenir:"),
       h("ul", { sinif: "liste" }, h("li", null, "🗳 Bina oylaması açmak: danışma kurulu sayılır (+2)"), h("li", null, "🕊 Müzakere toplantısı yapmak (+6, 7 saatte bir)")),
       h("p", { sinif: "bilgi" }, `Diplomasi puanı: ${Math.floor(k.oda.diplomasi)}`),
@@ -133,7 +142,7 @@ export function gorevPaneli(k: Koy, hata: HTMLElement, yenile: () => Promise<voi
   return h("section", { sinif: "panel gorev-sade" }, h("h2", null, "Görevler"), durum,
     ...k.cagrilar.map((c) => h("div", { sinif: "cagri", role: "status" }, "⚡ " + c.mesaj)),
     defterAc ? h("button", { sinif: "defter-ac", onclick: defterAc }, "📜 Görev defterini aç (tüm görevler)") : null,
-    acik ? ust : null, anlikKutu, gizli, yardim, ustalik, sureli, cagHedefiKutusu(k, false), bilgi);
+    ortakGorevKutusu(k), acik ? ust : null, anlikKutu, gizli, yardim, ustalik, sureli, cagHedefiKutusu(k, false), bilgi);
 }
 
 /** Geri sayımlar her saniye yalnızca metni günceller; ekran yeniden çizilmez. */

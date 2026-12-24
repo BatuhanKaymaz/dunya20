@@ -178,6 +178,11 @@ public class Oda
     public decimal Silah { get; set; }
     /// <summary>Casusların ele geçirdiği belgeler: şef bunları barınak, keşif, gelişim ya da ordu için harcar.</summary>
     public int Belge { get; set; }
+    /// <summary>Şefin verdiği ortak görev: hangi türden (yiyecek, odun...) kaç görev tamamlanacak, ne kadarı yapıldı, ne zaman biter. Görev yoksa tür boştur.</summary>
+    public string? OrtakTur { get; set; }
+    public int OrtakHedef { get; set; }
+    public int OrtakIlerleme { get; set; }
+    public DateTimeOffset? OrtakBitis { get; set; }
     public string DavetKodu { get; set; } = "";
     public DateTimeOffset Olusturma { get; set; } = DateTimeOffset.UtcNow;
     public List<Oyuncu> Oyuncular { get; set; } = [];
