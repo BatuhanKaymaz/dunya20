@@ -8,6 +8,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { clone as iskeletKopyala } from "three/addons/utils/SkeletonUtils.js";
 import { Halk, type Uye } from "./halk";
 
 export type BinaD = { tur: string; ad: string; seviye: number; maks: number };
@@ -23,7 +24,7 @@ const ARSA: Record<string, [number, number]> = Object.fromEntries(Object.entries
 /** Köyün büyüme çarpanı: halk, çağ ve bina seviyeleri arttıkça zemin, sur, doğa halkası, evler ve arsalar genişler (küçük köy 1.0'dır, en çok 2.0). */
 export function genislik(d: KoyDurum): number {
   const era = Number(d.cag.replace("cag", "")) || 1, bina = d.binalar.reduce((t, b) => t + b.seviye, 0);
-  return Math.round((1 + Math.min(1, Math.max(0, d.halk - 6) * 0.03 + (era - 1) * 0.04 + bina * 0.008)) * 100) / 100;
+  return Math.round((1.2 + Math.min(1, Math.max(0, d.halk - 6) * 0.03 + (era - 1) * 0.04 + bina * 0.008)) * 100) / 100;
 }
 const MESLEK_RENK: Record<string, number> = { avci: 0xb5542e, toplayici: 0x6fae4a, oduncu: 0x8a5a33, insaatci: 0xd6a23a, sifaci: 0x58b0a0, tasusta: 0x8a90a3, izci: 0x9a63c9 };
 
@@ -377,7 +378,44 @@ function dokuUygula(m: THREE.MeshStandardMaterial, ad: string, tekrar: number, r
   m.normalMap = dokuAl(ad, false, tekrar); m.normalScale.set(0.8, 0.8);
 }
 
+/** Otlayan hayvanlar (Fox: CC0 model, CC-BY animasyon; Horse: three.js örneği): köyün dışındaki çayırda dolaşırlar. */
+type Hayvan = { obj: THREE.Object3D; mixer: THREE.AnimationMixer; hedef: THREE.Vector2; hiz: number; bekle: number; yaricap: number };
+const hayvanOnbellek = new Map<string, Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>>();
+function hayvanYukle(ad: string) {
+  let p = hayvanOnbellek.get(ad);
+  if (!p) { p = yukleyici.loadAsync(`/modeller/hayvan/${ad}.glb`); hayvanOnbellek.set(ad, p); }
+  return p;
+}
+
 export class Koy3D {
+  private hayvanlar: Hayvan[] = [];
+  private async hayvanEkle(g: THREE.Group, ad: string, uzunluk: number, adet: number, rnd: () => number, f: number, klip: string, hizli: number) {
+    const kaynak = await hayvanYukle(ad);
+    for (let i = 0; i < adet; i++) {
+      const obj = iskeletKopyala(kaynak.scene);
+      obj.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      const kutu = new THREE.Box3().setFromObject(obj), boy = Math.max(kutu.max.x - kutu.min.x, kutu.max.z - kutu.min.z, 0.001);
+      const sar = new THREE.Group(); obj.scale.setScalar(uzunluk / boy); sar.add(obj);
+      const a = rnd() * Math.PI * 2, r = (46 + rnd() * 50) * f; sar.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.add(sar);
+      const mixer = new THREE.AnimationMixer(obj), klipler = kaynak.animations, c = klipler.find((k) => k.name === klip) ?? klipler[0];
+      if (c) { const e = mixer.clipAction(c); e.timeScale = hizli; e.time = rnd() * c.duration; e.play(); }
+      this.hayvanlar.push({ obj: sar, mixer, hedef: new THREE.Vector2(sar.position.x, sar.position.z), hiz: 1.4 + rnd(), bekle: rnd() * 4, yaricap: r });
+    }
+  }
+  private hayvanGuncelle(dt: number) {
+    for (const h of this.hayvanlar) {
+      h.mixer.update(dt);
+      const p = h.obj.position, dx = h.hedef.x - p.x, dz = h.hedef.y - p.z, d = Math.hypot(dx, dz);
+      if (d < 0.6) {
+        h.bekle -= dt;
+        if (h.bekle <= 0) { const a = Math.atan2(p.z, p.x) + (Math.random() - 0.5) * 0.9, r = h.yaricap + (Math.random() - 0.5) * 14; h.hedef.set(Math.cos(a) * r, Math.sin(a) * r); h.bekle = 2 + Math.random() * 6; }
+      } else {
+        p.x += (dx / d) * h.hiz * dt; p.z += (dz / d) * h.hiz * dt;
+        let fark = Math.atan2(dx, dz) - h.obj.rotation.y; fark = Math.atan2(Math.sin(fark), Math.cos(fark)); h.obj.rotation.y += fark * Math.min(1, dt * 4);
+      }
+    }
+  }
+
   readonly kok = document.createElement("div");
   private sahne = new THREE.Scene();
   private kamera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
@@ -498,7 +536,7 @@ export class Koy3D {
     if (document.hidden || !this.kok.clientWidth) return;
     const dt = Math.min(0.1, t - this.sonT || 0.016); this.sonT = t;
     this.kontrol.update();
-    this.halk.adim(dt, t);
+    this.halk.adim(dt, t); this.hayvanGuncelle(dt);
     if (this.kar.visible) {                                                           // kar taneleri yavaşça düşer
       const a = this.kar.geometry.getAttribute("position") as THREE.BufferAttribute;
       for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * (4 + (i % 5)); if (y < 0) y += 60; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(t + i) * dt * 0.8); }
@@ -558,6 +596,7 @@ export class Koy3D {
 
   private kur(g: THREE.Group, d: KoyDurum, etiketler: CSS2DObject[], hitler: THREE.Object3D[]) {
     const era = Number(d.cag.replace("cag", "")) || 1, k = era >= 2, rnd = tohum(7), f = this.f;
+    this.hayvanlar = [];
     evCag = era;
     const GOKYUZU = [0x141a3c, 0x8cc8ee, 0xf0c890, 0xa9bcd0, 0x9fd4f0, 0xb4c6d6, 0xa8a49a, 0x8fd0f5], ZEMIN = [0x6a7448, 0x6c9a40, 0x8a9a45, 0x667a48, 0x6fa046, 0x5f8a42, 0x5a6a50, 0x5aa04a];
     const gok0 = era === 1 ? 0x86b6de : GOKYUZU[era - 1] ?? GOKYUZU[1]!, yer0 = ZEMIN[era - 1] ?? ZEMIN[1]!;   // ilk çağ da gündüz gökyüzüyle kurulur; gece/gündüz gerçek saatle ayarlanır
@@ -598,9 +637,14 @@ export class Koy3D {
 
     // doğa: ağaçlar, kayalar, çalılar (köyün dışı)
     const agac = [C("ortak_mese"), C("ortak_cam"), C("ortak_cam")];
-    for (let i = 0; i < Math.round(90 * f); i++) { const a = rnd() * Math.PI * 2, r = (40 + rnd() * 50) * f; this.ekle(g, { m: agac[Math.floor(rnd() * agac.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.9 + rnd() * 0.9 }); }
-    for (let i = 0; i < Math.round(36 * f); i++) { const a = rnd() * Math.PI * 2, r = (31 + rnd() * 50) * f; this.ekle(g, { m: C("ortak_kaya"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.5 + rnd() * 0.8 }); }
-    for (let i = 0; i < Math.round(30 * f); i++) { const a = rnd() * Math.PI * 2, r = (30 + rnd() * 26) * f, cali = rnd() < 0.4; this.ekle(g, { m: C(cali ? "ortak_cali" : "ortak_cimen"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: cali ? 0.8 + rnd() * 0.6 : 1.8 + rnd() }); }
+    for (let i = 0; i < Math.round(170 * f); i++) { const a = rnd() * Math.PI * 2, r = (44 + rnd() * 70) * f; this.ekle(g, { m: agac[Math.floor(rnd() * agac.length)]!, x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.9 + rnd() * 0.9 }); }
+    for (let i = 0; i < Math.round(50 * f); i++) { const a = rnd() * Math.PI * 2, r = (36 + rnd() * 60) * f; this.ekle(g, { m: C("ortak_kaya"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 0.5 + rnd() * 0.8 }); }
+    for (let i = 0; i < Math.round(130 * f); i++) { const a = rnd() * Math.PI * 2, r = (32 + rnd() * 70) * f, cali = rnd() < 0.4; this.ekle(g, { m: C(cali ? "ortak_cali" : "ortak_cimen"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: cali ? 0.8 + rnd() * 0.6 : 1.8 + rnd() }); }
+
+    // çiçekler ve yabani otlar: köyün içi ve dışı daha canlı
+    for (let i = 0; i < Math.round(60 * f); i++) { const a = rnd() * Math.PI * 2, r = (14 + rnd() * 90) * f; this.ekle(g, { m: N(rnd() < 0.5 ? "flower_yellowA" : "flower_redA"), x: Math.cos(a) * r, z: Math.sin(a) * r, r: rnd() * 6, s: 2 + rnd() }); }
+    this.bekleyenler.push(this.hayvanEkle(g, "tilki", 1.7, 3, rnd, f, "Survey", 0.6).catch(() => {}));
+    this.bekleyenler.push(this.hayvanEkle(g, "at", 3.2, 2, rnd, f, "", 0.25).catch(() => {}));
 
     // köyün sınırı: ilk çağda taş çember, Cilalı Taş'ta ahşap çit; sur kurulunca yerini sur alır
     const sur = d.binalar.find((b) => b.tur === "sur")?.seviye ?? 0;
