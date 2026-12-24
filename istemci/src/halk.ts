@@ -27,6 +27,12 @@ export class Halk {
     return { insan, meslek: u.meslek, seviye: u.seviye ?? 1, hedef: null, bekle: Math.random() * 3, mod: "bekle", aci: (i / 6) * Math.PI * 2, baktigi: null };
   }
 
+  /** Oyuncunun kendi figürünü gizler/gösterir (saha görevinde kendi karakterini yönetir); köydeki konumunu döndürür. */
+  gizle(ad: string, gizle: boolean): { x: number; z: number } | null {
+    const f = this.f.get(ad); if (!f) return null;
+    f.insan.grup.visible = !gizle; return { x: f.insan.grup.position.x, z: f.insan.grup.position.z };
+  }
+
   private sil(f: Figur) { this.grup.remove(f.insan.grup); }
 
   /** Üye listesi ve çalışanlar değişince çağrılır; figürleri ekler, çıkarır, görevlere yerleştirir. */

@@ -15,9 +15,9 @@ export async function dunyaHaritasiAc(kok: HTMLElement, kendiAd: string, kendiCa
   const bilgi = h("small", { sinif: "not" }, "Yükleniyor…");
   const perde = h("div", { sinif: "harita-perde", onclick: (e) => { if (e.target === perde) kapat(); } },
     h("div", { sinif: "harita", role: "dialog", "aria-modal": "true", "aria-label": "Dünya haritası" },
-      h("header", { sinif: "defter-ust" }, h("h2", null, "🗺 Dünya haritası"), bilgi, h("button", { sinif: "kucuk ikincil", onclick: kapat, "aria-label": "Kapat" }, "✕")),
+      h("div", { sinif: "defter-ust" }, h("h2", null, "🗺 Dünya haritası"), bilgi, h("button", { sinif: "kucuk ikincil", onclick: kapat, "aria-label": "Kapat" }, "✕")),
       h("div", { sinif: "harita-alan" }, tuval),
-      h("footer", { sinif: "harita-ipucu" }, "Sürükle: gez · Tekerlek: yaklaş · Kabileye dokun: durumunu gör")));
+      h("div", { sinif: "harita-ipucu" }, "Sürükle: gez · Tekerlek: yaklaş · Kabileye dokun: durumunu gör")));
   kok.append(perde);
 
   const r = await al<{ kabileler: Kabile[]; toplam: number }>("/api/kabileler?ara=&cag=&ittifagaAcik=false");

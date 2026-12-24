@@ -287,3 +287,17 @@ button,a,select,input,summary{touch-action:manipulation}
 .harita .defter-ust .not{margin-right:auto}
 .harita-alan{position:relative;min-height:0}.harita-tuval{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .harita-ipucu{padding:6px 14px;font-size:12px;color:var(--mute);border-top:1px solid var(--line)}
+
+/* ===== Saha görevi: görev köyün içinde oynanır ===== */
+.saha-katman{position:absolute;inset:0;z-index:30;pointer-events:none}
+.saha-hud{position:absolute;left:50%;top:var(--ust-alt,88px);transform:translateX(-50%);width:min(560px,calc(100vw - 24px));display:grid;gap:6px;padding:10px 16px;background:linear-gradient(180deg,var(--parlak),transparent 40%),var(--hud);border:1px solid var(--och);border-radius:var(--yar);pointer-events:auto;text-align:center}
+.saha-baslik{display:grid;gap:2px}.saha-baslik b{font:800 18px "Baloo 2",sans-serif}
+.saha-sayac{display:flex;justify-content:space-between;font-weight:800}
+.saha-sonuc{display:grid;gap:4px}.saha-sonuc b{font-size:22px}
+.saha-vazgec{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);pointer-events:auto}
+@media(max-width:700px){.saha-vazgec{bottom:84px}}
+.oyun button.defter-kat:not(.secili):not(.ikincil):not(.ray-dugme){color:var(--ink)}
+.oyun button.defter-kat.secili:not(.ikincil):not(.ray-dugme){color:#1c1206}
+/* açık panelin rail düğmesi ve kapatma düğmesi: çağ teması yazıyı koyu üstüne koyu yapmasın */
+.oyun .ray-dugme.secili{background:linear-gradient(135deg,var(--och),var(--och2));color:#1c1206}
+.oyun button.kapat:not(.ikincil):not(.ray-dugme){color:var(--ink);background:rgba(255,255,255,.12)}

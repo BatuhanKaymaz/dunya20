@@ -404,6 +404,29 @@ function hayvanYukle(ad: string) {
 
 export class Koy3D {
   private hayvanlar: Hayvan[] = [];
+  /** Saha görevi bağlantıları: zemin tıklaması, her kare çağrılan dinleyici, kameranın izlediği nokta. */
+  zeminTikla: ((p: THREE.Vector3) => void) | null = null;
+  kareDinleyici: ((dt: number, t: number) => void) | null = null;
+  takip: THREE.Vector3 | null = null;
+  get olcekF() { return this.f; }
+  get sahneNesnesi() { return this.sahne; }
+  /** Kameranın baktığı yönün yataydaki izdüşümü (ileri tuşu bu yöne yürütür). */
+  kameraIleri(): THREE.Vector3 { const v = new THREE.Vector3(); this.kamera.getWorldDirection(v); v.y = 0; return v.lengthSq() ? v.normalize() : v.set(0, 0, -1); }
+  /** Görev sırasında kamera yaklaşır, sürükleyerek gezme kapanır; bitince eski haline döner. */
+  private kameraEski: { min: number; mesafe: THREE.Vector3 } | null = null;
+  kameraGorev(ac: boolean, nokta: THREE.Vector3 | null) {
+    if (ac) {
+      this.kameraEski = { min: this.kontrol.minDistance, mesafe: this.kamera.position.clone().sub(this.kontrol.target) };
+      this.kontrol.enablePan = false; this.kontrol.minDistance = 26;
+      const yon = this.kameraEski.mesafe.clone().normalize(); if (nokta) this.kontrol.target.set(nokta.x, 0, nokta.z);
+      this.kamera.position.copy(this.kontrol.target).addScaledVector(yon, 62);
+    } else {
+      this.takip = null; this.kontrol.enablePan = true;
+      if (this.kameraEski) { this.kontrol.minDistance = this.kameraEski.min; this.kamera.position.copy(this.kontrol.target).add(this.kameraEski.mesafe); this.kameraEski = null; }
+    }
+  }
+  /** Oyuncunun kendi figürünü köy kalabalığından gizler ya da geri getirir; konumunu döndürür. */
+  figurGizle(ad: string, gizle: boolean) { return this.halk.gizle(ad, gizle); }
   private async hayvanEkle(g: THREE.Group, ad: string, uzunluk: number, adet: number, rnd: () => number, f: number, klip: string, hizli: number) {
     const kaynak = await hayvanYukle(ad);
     for (let i = 0; i < adet; i++) {
@@ -501,7 +524,7 @@ export class Koy3D {
 
     const dom = this.cizici.domElement;
     dom.addEventListener("pointerdown", (e) => { this.basma = { x: e.clientX, y: e.clientY }; });
-    dom.addEventListener("pointerup", (e) => { const b = this.basma; this.basma = null; if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) < 6) { const t = this.sec(e); if (t) this.tikla(t); } });
+    dom.addEventListener("pointerup", (e) => { const b = this.basma; this.basma = null; if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) < 6) { if (this.zeminTikla) { const p = this.zeminNoktasi(e); if (p) this.zeminTikla(p); } else { const t = this.sec(e); if (t) this.tikla(t); } } });
     dom.addEventListener("pointermove", (e) => { const t = this.basma ? null : this.sec(e); dom.style.cursor = t ? "pointer" : "grab"; this.vurgula(t); });
     dom.addEventListener("pointerleave", () => this.vurgula(null));
     new ResizeObserver(() => this.boyutla()).observe(this.kok);
@@ -516,6 +539,13 @@ export class Koy3D {
     // dar ekranlarda daha uzaktan bak ki köy sığsın
     this.kamera.fov = w / h < 0.9 ? 44 : 30;
     this.kamera.updateProjectionMatrix();
+  }
+
+  private zeminNoktasi(e: PointerEvent): THREE.Vector3 | null {
+    const r = this.cizici.domElement.getBoundingClientRect();
+    this.fare.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(this.fare, this.kamera);
+    return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
   }
 
   private sec(e: PointerEvent): string | null {
@@ -552,6 +582,8 @@ export class Koy3D {
     if (document.hidden || !this.kok.clientWidth) return;
     const dt = Math.min(0.1, t - this.sonT || 0.016); this.sonT = t;
     this.kontrol.update();
+    if (this.takip) { const d = new THREE.Vector3(this.takip.x - this.kontrol.target.x, 0, this.takip.z - this.kontrol.target.z).multiplyScalar(Math.min(1, dt * 4)); this.kontrol.target.add(d); this.kamera.position.add(d); }
+    this.kareDinleyici?.(dt, t);
     this.halk.adim(dt, t); this.hayvanGuncelle(dt);
     if (this.kar.visible) {                                                           // kar taneleri yavaşça düşer
       const a = this.kar.geometry.getAttribute("position") as THREE.BufferAttribute;

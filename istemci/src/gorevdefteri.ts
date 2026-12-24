@@ -89,7 +89,7 @@ export function gorevDefteri(k: Koy, hata: HTMLElement, i: DefterIslev, kapat: (
   sec(ilk);
   const perde = h("div", { sinif: "defter-perde", onclick: (e) => { if (e.target === perde) kapat(); } },
     h("div", { sinif: "defter", role: "dialog", "aria-modal": "true", "aria-label": "Görev defteri" },
-      h("header", { sinif: "defter-ust" }, h("h2", null, "📜 Görev defteri"), h("span", { sinif: "not" }, `${k.oda.cagAdi} · ${k.oda.yil}. yıl`), h("button", { sinif: "kucuk ikincil", onclick: kapat, "aria-label": "Kapat" }, "✕")),
+      h("div", { sinif: "defter-ust" }, h("h2", null, "📜 Görev defteri"), h("span", { sinif: "not" }, `${k.oda.cagAdi} · ${k.oda.yil}. yıl`), h("button", { sinif: "kucuk ikincil", onclick: kapat, "aria-label": "Kapat" }, "✕")),
       h("div", { sinif: "defter-govde" }, sol, sag)));
   void fark;
   return perde;

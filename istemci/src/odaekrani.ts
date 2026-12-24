@@ -4,6 +4,7 @@ import { avatar } from "./gorunum";
 import { miniOyun } from "./minioyun";
 import { sikayetEt } from "./yonetim";
 import { gorevDefteri } from "./gorevdefteri";
+import { sahaGorevi } from "./sahagorevi";
 import { dunyaHaritasiAc } from "./dunyaharitasi";
 import { geriSayim, gorevPaneli, odulYaz, sure, type Koy, type Takas } from "./gorevler";
 import { h } from "./h";
@@ -180,7 +181,8 @@ export class OdaEkrani {
   private async anlik(g: AnlikGorev | null, kod = g?.kod ?? "") {
     const b = await gonder("/api/anlik/basla", { kod });
     if (!b.ok) { this.hata.textContent = b.veri?.hata ?? "Görev başlatılamadı."; return; }
-    const skor = await alanOyna((b.veri.gorev ?? g) as AnlikGorev, this.kimlik);   // yardım isteklerinde oyunun tanımı sunucudan gelir
+    this.ac(null); this.kok.querySelector(".defter-perde")?.remove();
+    const skor = await sahaGorevi(this.sahne, (b.veri.gorev ?? g) as AnlikGorev, this.kimlik, this.k?.ben.meslek ?? "cirak", this.k?.oda.cag ?? "cag1");   // yardım isteklerinde oyunun tanımı sunucudan gelir
     if (skor === null) return;
     const once = { ...this.k!.oda }, seviye = this.k!.ben.ustalik.seviye;
     const r = await gonder("/api/anlik/bitir", { token: b.veri.token, skor });
